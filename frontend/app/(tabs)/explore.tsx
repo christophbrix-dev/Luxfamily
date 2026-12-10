@@ -33,6 +33,7 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
 import { ageWindow, dateWindow, radiusWindow } from "@/src/utils/eventQuery";
+import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventHref } from "@/src/utils/toPlace";
 import { followsView, withinView } from "@/src/utils/viewport";
 
@@ -207,6 +208,11 @@ export default function Explore() {
         category: e.category,
         featured: e.featured,
         btnLabel: t("openDetails", lang),
+        // 0 for an address or a street, a radius for a town or a commune.
+        // Without it the map drew every pin to the metre, including the 604
+        // whose coordinate is a town's centroid.
+        approxMetres: uncertaintyMetres(e.geocode_precision),
+        approxLabel: t("approxLocation", lang),
       }));
     // Reframe the map only when the marker set changed for a reason other
     // than the map having moved.

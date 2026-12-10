@@ -112,6 +112,13 @@ jobs:
       - name: Detail routes
         run: yarn test-detail-routes
 
+      # A guess must not look like an address. Three quarters of the events
+      # resolve only to a town, and the map drew every one of them as a pin to
+      # the metre — in Esch-sur-Alzette onto a car park beside a retirement
+      # home, with 55 events apparently held in it.
+      - name: Place precision
+        run: yarn test-place-precision
+
       # Reports how much of the app speaks Luxembourgish. Never fails the
       # build — a missing translation is work in progress, not a broken commit.
       - name: Luxembourgish coverage

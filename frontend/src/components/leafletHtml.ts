@@ -47,6 +47,28 @@ export const LEAFLET_HTML = `<!doctype html>
       font-weight: 700;
       font-size: 16px;
     }
+    /* An event we have only placed in a town, not at an address.
+       Three quarters of the list is in this state, and until now every one of
+       them was drawn as a solid pin on the town's centroid — in Esch that is
+       a car park beside a retirement home, with 55 events apparently held in
+       it. The dashed ring and the hollow middle say "somewhere around here".
+       It keeps the accent colour: it is still an event, just not a located
+       one, and dimming it would answer a different question. */
+    .wat-pin.approx {
+      background: transparent;
+      border: 2px dashed var(--wat-accent, #10B981);
+      box-shadow: none;
+      color: var(--wat-accent-dark, #059669);
+    }
+    /* The circle drawn under an opened pin: how far out we might be. Only one
+       is ever on the map at a time, for the pin the reader actually asked
+       about — 548 overlapping circles would be a fog, not an answer. */
+    .popup-approx {
+      margin-top: 2px;
+      font-size: 11px;
+      font-style: italic;
+      opacity: 0.85;
+    }
     /* Featured / sponsored variant */
     /* Places, not events: a calmer blue so the two kinds of pin are told apart
        at a glance. Slightly smaller, because there are far more of them. */
@@ -73,6 +95,19 @@ export const LEAFLET_HTML = `<!doctype html>
       background-color: var(--wat-accent, #10B981);
       color: #ffffff;
       font-weight: 700;
+    }
+    /* A cluster whose events are *all* only placed in a town. At normal zoom
+       this is what a reader actually sees — a solid bubble reading "55" over
+       a car park in Esch-sur-Alzette, which is what started this. These never
+       break apart on zoom either, because the 55 share one exact coordinate,
+       so the bubble is the only thing there is to tell the truth with. */
+    .marker-cluster.wat-approx {
+      background-color: transparent;
+    }
+    .marker-cluster.wat-approx div {
+      background-color: transparent;
+      border: 2px dashed var(--wat-accent, #10B981);
+      color: var(--wat-accent-dark, #059669);
     }
     .leaflet-popup-content-wrapper {
       border-radius: 14px;
@@ -182,8 +217,12 @@ export const LEAFLET_HTML = `<!doctype html>
       if (place)      root.setProperty("--wat-place", place);
       if (placeDark)  root.setProperty("--wat-place-dark", placeDark);
       // Route lines are drawn on a canvas, not styled by CSS, so they are
-      // redrawn rather than restyled.
+      // redrawn rather than restyled. The uncertainty circle is the same kind
+      // of shape and needs the same treatment: a canvas takes a colour, not a
+      // CSS variable, and handing it "var(--wat-accent)" paints nothing you
+      // can rely on.
       routeColour = place || routeColour;
+      accentColour = accent || accentColour;
       if (lastPlaces) setPlaces(lastPlaces);
     }
 
@@ -215,6 +254,22 @@ export const LEAFLET_HTML = `<!doctype html>
       showCoverageOnHover: false,
       maxClusterRadius: 45,
       spiderfyOnMaxZoom: false,
+      // Marked approximate only when every event in it is. A bubble holding
+      // one real venue plus four town-centroid guesses is not "approximate",
+      // and saying so would throw away the one thing we do know.
+      iconCreateFunction: (c) => {
+        const markers = c.getAllChildMarkers();
+        const allApprox = markers.length > 0 && markers.every(
+          (m) => (m.options.icon.options.html || "").indexOf("approx") >= 0,
+        );
+        const n = c.getChildCount();
+        const size = n < 10 ? "small" : n < 100 ? "medium" : "large";
+        return L.divIcon({
+          html: "<div><span>" + n + "</span></div>",
+          className: "marker-cluster marker-cluster-" + size + (allApprox ? " wat-approx" : ""),
+          iconSize: L.point(40, 40),
+        });
+      },
       zoomToBoundsOnClick: false,   // handled below, so one spot can be told
                                     // apart from several close-together ones
     });
@@ -303,7 +358,12 @@ export const LEAFLET_HTML = `<!doctype html>
 
     function makeIcon(event) {
       const emoji = categoryIcon(event.category);
-      const cls   = event.featured ? "wat-pin featured" : "wat-pin";
+      // "approx" is the whole point of this round: an event we have only
+      // placed in a town must not look like one we have placed at a door.
+      // The dashed ring says "somewhere in here" where the solid pin says
+      // "here". See src/utils/placePrecision.ts for which is which.
+      const cls   = (event.featured ? "wat-pin featured" : "wat-pin") +
+                    (event.approxMetres > 0 ? " approx" : "");
       return L.divIcon({
         html: '<div class="' + cls + '">' + emoji + "</div>",
         className: "",
@@ -317,10 +377,16 @@ export const LEAFLET_HTML = `<!doctype html>
       const town = event.town ? '<div class="popup-meta">' + escapeHtml(event.town) +
                                 (event.canton ? " · " + escapeHtml(event.canton) : "") + "</div>"
                               : "";
+      // Said in words as well as drawn, because the ring alone is a detail
+      // somebody can miss, and "this pin is not the address" is the sort of
+      // thing that has to be legible rather than inferred.
+      const approx = event.approxMetres > 0 && event.approxLabel
+        ? '<div class="popup-approx">' + escapeHtml(event.approxLabel) + "</div>"
+        : "";
       const btnLabel = event.btnLabel || "Details";
       return (
         '<div class="popup-title">' + escapeHtml(event.title || "") + "</div>" +
-        town +
+        town + approx +
         '<span class="popup-btn" data-event-id="' + escapeHtml(event.id) + '">' +
           escapeHtml(btnLabel) +
         "</span>"
@@ -348,15 +414,48 @@ export const LEAFLET_HTML = `<!doctype html>
     //
     // So framing is now something the host asks for, on the occasions where
     // the reader has not chosen the view themselves.
+    // The one uncertainty circle on the map, if any. Drawn under the pin the
+    // reader opened and removed when they close it: 548 overlapping circles
+    // would be a fog rather than an answer, and the question "how well do we
+    // know *this* one" is only ever asked about one pin at a time.
+    let approxCircle = null;
+    // A real colour, kept in step by setAccent. See the note there.
+    let accentColour = "#10B981";
+
+    function clearApproxCircle() {
+      if (approxCircle) {
+        map.removeLayer(approxCircle);
+        approxCircle = null;
+      }
+    }
+
+    function showApproxCircle(event) {
+      clearApproxCircle();
+      if (!(event.approxMetres > 0)) return;
+      approxCircle = L.circle([event.lat, event.lng], {
+        radius: event.approxMetres,
+        color: accentColour,
+        weight: 1,
+        dashArray: "4 4",
+        fillColor: accentColour,
+        fillOpacity: 0.08,
+        interactive: false,
+      }).addTo(map);
+    }
+
+    map.on("popupclose", clearApproxCircle);
+
     function setEvents(events, fit) {
       cluster.clearLayers();
       currentMarkers = [];
+      clearApproxCircle();
       const valid = events.filter(
         (e) => typeof e.lat === "number" && typeof e.lng === "number" &&
                e.lat !== 0 && e.lng !== 0,
       );
       valid.forEach((event) => {
         const m = L.marker([event.lat, event.lng], { icon: makeIcon(event) });
+        m.on("popupopen", () => showApproxCircle(event));
         // The cluster handler reads this back to tell the app which events
         // share the spot it was asked about.
         m.__watEventId = event.id;
