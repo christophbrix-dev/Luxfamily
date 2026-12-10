@@ -289,3 +289,35 @@ class TestTheDayIsLuxembourgsDay:
         src = inspect.getsource(server.list_events)
         assert "timezone.utc" not in src
         assert "today_here()" in src
+
+
+class TestTheListSaysHowWellItKnowsWhereSomethingIs:
+    """lat/lng are always a number, so a map draws every event to the metre.
+
+    For 604 of the 796 events in the list today that number is a town's
+    centroid, because the address resolved no further than the town. In
+    Esch-sur-Alzette that centroid is a car park beside a retirement home, and
+    55 events sat on it looking like a venue — which is how it was noticed.
+
+    The model already carried age_source and price_source for exactly this
+    reason: a stored value that is a fact and a stored value that is a stand-in
+    must not look alike. The location had no such field, so the app could not
+    have drawn the difference even if it wanted to.
+    """
+
+    def test_the_summary_carries_it(self):
+        assert "geocode_precision" in server.EventSummary.model_fields
+
+    def test_it_defaults_to_unknown_rather_than_to_a_precise_sounding_value(self):
+        """An older row with no precision must not claim to be an address."""
+        assert server.EventSummary.model_fields["geocode_precision"].default == "unknown"
+
+    def test_it_reaches_the_projection(self):
+        """The projection is built from the model's fields, so this is what
+        decides whether the value leaves the database at all."""
+        assert server.SUMMARY_PROJECTION.get("geocode_precision") == 1
+
+    def test_it_sits_beside_the_other_two_source_fields(self):
+        """Same question, same shape: who told us, or did we fill it in?"""
+        fields = server.EventSummary.model_fields
+        assert {"age_source", "price_source", "geocode_precision"} <= set(fields)

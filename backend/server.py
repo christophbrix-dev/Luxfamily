@@ -326,6 +326,19 @@ class EventSummary(BaseModel):
     # default applied, "unknown" when nobody said. The app shows a note for
     # the last one instead of printing 0–99 as if it were a fact.
     age_source: str = "unknown"
+    # How much of the address we actually resolved — "address", "street",
+    # "locality", "commune".
+    #
+    # The same idea as age_source and price_source, for the one field where it
+    # was missing. lat/lng are always a number, so a map draws every event as a
+    # pin to the metre; but 604 of the 796 events in the list today resolved
+    # only to a town or a commune, and their pin is the town's centroid. In
+    # Esch that centroid is a car park beside a retirement home, and 55 events
+    # sat on it looking like a venue.
+    #
+    # Shipping it lets the map say which pins are a place and which are a town.
+    # It was not in this model at all, so the app had no way to know.
+    geocode_precision: str = "unknown"
     image: str = ""
     lat: float
     lng: float

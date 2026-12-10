@@ -87,6 +87,15 @@ export type ApiEvent = {
   price_free?: boolean;
   price_source?: "event" | "unknown";
   age_source?: "event" | "source" | "unknown";
+  /**
+   * How far the address actually resolved: "address", "street", "locality",
+   * "commune", or "unknown".
+   *
+   * lat/lng are always numbers, so without this the app cannot tell a venue
+   * from a town centroid and draws both as a pin to the metre. Three quarters
+   * of the list is the second kind.
+   */
+  geocode_precision?: string;
   price_label: LocalizedString;
   accessibility: LocalizedString;
   weather_fit: LocalizedString;
@@ -130,7 +139,7 @@ export type ApiEventSummary = Pick<
   | "id" | "title" | "short" | "type" | "canton" | "town" | "category"
   | "age_min" | "age_max" | "start_date" | "end_date" | "time"
   | "price_adult" | "price_child" | "price_free" | "price_source"
-  | "age_source" | "image" | "lat" | "lng"
+  | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
   | "featured" | "published" | "rating" | "view_count"
   | "accessibility_wheelchair" | "sensory_friendly" | "free_parking"
 > & { source_name?: string | null };

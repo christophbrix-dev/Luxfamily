@@ -13,6 +13,15 @@ import type WebViewType from "react-native-webview";
 import { LEAFLET_HTML } from "./leafletHtml";
 
 export type MapEvent = {
+  /**
+   * How far out the pin might be, in metres; 0 when we know the address.
+   *
+   * Drawn as a dashed ring instead of a solid pin, and as a circle under the
+   * pin once it is opened. See src/utils/placePrecision.ts.
+   */
+  approxMetres?: number;
+  /** What the popup says about that, in the reader's language. */
+  approxLabel?: string;
   id: string;
   lat: number;
   lng: number;
