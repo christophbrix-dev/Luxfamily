@@ -14,8 +14,22 @@
 # budget was not wrong; it simply had not started yet.
 
 import time
+from datetime import date, timedelta
 
 import pytest
+
+# A date the importer will still accept when this test is run.
+#
+# It used to read "2026-12-01", written when that was a month away. On
+# 2026-12-10 the suite went red for a reason that had nothing to do with the
+# budget this file is about: the importer refuses an event in the past, so the
+# fast source offered six pages and kept none, and the assertion read
+# "assert 0 == 6". Nothing had changed in the code — the calendar had moved.
+#
+# Other files here hard-code dates on purpose, because they test how a date is
+# *parsed* and the answer must not drift. This one needs a date that is in the
+# future whenever it runs, which is a different thing and has to be computed.
+SOON = (date.today() + timedelta(days=30)).isoformat()
 
 @pytest.fixture
 def importers(app_module):
@@ -176,7 +190,7 @@ def test_a_source_that_answers_quickly_is_not_cut_short(
         return (
             '<html><head><script type="application/ld+json">'
             '{"@context":"https://schema.org","@type":"Event",'
-            '"name":"Atelier","startDate":"2026-12-01",'
+            '"name":"Atelier","startDate":"' + SOON + '",'
             '"description":"Fir Kanner","url":"' + url + '"}'
             "</script></head><body></body></html>"
         )
