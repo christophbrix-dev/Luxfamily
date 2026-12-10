@@ -190,7 +190,7 @@ check("and wantsRoutes is exactly that",
 check("flipping a switch redraws",
   /if \(viewRef\.current\) void onViewChanged\(viewRef\.current\)/.test(explore), true);
 check("and the event layer answers to its switch",
-  /setEvents\(layers\.events \? markers : \[\]\)/.test(explore), true);
+  /setEvents\(layers\.events \? markers : \[\], shouldFit\)/.test(explore), true);
 
 // The choice is remembered per reader. Stored as the names that are on, so a
 // layer added later does not arrive switched off for everyone who was here.

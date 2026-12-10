@@ -92,6 +92,36 @@ check("there is only one distance formula",
   /export \{ distanceKm \} from "@\/src\/utils\/viewport"/.test(hook), true);
 check("and the old copy is gone", /Math\.asin\(Math\.sqrt\(h\)\)/.test(hook), false);
 
+// --- the map must not chase itself ------------------------------------------
+//
+// setEvents ended with an unconditional map.fitBounds. That was harmless while
+// the marker set changed only when the data or the canton did. Once the list
+// started following the map it closed a loop: zoom in, the visible set
+// changes, the markers are sent again, fitBounds moves the map, moving fires
+// the view change, and round again — pulling outward each turn. Measured in
+// the running app, a zoom to Esch unwound itself from 13 to 8 in four seconds.
+//
+// It also hid the feature it broke: an attempt to verify the viewport filter
+// in October found that setZoom "did nothing", and that was written up as a
+// limitation of the preview pane. It was this.
+const html = readFileSync("src/components/leafletHtml.ts", "utf8");
+check("framing is something the host asks for",
+  /function setEvents\(events, fit\)/.test(html), true);
+check("and it does not happen on its own",
+  /if \(fit && valid\.length > 0\)/.test(html), true);
+check("a host that does not send the flag gets no framing",
+  /data\.fit === true/.test(html), true);
+
+const map = readFileSync("src/components/LeafletMap.tsx", "utf8");
+check("the handle defaults to not framing",
+  /setEvents: \(events, fit = false\)/.test(map), true);
+
+check("the screen decides from what changed, and the view is not in the key",
+  /const fitKey = JSON\.stringify\(\[events\?\.length \?\? 0, canton, query, filters, layers\.events\]\)/
+    .test(screen), true);
+check("the view is deliberately absent from that key",
+  /const fitKey = JSON\.stringify\(\[[^\]]*view[^\]]*\]\)/.test(screen), false);
+
 console.log(failures === 0
   ? "  test-viewport: all checks passed"
   : `  test-viewport: ${failures} failure(s)`);

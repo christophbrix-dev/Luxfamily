@@ -53,7 +53,15 @@ export type MapView = {
 };
 
 export type LeafletMapHandle = {
-  setEvents: (events: MapEvent[]) => void;
+  /**
+   * Put these markers on the map.
+   *
+   * `fit` reframes the map around them, and is only right when the
+   * reader has not chosen the view: a first load, or a filter they just
+   * changed. Passing it on a view-driven update makes the map chase
+   * itself — see the comment on setEvents in leafletHtml.ts.
+   */
+  setEvents: (events: MapEvent[], fit?: boolean) => void;
   setPlaces: (places: MapPlace[]) => void;
   focus: (lat: number, lng: number, zoom?: number) => void;
   flyToCanton: (canton: string) => void;
@@ -119,7 +127,7 @@ const LeafletMap = forwardRef<LeafletMapHandle, Props>(function LeafletMap(
   };
 
   useImperativeHandle(ref, () => ({
-    setEvents: (events) => send({ type: "setEvents", events }),
+    setEvents: (events, fit = false) => send({ type: "setEvents", events, fit }),
     focus: (lat, lng, zoom) => send({ type: "focus", lat, lng, zoom }),
     flyToCanton: (canton) => send({ type: "flyToCanton", canton }),
     flyToCountry: () => send({ type: "flyToCountry" }),
