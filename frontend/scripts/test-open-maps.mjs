@@ -45,9 +45,18 @@ check("Android names the pin", /\(Spillplaatz%20op%20der%20Lou\)/.test(android),
 check("and the brackets stay brackets", android.includes("%28"), false);
 
 // --- Web: a route, not a pin ---------------------------------------------
+// The web used to go to OpenStreetMap's directions page. It routed, so the
+// old check passed — but OSM's router has no traffic and no public transport,
+// and nobody here opens it on purpose. The reason given for choosing it was
+// that it kept the app on the same map data as its tiles: tidiness, argued
+// against the person who tapped the button to get somewhere.
 const web = urlFor("web", LAT, LNG);
-check("the web gets directions, not a pin", web.includes("/directions"), true);
+check("the web gets directions, not a pin", web.includes("/maps/dir/"), true);
 check("and not the old pin link", web.includes("mlat="), false);
+check("and no longer the routing page nobody uses",
+  web.includes("openstreetmap.org"), false);
+check("the universal link needs no key", /[?&]key=/.test(web), false);
+check("the destination is our coordinate", web.includes(`destination=${LAT}%2C${LNG}`), true);
 
 // --- no label is not a broken URL ----------------------------------------
 for (const os of ["ios", "android", "web"]) {

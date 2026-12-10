@@ -39,7 +39,21 @@ export function mapsUrl(
     return `geo:${point}?q=${encodeURIComponent(named)}`;
   }
 
-  // The web. OpenStreetMap's directions page routes, unlike the pin link this
-  // replaces, and it keeps the app on the same map data it draws its tiles from.
-  return `https://www.openstreetmap.org/directions?to=${encodeURIComponent(point)}`;
+  // The web — Google Maps.
+  //
+  // This used to be OpenStreetMap's directions page, and the reason given was
+  // that it "keeps the app on the same map data it draws its tiles from".
+  // That is an argument about tidiness, made against the person holding the
+  // phone: OSM's router has no traffic, no public transport, and nobody in
+  // Luxembourg opens it on purpose. Somebody who taps "open in maps" wants to
+  // get there, not to stay inside our choice of tile provider.
+  //
+  // The universal link needs no key and no account. On a desktop it opens the
+  // Google Maps page; on a phone's browser it hands over to the Google Maps
+  // app when it is installed. The place itself is still ours — this sends a
+  // coordinate, nothing else, so the two never mix.
+  // The label is left out on purpose: the destination is a coordinate, and a
+  // name alongside it only gives Google something to disagree with. The card
+  // already said where it is going.
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(point)}`;
 }
