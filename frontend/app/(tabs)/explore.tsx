@@ -190,6 +190,8 @@ export default function Explore() {
   // ---------------------------------------------------------------------
   const mapRef = useRef<LeafletMapHandle | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  // What the marker set depends on, apart from the map view itself.
+  const fitKeyRef = useRef<string>("");
 
   useEffect(() => {
     if (!mapReady) return;
@@ -206,8 +208,23 @@ export default function Explore() {
         featured: e.featured,
         btnLabel: t("openDetails", lang),
       }));
-    mapRef.current?.setEvents(layers.events ? markers : []);
-  }, [filtered, mapReady, lang, layers.events]);
+    // Reframe the map only when the marker set changed for a reason other
+    // than the map having moved.
+    //
+    // This effect watches `filtered`, and `filtered` has followed the map
+    // since October. setEvents reframed unconditionally, so every pan or zoom
+    // produced: view changes -> filtered changes -> markers resent -> the map
+    // reframes -> the view changes again. Each turn pulled outward; a zoom to
+    // Esch unwound itself to the whole country in about four seconds.
+    //
+    // The key deliberately leaves the view out. When only the view moved it
+    // is unchanged, nothing is reframed, and the map stays where the reader
+    // put it — which is the whole point of letting the list follow it.
+    const fitKey = JSON.stringify([events?.length ?? 0, canton, query, filters, layers.events]);
+    const shouldFit = fitKey !== fitKeyRef.current;
+    fitKeyRef.current = fitKey;
+    mapRef.current?.setEvents(layers.events ? markers : [], shouldFit);
+  }, [filtered, mapReady, lang, layers.events, events, canton, query, filters]);
 
   // ---------------------------------------------------------------------
   // Places on the map.

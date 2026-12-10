@@ -336,7 +336,19 @@ export const LEAFLET_HTML = `<!doctype html>
         .replace(/'/g, "&#039;");
     }
 
-    function setEvents(events) {
+    // "fit" decides whether the map reframes itself around the new markers.
+    //
+    // It used to do that every single time, unconditionally, and that was
+    // harmless for as long as the marker set only changed when the data or
+    // the canton did. Once the event list started following the map, it
+    // became a feedback loop: zoom in, the visible set changes, the markers
+    // are sent again, fitBounds moves the map, moving fires the view change,
+    // and round again — each turn pulling outward until the whole country was
+    // back on screen. A zoom to Esch unwound itself to zoom 8 in four seconds.
+    //
+    // So framing is now something the host asks for, on the occasions where
+    // the reader has not chosen the view themselves.
+    function setEvents(events, fit) {
       cluster.clearLayers();
       currentMarkers = [];
       const valid = events.filter(
@@ -360,7 +372,7 @@ export const LEAFLET_HTML = `<!doctype html>
         cluster.addLayer(m);
         currentMarkers.push({ m, event });
       });
-      if (valid.length > 0) {
+      if (fit && valid.length > 0) {
         const bounds = L.latLngBounds(valid.map((e) => [e.lat, e.lng]));
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
       }
@@ -503,7 +515,9 @@ export const LEAFLET_HTML = `<!doctype html>
       try {
         const data = typeof msg === "string" ? JSON.parse(msg) : msg;
         if (data.type === "setEvents") {
-          setEvents(data.events || []);
+          // Default false: an older host that does not send the flag must not
+          // reintroduce the loop.
+          setEvents(data.events || [], data.fit === true);
         } else if (data.type === "setPlaces") {
           setPlaces(data.places || []);
         } else if (data.type === "focus") {
