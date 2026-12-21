@@ -12,6 +12,7 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { radii, type Palette } from "@/src/theme";
+import { deleteAccountOnServer } from "@/src/utils/api";
 
 // Lëtzebuergesch first, and present at all: this list had three entries while
 // the dictionary was complete in four, so somebody who chose Luxembourgish on
@@ -41,10 +42,7 @@ export default function Profile() {
     try {
       const token = await (await import("@/src/utils/googleAuth")).sessionStorage.get();
       if (token) {
-        await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL ?? ""}/api/auth/me`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        await deleteAccountOnServer(token);
       }
     } catch {}
     signOutUser();

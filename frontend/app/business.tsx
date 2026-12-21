@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
+import { api } from "@/src/utils/api";
 
 export default function Business() {
   const { palette, shadow, effective } = useAppPalette();
@@ -32,19 +33,14 @@ export default function Business() {
   const submit = async () => {
     if (!name.trim() || !email.trim() || !venue.trim()) return;
     try {
-      const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/partners`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          venue: venue.trim(),
-          email: email.trim(),
-          website: website.trim(),
-          instagram: ig.trim(),
-          facebook: fb.trim(),
-        }),
+      await api.submitPartner({
+        name: name.trim(),
+        venue: venue.trim(),
+        email: email.trim(),
+        website: website.trim(),
+        instagram: ig.trim(),
+        facebook: fb.trim(),
       });
-      if (!res.ok) throw new Error(`Server returned ${res.status}`);
       setSubmitted(true);
     } catch {
       // Fallback to mailto if backend unreachable.

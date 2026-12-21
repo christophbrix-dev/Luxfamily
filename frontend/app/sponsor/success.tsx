@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "rea
 
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
+import { api } from "@/src/utils/api";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
@@ -19,9 +20,11 @@ export default function SponsorSuccess() {
 
   useEffect(() => {
     if (!session_id) return;
-    fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/sponsor/session/${session_id}`)
-      .then((r) => r.json())
-      .then((d) => (d.detail ? setErr(d.detail) : setInfo(d)))
+    // The `d.detail ? …` was this screen's own reading of a FastAPI error
+    // body — a second implementation of what apiFetch already does, and one
+    // that only recognises errors shaped the way FastAPI shapes them.
+    api.sponsorSession(session_id)
+      .then(setInfo)
       .catch((e) => setErr(e instanceof Error ? e.message : t("lookupFailed", lang)));
   }, [session_id, lang]);
 
