@@ -51,6 +51,15 @@ class TestTheTeaserIsRebuiltNotBlanked:
 
 
 class TestWhatItRefusesToDo:
+    def test_the_summary_counts_what_it_walked_past(self):
+        """It read "kein gespeicherter Text enthält Markup" on a run that had
+        just skipped a description made entirely of markup. True about what
+        the script changed; false about the database, and the second is what a
+        reader takes from it."""
+        src = inspect.getsource(fix.main)
+        assert "left_alone += 1" in src
+        assert "absichtlich unberührt" in src
+
     def test_it_will_not_empty_a_field(self):
         """One event's description is the page's share widget and nothing else.
         An empty description is worse than an ugly one: the card shows nothing."""

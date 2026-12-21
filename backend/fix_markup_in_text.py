@@ -67,6 +67,7 @@ def main() -> int:
     db = MongoClient(url)[name]
 
     touched = 0
+    left_alone = 0
     projection = {"id": 1, "short": 1, "description": 1, "title": 1, "source_name": 1}
     for doc in db.events.find({}, projection):
         changes: dict[str, dict[str, str]] = {}
@@ -93,6 +94,7 @@ def main() -> int:
                     # worse than leaving it ugly: the card would show nothing.
                     log.warning("  %s %s.%s would be emptied — left alone",
                                 doc.get("id"), field, lang)
+                    left_alone += 1
                     continue
                 changes.setdefault(field, {})[lang] = new
 
@@ -121,12 +123,20 @@ def main() -> int:
             db.events.update_one({"_id": doc["_id"]}, {"$set": {**update, **keep}})
 
     log.info("")
+    # The skipped fields are counted and said out loud. Without that line the
+    # summary read "kein gespeicherter Text enthält Markup" on a run that had
+    # just walked past a description made entirely of markup — true about what
+    # the script changed, false about the database, and the second is what a
+    # reader takes from it.
     if touched == 0:
-        log.info("Nichts zu tun — kein gespeicherter Text enthält Markup.")
+        log.info("Nichts zu bereinigen.")
     elif args.write:
         log.info("%d Event(s) bereinigt. Das Original steht in text_before_markup_strip.", touched)
     else:
         log.info("%d Event(s) würden bereinigt. Zum Anwenden: --write", touched)
+    if left_alone:
+        log.info("%d Feld(er) absichtlich unberührt: dort steht nur Markup, "
+                 "und eine leere Beschreibung wäre schlimmer als eine hässliche.", left_alone)
     return 0
 
 
