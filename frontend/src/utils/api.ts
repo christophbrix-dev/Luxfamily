@@ -283,6 +283,35 @@ async function fetchAllEvents(query?: EventQuery): Promise<ApiEventSummary[]> {
   return out;
 }
 
+/**
+ * Delete the signed-in user's account on the server.
+ *
+ * Named for what it does. The first draft of this called it
+ * `signOutServerSide` and described it as forgetting a session — which is
+ * what the surrounding code looks like it is doing, until you notice the
+ * function it sits in is `deleteAccount` and the verb is DELETE.
+ *
+ * Outside the `api` object because it carries a token the caller already
+ * holds, rather than the admin token apiFetch fetches for itself. The caller
+ * still swallows a failure, deliberately: a person who has decided to leave
+ * must not be held in the app by a server that is down. What they lose is the
+ * server-side half, and that is the importer's problem, not theirs.
+ */
+export function deleteAccountOnServer(token: string): Promise<Response> {
+  return fetch(`${BASE}/api/auth/me`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+/** What /api/sponsor/session/{id} answers with, as the success screen reads it. */
+export type SponsorSession = {
+  paid: boolean;
+  amount_total: number;
+  event_id: string;
+  plan: string;
+};
+
 export const api = {
   login: (email: string, password: string) =>
     apiFetch<{ access_token: string; user: AdminUser }>("/api/auth/login", {
@@ -352,6 +381,28 @@ export const api = {
   },
   pingView: (id: string) =>
     apiFetch<void>(`/api/events/${id}/view`, { method: "POST" }),
+  /**
+   * The three calls the sponsor and partner screens were making by hand.
+   *
+   * Each screen had written out `${process.env.EXPO_PUBLIC_BACKEND_URL}` and
+   * its own idea of what a failure looks like. One of them — the sponsor page
+   * loading its event — never checked res.ok at all: FastAPI answers a 404
+   * with a JSON body, so `r.json()` succeeded and `{detail: "..."}` was set as
+   * the event. The page then rendered a sponsorship offer for a thing that
+   * does not exist, with every field undefined.
+   */
+  sponsorCheckout: (event_id: string, plan: string) =>
+    apiFetch<{ url?: string }>("/api/sponsor/checkout", {
+      method: "POST",
+      body: { event_id, plan },
+    }),
+  sponsorSession: (session_id: string) =>
+    apiFetch<SponsorSession>(`/api/sponsor/session/${session_id}`),
+  submitPartner: (payload: {
+    name: string; venue: string; email: string;
+    website: string; instagram: string; facebook: string;
+  }) => apiFetch<void>("/api/partners", { method: "POST", body: payload }),
+
   adminEvents: () => apiFetch<ApiEventSummary[]>("/api/admin/events?limit=500", { admin: true }),
   adminEvent: (id: string) =>
     apiFetch<ApiEvent>(`/api/admin/events/${id}`, { admin: true }),

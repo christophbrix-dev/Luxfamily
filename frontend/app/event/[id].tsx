@@ -21,9 +21,7 @@ import { pickLang } from "@/src/i18n/pickLang";
 import { openMaps } from "@/src/utils/openMaps";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
-// Only the type. This screen calls fetch() directly rather than going
-// through `api`, so the helper was imported and never used.
-import { type ApiEvent } from "@/src/utils/api";
+import { api, type ApiEvent } from "@/src/utils/api";
 
 export default function EventDetail() {
   const { palette, shadow, effective } = useAppPalette();
@@ -38,18 +36,13 @@ export default function EventDetail() {
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/events/${id}`)
-      .then(async (r) => {
-        const txt = await r.text();
-        const data = txt ? JSON.parse(txt) : null;
-        if (!r.ok) throw new Error(data?.detail ?? "Failed");
-        if (alive) setEv(data);
-      })
+    // api.event and api.pingView already existed; this screen had written out
+    // both by hand, including its own reading of an error body.
+    api.event(id)
+      .then((data) => { if (alive) setEv(data); })
       .catch((e) => alive && setErr(e instanceof Error ? e.message : "Failed"));
     // Fire-and-forget view ping; backend rate-limits per IP per minute.
-    fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/events/${id}/view`, {
-      method: "POST",
-    }).catch(() => {});
+    api.pingView(id).catch(() => {});
     return () => {
       alive = false;
     };

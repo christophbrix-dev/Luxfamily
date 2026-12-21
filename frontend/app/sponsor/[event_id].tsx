@@ -16,7 +16,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { ApiEvent } from "@/src/utils/api";
+import { api, type ApiEvent } from "@/src/utils/api";
 
 export default function SponsorChooser() {
   const { palette, shadow, effective } = useAppPalette();
@@ -37,8 +37,12 @@ export default function SponsorChooser() {
 
   useEffect(() => {
     if (!event_id) return;
-    fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/events/${event_id}`)
-      .then((r) => r.json())
+    // This read `r.json()` without ever asking whether the request had
+    // succeeded. FastAPI answers a 404 with a JSON body, so the parse worked
+    // and {detail: "..."} was set as the event — a sponsorship page for a
+    // thing that does not exist, every field undefined. apiFetch raises on a
+    // non-2xx, so the catch below now actually catches.
+    api.event(event_id)
       .then(setEvent)
       .catch(() => setErr(t("eventNotFound", lang)));
   }, [event_id, lang]);
@@ -47,16 +51,11 @@ export default function SponsorChooser() {
     setBusy(plan);
     setErr(null);
     try {
-      const res = await fetch(
-        `${process.env.EXPO_PUBLIC_BACKEND_URL}/api/sponsor/checkout`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ event_id, plan }),
-        },
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail ?? t("checkoutFailed", lang));
+      const data = await api.sponsorCheckout(event_id, plan);
+      // Stripe answers with the page to send the buyer to. No url means the
+      // call succeeded and gave us nothing to do with it, which is not a
+      // success a person can act on.
+      if (!data.url) throw new Error(t("checkoutFailed", lang));
       Linking.openURL(data.url);
     } catch (e) {
       setErr(e instanceof Error ? e.message : t("checkoutFailed", lang));

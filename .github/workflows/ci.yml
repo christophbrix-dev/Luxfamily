@@ -119,6 +119,14 @@ jobs:
       - name: Place precision
         run: yarn test-place-precision
 
+      # Every backend call goes through apiFetch. Five screens addressed the
+      # server themselves; one of them parsed the reply without ever asking
+      # whether the request had succeeded, so a 404's JSON body was set as the
+      # event and the sponsor page offered sponsorship of a thing that does
+      # not exist.
+      - name: One door
+        run: yarn test-one-door
+
       # Reports how much of the app speaks Luxembourgish. Never fails the
       # build — a missing translation is work in progress, not a broken commit.
       - name: Luxembourgish coverage
