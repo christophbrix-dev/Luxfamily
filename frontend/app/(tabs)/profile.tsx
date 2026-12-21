@@ -4,6 +4,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { PERSONAS } from "@/src/data/onboarding";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -58,9 +59,11 @@ export default function Profile() {
     if (userProfile.persona === "skipped") return t("notSet", lang);
     if (!userProfile.persona) return t("notSet", lang);
     // Look up the human label from PERSONAS data.
-    // Avoid a top-of-file import cycle by requiring inline.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { PERSONAS } = require("@/src/data/onboarding") as typeof import("@/src/data/onboarding");
+    //
+    // This used to be an inline require(), with a comment saying it avoided a
+    // top-of-file import cycle. There is no cycle: onboarding.ts imports one
+    // type from places.ts, and places.ts imports nothing at all. The require
+    // also carried a disable for a rule that was not the one firing.
     const p = PERSONAS.find((x) => x.id === userProfile.persona);
     return pickLang(p?.labels, lang) ?? t("notSet", lang);
   })();

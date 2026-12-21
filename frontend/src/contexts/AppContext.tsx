@@ -18,7 +18,6 @@ import {
   cleanWebCallbackUrl,
   finalizeGoogleLogin,
   startGoogleLogin,
-  type GoogleAuthUser,
 } from "@/src/utils/googleAuth";
 
 const LANG_KEY = "lux.lang";

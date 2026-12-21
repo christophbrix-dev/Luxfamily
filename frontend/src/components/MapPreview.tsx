@@ -26,7 +26,6 @@ export function MapPreview({ lat, lng, label = "Place", height = 180 }: Props) {
     </body></html>`;
 
   if (Platform.OS === "web") {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const IFrame: any = "iframe";
     return (
       <View style={[styles.wrap, { height }]} testID="map-preview">

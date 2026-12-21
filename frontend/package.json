@@ -9,7 +9,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "eslint app src --ext .ts,.tsx --max-warnings 7",
+    "lint": "eslint app src --ext .ts,.tsx --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "check": "yarn typecheck && yarn lint && yarn test-hours && yarn test-photo && yarn test-api-errors && yarn test-confirm && yarn test-event-query && yarn test-map-honesty && yarn test-open-maps && yarn test-contrast && yarn test-event-dates && yarn test-viewport && yarn test-detail-routes && yarn test-place-precision",
     "lb-coverage": "node scripts/lb-coverage.mjs",
