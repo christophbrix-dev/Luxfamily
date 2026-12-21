@@ -27,13 +27,13 @@ import { pickLang } from "@/src/i18n/pickLang";
 import { t } from "@/src/i18n/strings";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { AccentPicker } from "@/src/components/AccentPicker";
-import { type Palette, shadowFor } from "@/src/theme";
+import { onAccent, type Palette, shadowFor } from "@/src/theme";
 
 type Step = "welcome" | "persona" | "ages" | "interests" | "needs" | "cantons" | "budget" | "colour" | "done";
 
 export default function OnboardingScreen() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { lang, setUserProfile, markOnboarded } = useApp();
 
@@ -495,8 +495,8 @@ export default function OnboardingScreen() {
 }
 
 function SummaryRow({ icon, label }: { icon: string; label: string }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={styles.summaryRow}>
       <View style={styles.summaryIcon}>
@@ -511,7 +511,7 @@ function SummaryRow({ icon, label }: { icon: string; label: string }) {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   topBar: {
     flexDirection: "row",
@@ -619,7 +619,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     borderColor: palette.primary,
   },
   chipTxt: { fontSize: 13, fontWeight: "600", color: palette.textSecondary },
-  chipTxtActive: { color: "#fff" },
+  chipTxtActive: { color: onAccent(mode) },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 8,
@@ -635,7 +635,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     backgroundColor: palette.primary,
   },
   ctaDisabled: { backgroundColor: "#9CA3AF" },
-  ctaTxt: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  ctaTxt: { color: onAccent(mode), fontSize: 16, fontWeight: "700" },
   summary: {
     marginTop: 24,
     width: "100%",

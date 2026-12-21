@@ -9,7 +9,7 @@ import { PLACES } from "@/src/data/places";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, onAccentMuted, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 const DATE_OPTS = (() => {
@@ -28,8 +28,8 @@ const DATE_OPTS = (() => {
 })();
 
 export default function Book() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -233,8 +233,8 @@ function Stepper({
   min: number;
   testID?: string;
 }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={styles.stepperRow}>
       <View style={{ flex: 1 }}>
@@ -264,7 +264,7 @@ function Stepper({
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   header: {
     paddingHorizontal: 18,
@@ -314,9 +314,9 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     backgroundColor: palette.primary,
   },
   dateLbl: { fontSize: 11, color: palette.textSecondary, fontWeight: "600" },
-  dateLblActive: { color: "rgba(255,255,255,0.85)" },
+  dateLblActive: { color: onAccentMuted(mode) },
   dateDay: { fontSize: 20, fontWeight: "800", color: palette.textPrimary, marginTop: 2 },
-  dateDayActive: { color: "#fff" },
+  dateDayActive: { color: onAccent(mode) },
   dateMonth: {
     fontSize: 10,
     color: palette.textMuted,
@@ -362,8 +362,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     alignItems: "center",
     ...shadow.emerald,
   },
-  totalLabel: { fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: "600" },
-  totalValue: { fontSize: 22, color: "#fff", fontWeight: "800" },
+  totalLabel: { fontSize: 13, color: onAccentMuted(mode), fontWeight: "600" },
+  totalValue: { fontSize: 22, color: onAccent(mode), fontWeight: "800" },
   footer: {
     position: "absolute",
     left: 0,
@@ -382,7 +382,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     alignItems: "center",
     ...shadow.emerald,
   },
-  confirmCtaTxt: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  confirmCtaTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
 
   confirmWrap: {
     alignItems: "center",
@@ -432,5 +432,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     alignItems: "center",
     ...shadow.emerald,
   },
-  confirmBtnTxt: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  confirmBtnTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
 });

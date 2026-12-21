@@ -27,15 +27,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
-import { type Palette, radii, shadowFor } from "@/src/theme";
+import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { api } from "@/src/utils/api";
 
 /** Mirrors MIN_PASSWORD_LENGTH on the backend, which is the real gate. */
 const MIN_LENGTH = 12;
 
 export default function AdminPassword() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { lang } = useApp();
 
@@ -153,7 +153,7 @@ export default function AdminPassword() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") =>
   StyleSheet.create({
     safe: { flex: 1, backgroundColor: palette.background },
     headerRow: {
@@ -181,7 +181,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
       paddingVertical: 14, alignItems: "center",
     },
     btnOff: { opacity: 0.45 },
-    btnTxt: { color: "#fff", fontWeight: "800", fontSize: 14 },
+    btnTxt: { color: onAccent(mode), fontWeight: "800", fontSize: 14 },
     doneWrap: { alignItems: "center", gap: 10, paddingVertical: 12 },
     doneTxt: { fontSize: 16, fontWeight: "800", color: palette.textPrimary },
     footnote: {

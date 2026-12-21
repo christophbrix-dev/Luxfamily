@@ -14,12 +14,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 export default function Business() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const [name, setName] = useState("");
   const [venue, setVenue] = useState("");
@@ -155,8 +155,8 @@ function Field({
   keyboardType?: "default" | "email-address";
   testID?: string;
 }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={{ gap: 4 }}>
       <Text style={styles.label}>{label}</Text>
@@ -174,7 +174,7 @@ function Field({
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   topbar: {
     paddingHorizontal: 18,
@@ -218,7 +218,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     alignItems: "center",
     ...shadow.emerald,
   },
-  ctaTxt: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  ctaTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
   reality: {
     flexDirection: "row",
     gap: 8,

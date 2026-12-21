@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
@@ -19,8 +19,8 @@ import { pickLang } from "@/src/i18n/pickLang";
 import { ApiEvent } from "@/src/utils/api";
 
 export default function SponsorChooser() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const router = useRouter();
   const { event_id } = useLocalSearchParams<{ event_id: string }>();
@@ -136,11 +136,11 @@ export default function SponsorChooser() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, backgroundColor: palette.surfaceMuted },
   err: { color: palette.red, textAlign: "center", marginVertical: 10 },
   backBtn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 999, backgroundColor: palette.primary },
-  backTxt: { color: "#fff", fontWeight: "700" },
+  backTxt: { color: onAccent(mode), fontWeight: "700" },
   topbar: {
     paddingHorizontal: 24,
     paddingTop: 28,

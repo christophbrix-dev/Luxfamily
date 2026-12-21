@@ -5,12 +5,12 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "rea
 
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 export default function SponsorSuccess() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const router = useRouter();
   const { session_id } = useLocalSearchParams<{ session_id: string }>();
@@ -57,7 +57,7 @@ export default function SponsorSuccess() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: palette.surfaceMuted, justifyContent: "center", alignItems: "center", padding: 24 },
   err: { color: palette.red },
   card: {
@@ -100,5 +100,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     marginTop: 8,
     ...shadow.emerald,
   },
-  ctaTxt: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  ctaTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
 });

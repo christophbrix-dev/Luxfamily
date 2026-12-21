@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState, useMemo } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
@@ -22,8 +22,8 @@ type Partner = {
 };
 
 export default function AdminPartners() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const router = useRouter();
   const [items, setItems] = useState<Partner[] | null>(null);
@@ -125,7 +125,7 @@ function statusStyle(s: string, palette: Palette) {
   return { backgroundColor: "#FEF3C7" };
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   topbar: {
     paddingHorizontal: 24,
     paddingTop: 28,
@@ -171,5 +171,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   link: { color: palette.primary, fontSize: 12, fontWeight: "600" },
   tag: { color: palette.textSecondary, fontSize: 11 },
   actionBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10 },
-  actionTxt: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  actionTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 12 },
 });

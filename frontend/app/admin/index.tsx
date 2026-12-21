@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
@@ -60,8 +60,8 @@ export function loginErrorMessage(e: unknown, lang: Lang): string {
 }
 
 export default function AdminLogin() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -179,7 +179,7 @@ export default function AdminLogin() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   wrap: {
     flex: 1,
     backgroundColor: "#F1F5F9",
@@ -234,7 +234,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     ...shadow.emerald,
   },
   ctaBusy: { opacity: 0.7 },
-  ctaTxt: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  ctaTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
   hint: {
     marginTop: 16,
     textAlign: "center",

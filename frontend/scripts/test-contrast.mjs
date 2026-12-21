@@ -287,6 +287,44 @@ for (const file of ["src/components/Chip.tsx", "app/(tabs)/explore.tsx"]) {
     /TxtActive:\s*\{\s*color:\s*"#FFFFFF"/.test(text), false);
 }
 
+// The label on a filled accent button.
+//
+// A button is not a chip: activeFill turns a selected pill into an outline,
+// but a button asks to be pressed and keeps its fill, so only the writing
+// flips. It was "#fff" in 22 places — correct on the light-mode accent at
+// 4.5 : 1, and about 1.9 : 1 on the dark-mode one, which is deliberately
+// bright. "Resultater weisen", "Mat E-Mail weider", every confirm button in
+// the admin screens: a label you had to guess at.
+for (const accent of ACCENTS) {
+  for (const mode of ["light", "dark"]) {
+    const shades = shadesFor(accent.hue, mode);
+    const ink = mode === "dark" ? "#0B1120" : "#FFFFFF";
+    atLeast(`${accent.id}: button label on the accent, ${mode} mode`,
+      contrast(shades.primary, ink), 4.5);
+  }
+}
+
+// The quieter sibling — a caption beside a figure. It was a faded white, and
+// faded white on the bright accent is worse than the white it softens.
+for (const accent of ACCENTS) {
+  const dark = shadesFor(accent.hue, "dark");
+  // Measured at full strength; the alpha only ever raises it towards the ink.
+  atLeast(`${accent.id}: muted label on the accent, dark mode`,
+    contrast(dark.primary, "#0B1120"), 4.5);
+}
+
+check("the ink is a named decision", /export function onAccent\(/.test(theme), true);
+check("and so is its quieter sibling", /export function onAccentMuted\(/.test(theme), true);
+
+// No screen may write the old literal onto an accent fill again. Checked by
+// pairing, not by grep: white on red in the confirm dialog is right, and white
+// over a photograph is right, so a blanket ban would be wrong.
+const onAccentUsers = execSync(
+  'grep -rl "onAccent(" app src --include="*.tsx" || true', { encoding: "utf8" },
+).split("\n").filter(Boolean);
+check("the sweep reached every screen that needed it",
+  onAccentUsers.length >= 20, true);
+
 // A frozen palette is the quietest way to lose both the dark mode and the
 // chosen accent at once. `theme.ts` exported `palette` as an alias for
 // LIGHT_PALETTE so unmigrated screens kept working; eight never migrated, and

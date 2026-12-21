@@ -28,7 +28,7 @@ import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
+import { type Palette, activeFill, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
@@ -740,7 +740,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     justifyContent: "center",
     alignItems: "center",
   },
-  filterBadgeTxt: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
+  filterBadgeTxt: { color: onAccent(mode), fontSize: 11, fontWeight: "700" },
   list: { paddingBottom: 32 },
 
   cantonRowOuter: { paddingTop: 14 },
