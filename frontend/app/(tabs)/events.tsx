@@ -190,7 +190,11 @@ export default function EventsTab() {
   }, [load]);
 
   // The server already applied the three switches, to the whole calendar.
-  const filtered = events ?? [];
+  //
+  // Wrapped, because `events ?? []` is a new array on every render while
+  // events is null, and the useMemo below lists it as a dependency — so the
+  // ranking ran again on every render of a screen that had nothing to rank.
+  const filtered = useMemo(() => events ?? [], [events]);
 
   const { forYou, others, isPersonalized } = useMemo(() => {
     if (!personalizationOn) {

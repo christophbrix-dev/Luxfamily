@@ -46,7 +46,7 @@ export default function Business() {
       });
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
       setSubmitted(true);
-    } catch (e) {
+    } catch {
       // Fallback to mailto if backend unreachable.
       const body = encodeURIComponent(
         `Name: ${name}\nVenue: ${venue}\nEmail: ${email}\nWebsite: ${website}\nInstagram: ${ig}\nFacebook: ${fb}`,

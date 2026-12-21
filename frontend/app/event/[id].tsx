@@ -21,7 +21,9 @@ import { pickLang } from "@/src/i18n/pickLang";
 import { openMaps } from "@/src/utils/openMaps";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
-import { api, ApiEvent } from "@/src/utils/api";
+// Only the type. This screen calls fetch() directly rather than going
+// through `api`, so the helper was imported and never used.
+import { type ApiEvent } from "@/src/utils/api";
 
 export default function EventDetail() {
   const { palette, shadow, effective } = useAppPalette();
