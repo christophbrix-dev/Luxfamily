@@ -51,9 +51,22 @@ export function uncertaintyMetres(precision: Precision): number {
       return 1200;
     case "commune":
       return 3000;
+    case "canton":
+      // Measured, not guessed. From each canton's centre to its furthest
+      // commune centre: 8.5 km on average, 12.3 km for Esch-sur-Alzette,
+      // 3.4 km for Vianden. Nine kilometres sits above the average and
+      // below the worst, and the real edge is further still, because those
+      // distances run to commune centres rather than to boundaries.
+      //
+      // It was missing from this table and fell to the default of 3,000 —
+      // a circle claiming three times the precision we had. Five events in
+      // the database are in this state, so the harm was small; the kind of
+      // mistake was not, since the circle exists to stop exactly this.
+      return 9000;
     default:
       // Nobody recorded a precision. That is not the same as knowing, so it
-      // is drawn as a guess — the wider one, since we cannot even say which.
-      return 3000;
+      // is drawn as a guess — and as the widest one we have a number for,
+      // because an unrecorded value could be any of them.
+      return 9000;
   }
 }

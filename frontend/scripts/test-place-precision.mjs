@@ -44,8 +44,20 @@ check("neither does an address", uncertaintyMetres("address"), 0);
 // --- how far out we might be ----------------------------------------------
 check("a locality is about a village across", uncertaintyMetres("locality"), 1200);
 check("a commune is wider", uncertaintyMetres("commune"), 3000);
-check("an unrecorded precision is drawn as the wider guess, not as knowledge",
-  uncertaintyMetres(undefined), 3000);
+// Measured from communes_lu.json: centre of each canton to its furthest
+// commune centre is 8.5 km on average and 12.3 km at worst. "canton" was
+// missing from the table and fell to the default of 3,000 — a circle claiming
+// three times the precision we had, which is the exact mistake the circle was
+// built to prevent. Found by a healthcheck, not by a test, which is why this
+// one exists now.
+check("a canton is as wide as a canton", uncertaintyMetres("canton"), 9000);
+check("and it is not quietly the commune figure",
+  uncertaintyMetres("canton") !== uncertaintyMetres("commune"), true);
+check("an unrecorded precision is drawn as the widest guess, not as knowledge",
+  uncertaintyMetres(undefined), 9000);
+check("every value the database has ever held has its own answer",
+  new Set(["address", "street", "locality", "commune", "canton"]
+    .map(uncertaintyMetres)).size, 4);
 check("the two agree with each other",
   ["address", "street", "locality", "commune", "unknown", undefined]
     .every((p) => isPrecise(p) === (uncertaintyMetres(p) === 0)), true);

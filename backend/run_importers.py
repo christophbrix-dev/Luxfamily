@@ -93,6 +93,37 @@ KEYS = ("events", "upcoming", "without_coordinates")
 # Below this, the gap between the two clocks is rounding and not worth a word.
 PAUSE_WORTH_MENTIONING_MINUTES = 1.0
 
+# How long a run may occupy its slot, in wall-clock minutes.
+#
+# launchd will not start a second copy of a job while the first is alive, and
+# a laptop suspends a process rather than killing it — so a run that began at
+# 05:00 and went to sleep at 05:08 is still "running" at noon, and the noon
+# slot is skipped. Measured over 164 runs: 60 of them (36 %) lived longer than
+# 90 minutes of wall clock, 34 lived longer than six hours, and one lived 56
+# hours and swallowed seven scheduled runs.
+#
+# Ninety minutes against a median of 6.8 minutes of actual work. It is not a
+# limit on how long crawling may take; it is the point at which carrying on is
+# worth less than letting the next run start fresh. A source skipped here is
+# crawled at the next slot a few hours later.
+WALL_CLOCK_LIMIT_MINUTES = 90.0
+
+
+def past_deadline(started: datetime, now: datetime, limit_minutes: float) -> bool:
+    """Has this run held its slot for longer than it may?
+
+    Wall clock, deliberately, and this is the whole subtlety. The obvious
+    implementation — asyncio.wait_for, or anything built on time.monotonic —
+    measures a clock that does not advance while a Mac is asleep. A run that
+    slept for eleven hours would show two minutes elapsed and never trip,
+    which is precisely the case the limit exists for.
+
+    Reading the wall clock also means the check does the right thing at the
+    moment it matters: the watchdog is suspended along with everything else,
+    wakes when the machine does, and sees at once that the slot is long gone.
+    """
+    return (now - started).total_seconds() / 60.0 > limit_minutes
+
 
 def _duration(wall_seconds: float, awake_seconds: float) -> str:
     """How long the run took — in the two senses that can differ by hours.
@@ -139,6 +170,34 @@ def _delta(before: dict[str, int], after: dict[str, int]) -> str:
     return ", ".join(parts)
 
 
+async def _run_with_deadline(db, started: datetime) -> tuple[bool, bool]:
+    """Run the import, and stop it if it outlives its slot.
+
+    Returns (did_run, gave_up).
+
+    The watchdog wakes every half minute and compares the wall clock against
+    the start. On a sleeping laptop it is suspended too and wakes with the
+    machine — which is exactly when the question becomes worth asking.
+
+    Cancelling is safe at any point: events are written one at a time as they
+    arrive, so what has been crawled is already stored, and run_once releases
+    the lease in a finally block that a cancellation runs through on its way
+    out. Nothing is left locked.
+    """
+    task = asyncio.ensure_future(run_once(db))
+    while True:
+        done, _ = await asyncio.wait({task}, timeout=30)
+        if done:
+            return await task, False
+        if past_deadline(started, datetime.now(timezone.utc), WALL_CLOCK_LIMIT_MINUTES):
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            return True, True
+
+
 async def main_async(quiet: bool) -> int:
     url, name = mongo_settings()  # raises SystemExit with advice if DB_NAME is unset
     client = AsyncIOMotorClient(url, serverSelectionTimeoutMS=20_000)
@@ -159,14 +218,21 @@ async def main_async(quiet: bool) -> int:
         before = await _snapshot(db)
         log.info("Start: %s", _line(before))
 
-        did_run = await run_once(db)
+        did_run, gave_up = await _run_with_deadline(db, started)
 
         after = await _snapshot(db)
         took = _duration(
             (datetime.now(timezone.utc) - started).total_seconds(),
             time.monotonic() - awake_at_start,
         )
-        if did_run:
+        if gave_up:
+            log.warning(
+                "Stopped after %s — the slot had been held too long. "
+                "Whatever was crawled is saved; the rest comes at the next run.",
+                took,
+            )
+            log.info("Up to then: %s", _delta(before, after))
+        elif did_run:
             log.info("Done in %s: %s", took, _delta(before, after))
         else:
             # Normal, not a failure: another machine or an overlapping run has
