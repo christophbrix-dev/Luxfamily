@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 
 type Option = {
   code: Lang;
@@ -33,8 +33,8 @@ const LANGS: Option[] = [
 ];
 
 export default function PickLanguage() {
-  const { palette, shadow, gradient } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, gradient, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { setLang, markLangPicked } = useApp();
   // Luxembourgish, as originally intended. This said "de" with a note that it
@@ -115,6 +115,7 @@ export default function PickLanguage() {
 const makeStyles = (
   palette: Palette,
   shadow: ReturnType<typeof shadowFor>,
+  mode: "light" | "dark",
 ) =>
   StyleSheet.create({
     safe: { flex: 1, backgroundColor: palette.background },
@@ -211,5 +212,5 @@ const makeStyles = (
       gap: 10,
       ...shadow.emerald,
     },
-    ctaTxt: { color: "#FFFFFF", fontSize: 16, fontWeight: "700" },
+    ctaTxt: { color: onAccent(mode), fontSize: 16, fontWeight: "700" },
   });

@@ -18,7 +18,7 @@ import { useMemo } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 
 type Props = {
   open: boolean;
@@ -77,7 +77,9 @@ export function ConfirmDialog({
               ]}
               testID="confirm-ok"
             >
-              <Text style={styles.confirmTxt}>{confirmLabel}</Text>
+              <Text style={destructive ? styles.destructiveTxt : styles.confirmTxt}>
+                {confirmLabel}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -113,6 +115,11 @@ function makeStyles(palette: Palette, effective: "light" | "dark") {
     destructive: { backgroundColor: palette.red },
     pressed: { opacity: 0.8 },
     cancelTxt: { fontSize: 15, fontWeight: "600", color: palette.textPrimary },
-    confirmTxt: { fontSize: 15, fontWeight: "700", color: "#FFFFFF" },
+    // Two buttons shared this one style, and they are not the same problem.
+    // On the accent, white is 4.5 : 1 in light mode and about 1.9 : 1 in dark,
+    // because the dark-mode accent is deliberately bright. On red it is right
+    // in both: red is red in either mode.
+    confirmTxt: { fontSize: 15, fontWeight: "700", color: onAccent(effective) },
+    destructiveTxt: { fontSize: 15, fontWeight: "700", color: "#FFFFFF" },
   });
 }

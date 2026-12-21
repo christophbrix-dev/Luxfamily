@@ -187,3 +187,37 @@ export function activeFill(palette: Palette, mode: "light" | "dark") {
         color: "#FFFFFF",
       };
 }
+
+/**
+ * The text colour for a label sitting on a filled accent surface.
+ *
+ * A button is not a chip. activeFill() turns a selected pill into an outline
+ * in dark mode, because a pill marks a state and should recede; a button asks
+ * to be pressed and has to keep its fill. What flips is only the writing on it.
+ *
+ * It was "#fff" in 22 places. On the light-mode accent that is 4.5 : 1 and
+ * correct. On the dark-mode accent — deliberately bright, so it can carry text
+ * against a dark ground — it is about 1.9 : 1: "Resultater weisen", "Mat
+ * E-Mail weider", every confirm button in the admin screens, all of them a
+ * label you have to guess at. Nobody noticed because a wrong colour compiles,
+ * and because the person who picked white was looking at light mode.
+ *
+ * Near-black rather than pure black: #0B1120 is the dark palette's own
+ * background, so a pressed button reads as a hole punched in the accent rather
+ * than as ink from somewhere else.
+ */
+export function onAccent(mode: "light" | "dark"): string {
+  return mode === "dark" ? "#0B1120" : "#FFFFFF";
+}
+
+/**
+ * A quieter label on the same filled accent surface — a caption beside a
+ * figure, the month above a day.
+ *
+ * These were written as rgba(255,255,255,0.85): white, faded. Faded white on
+ * the bright dark-mode accent is worse than the full white it softens, so the
+ * fade has to flip with the ink rather than stay behind.
+ */
+export function onAccentMuted(mode: "light" | "dark"): string {
+  return mode === "dark" ? "rgba(11,17,32,0.75)" : "rgba(255,255,255,0.85)";
+}

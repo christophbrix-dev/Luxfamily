@@ -14,7 +14,7 @@ import {
 } from "react-native";
 
 import { CANTONS } from "@/src/data/places";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { api, ApiEvent, LocalizedString } from "@/src/utils/api";
 
@@ -71,8 +71,8 @@ const EMPTY_DRAFT: Draft = {
 };
 
 export default function AdminEventEdit() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === "new" || !id;
@@ -493,8 +493,8 @@ export default function AdminEventEdit() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -516,8 +516,8 @@ function LangField({
   big?: boolean;
   testID?: string;
 }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={{ gap: 8 }}>
       {(["en", "de", "fr"] as const).map((l) => (
@@ -537,7 +537,7 @@ function LangField({
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   center: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F1F5F9" },
   topbar: {
     paddingHorizontal: 24,
@@ -571,7 +571,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     borderRadius: 12,
     ...shadow.emerald,
   },
-  saveBtnTxt: { color: "#fff", fontWeight: "700" },
+  saveBtnTxt: { color: onAccent(mode), fontWeight: "700" },
   scroll: { padding: 24, gap: 18, paddingBottom: 80 },
   errTxt: { color: palette.red },
   section: {
@@ -615,7 +615,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   },
   chipActive: { backgroundColor: palette.primary, borderColor: palette.primary },
   chipTxt: { fontSize: 11, fontWeight: "700", color: palette.textSecondary },
-  chipTxtActive: { color: "#fff" },
+  chipTxtActive: { color: onAccent(mode) },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   toggleBox: {
     width: 22,

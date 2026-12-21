@@ -11,12 +11,12 @@ import {
 } from "react-native";
 
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { type Palette, radii, shadowFor } from "@/src/theme";
+import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { api, ApiEventSummary, setAdminToken } from "@/src/utils/api";
 
 export default function AdminEvents() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const [events, setEvents] = useState<ApiEventSummary[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -193,7 +193,7 @@ export default function AdminEvents() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") =>
   StyleSheet.create({
   sponsorBadge: {
     flexDirection: "row",
@@ -248,7 +248,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     borderRadius: 12,
     ...shadow.emerald,
   },
-  primaryBtnTxt: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  primaryBtnTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 13 },
   iconBtn: {
     width: 38,
     height: 38,

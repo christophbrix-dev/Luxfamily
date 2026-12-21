@@ -11,12 +11,12 @@ import { useApp } from "@/src/contexts/AppContext";
 import { PLACES } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 export default function Detail() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -189,8 +189,8 @@ function StatCard({
   label: string;
   value: string;
 }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={styles.statCard}>
       <Ionicons name={icon} size={16} color={palette.primary} />
@@ -202,7 +202,7 @@ function StatCard({
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   hero: {
     height: 360,
@@ -350,5 +350,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     backgroundColor: palette.primary,
     ...shadow.emerald,
   },
-  footerPrimaryTxt: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  footerPrimaryTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 14 },
 });

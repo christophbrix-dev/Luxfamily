@@ -20,12 +20,12 @@ import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { openMaps } from "@/src/utils/openMaps";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { type Palette, radii, shadowFor } from "@/src/theme";
+import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { api, ApiEvent } from "@/src/utils/api";
 
 export default function EventDetail() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -242,8 +242,8 @@ function Stat({
   label: string;
   value: string;
 }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={styles.statCard}>
       <Ionicons name={icon} size={16} color={palette.primary} />
@@ -255,7 +255,7 @@ function Stat({
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") =>
   StyleSheet.create({
   wrap: { flex: 1, backgroundColor: palette.background },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24 },
@@ -266,7 +266,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     borderRadius: 999,
     backgroundColor: palette.primary,
   },
-  backBtnSimpleTxt: { color: "#fff", fontWeight: "700" },
+  backBtnSimpleTxt: { color: onAccent(mode), fontWeight: "700" },
   hero: { height: 340, overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   heroTop: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18 },
   roundBtn: {
@@ -353,5 +353,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     backgroundColor: palette.primary,
     ...shadow.emerald,
   },
-  footerPrimaryTxt: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  footerPrimaryTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 14 },
 });

@@ -20,7 +20,7 @@ import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
 import { boxDate, dateNote, relevantFrom, todayIso } from "@/src/utils/eventDates";
 import { baseLang, pickLang } from "@/src/i18n/pickLang";
-import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
+import { activeFill, onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, ApiEventSummary } from "@/src/utils/api";
@@ -568,7 +568,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     borderRadius: 999,
     backgroundColor: palette.primary,
   },
-  retryTxt: { color: "#fff", fontWeight: "700" },
+  retryTxt: { color: onAccent(mode), fontWeight: "700" },
   emptyWrap: { padding: 40, alignItems: "center", gap: 10, flexGrow: 1, justifyContent: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: palette.textPrimary, marginTop: 6 },
   emptyTxt: { color: palette.textSecondary, textAlign: "center", maxWidth: 280, lineHeight: 20 },

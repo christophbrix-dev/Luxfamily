@@ -18,7 +18,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 const LANGS: { code: Lang; label: string; flag: string }[] = [
@@ -29,8 +29,8 @@ const LANGS: { code: Lang; label: string; flag: string }[] = [
 ];
 
 export default function Login() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { lang, setLang, signIn, signInGuest, signInWithGoogle } = useApp();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -220,7 +220,7 @@ export default function Login() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   scroll: { flexGrow: 1 },
   hero: { height: 360, overflow: "hidden" },
@@ -298,7 +298,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     marginTop: 6,
     ...shadow.emerald,
   },
-  ctaTxt: { color: "#fff", fontSize: 15, fontWeight: "700" },
+  ctaTxt: { color: onAccent(mode), fontSize: 15, fontWeight: "700" },
   skipBtn: { paddingVertical: 14, alignItems: "center", marginTop: 4 },
   skipTxt: { color: palette.textSecondary, fontWeight: "600", fontSize: 14 },
   googleBtn: {

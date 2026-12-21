@@ -5,12 +5,12 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 export default function SponsorCancel() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const router = useRouter();
   return (
@@ -29,7 +29,7 @@ export default function SponsorCancel() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: palette.surfaceMuted, justifyContent: "center", alignItems: "center", padding: 24 },
   card: {
     backgroundColor: palette.surface,
@@ -60,5 +60,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     marginTop: 12,
     ...shadow.emerald,
   },
-  ctaTxt: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  ctaTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
 });

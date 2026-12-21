@@ -11,15 +11,15 @@ import {
   View,
 } from "react-native";
 
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
 import { api, ApiSource } from "@/src/utils/api";
 
 export default function AdminSources() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const router = useRouter();
   const [items, setItems] = useState<ApiSource[] | null>(null);
@@ -262,7 +262,7 @@ export default function AdminSources() {
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   wrap: { flex: 1, backgroundColor: "#F1F5F9" },
   topbar: {
     paddingHorizontal: 24,
@@ -330,7 +330,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     backgroundColor: palette.primary,
     ...shadow.emerald,
   },
-  addBtnTxt: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  addBtnTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 13 },
   empty: { alignItems: "center", padding: 40, gap: 10 },
   emptyTxt: { color: palette.textSecondary, textAlign: "center", maxWidth: 400, lineHeight: 20 },
   row: {
@@ -367,7 +367,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     gap: 4,
   },
   btnRun: { backgroundColor: palette.primary, borderColor: palette.primary },
-  btnRunTxt: { color: "#fff", fontWeight: "700", fontSize: 11 },
+  btnRunTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 11 },
   btnOn: { backgroundColor: palette.primaryLight, borderColor: palette.primaryLight },
   btnOff: { backgroundColor: palette.surface, borderColor: palette.borderSoft },
   actionTxt: { fontSize: 11, fontWeight: "700" },

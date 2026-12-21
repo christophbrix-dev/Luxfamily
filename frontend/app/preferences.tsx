@@ -8,7 +8,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import { CANTONS } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 import { AccentPicker } from "@/src/components/AccentPicker";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 const CATEGORIES = ["Animals", "Culture", "Playgrounds", "Water", "Nature", "Workshops", "Festivals"];
@@ -20,8 +20,8 @@ const AGE_PRESETS: [number, number, string][] = [
 ];
 
 export default function Preferences() {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { preferences, setPreferences, lang } = useApp();
   const [prefs, setPrefs] = useState(preferences);
@@ -157,7 +157,7 @@ function Section({
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => StyleSheet.create({
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
   safe: { flex: 1, backgroundColor: palette.background },
   topbar: {
     paddingHorizontal: 18,
@@ -172,7 +172,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   iconBtn: { width: 38, height: 38, borderRadius: 19, justifyContent: "center", alignItems: "center" },
   h1: { flex: 1, fontSize: 18, fontWeight: "800", color: palette.textPrimary },
   saveBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: palette.primary },
-  saveTxt: { color: "#fff", fontWeight: "700" },
+  saveTxt: { color: onAccent(mode), fontWeight: "700" },
   scroll: { padding: 20, gap: 18 },
   section: { backgroundColor: palette.surface, padding: 18, borderRadius: radii.lg, ...shadow.soft, gap: 12 },
   sectionTitle: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
@@ -187,7 +187,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   },
   chipActive: { backgroundColor: palette.primary, borderColor: palette.primary },
   chipTxt: { fontSize: 12, fontWeight: "600", color: palette.textSecondary },
-  chipTxtActive: { color: "#fff" },
+  chipTxtActive: { color: onAccent(mode) },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   rowTxt: { flex: 1, fontSize: 13, color: palette.textPrimary },
   hint: { fontSize: 11, color: palette.textMuted, lineHeight: 16 },

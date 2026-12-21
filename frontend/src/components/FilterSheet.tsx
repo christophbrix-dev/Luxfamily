@@ -6,7 +6,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import { AGE_OPTIONS, CATEGORIES, DATE_OPTIONS, DISTANCE_OPTIONS, TYPE_OPTIONS } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { type Palette, radii, shadowFor, spacing } from "@/src/theme";
+import { onAccent, type Palette, radii, shadowFor, spacing } from "@/src/theme";
 
 export type Filters = {
   age: string;
@@ -58,8 +58,8 @@ export function FilterSheet({
   onRequestLocation,
 }: Props) {
   const { lang } = useApp();
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   // A radius that is chosen but cannot be applied. The chip stays lit — the
   // user did choose it — and the sheet says plainly that it is not in effect,
   // with the one button that would make it work.
@@ -220,8 +220,8 @@ export function FilterSheet({
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
-  const { palette, shadow } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   return (
     <View style={{ marginBottom: spacing.xxl }}>
       <Text style={styles.sectionLabel}>{label}</Text>
@@ -230,7 +230,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
+const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") =>
   StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.45)" },
   sheet: {
@@ -290,5 +290,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     alignItems: "center",
     ...shadow.emerald,
   },
-  ctaTxt: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  ctaTxt: { color: onAccent(mode), fontSize: 16, fontWeight: "700" },
 });
