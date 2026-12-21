@@ -66,6 +66,26 @@ In dieser Reihenfolge, alles unter **einer** Sperre in der Datenbank:
 Jede Stufe fängt ihre eigenen Fehler. Ein fehlgeschlagenes Geokodieren macht
 den Import nicht ungültig: die Events sind schon gespeichert.
 
+## Die Frist
+
+Ein Lauf darf seinen Termin **90 Minuten Wanduhr** lang belegen, dann hört er
+auf. Was bis dahin gecrawlt wurde, ist gespeichert; der Rest kommt beim
+nächsten Termin.
+
+Der Grund ist nicht Geschwindigkeit, sondern launchd: es startet keine zweite
+Kopie, solange die erste lebt, und ein Laptop hält einen Prozess beim
+Einschlafen an, statt ihn zu beenden. Ein Lauf, der um 05:00 begann und um
+05:08 einschlief, lebt um 12:00 noch — und der Mittagstermin fällt aus.
+
+Gemessen über 164 Läufe: **60 davon (36 %) lebten länger als 90 Minuten**, 34
+länger als sechs Stunden, und einer **55,9 Stunden** und fraß dabei sieben
+Termine. Die mittlere tatsächliche Arbeit dauert 6,8 Minuten.
+
+Die Frist liest ausdrücklich die **Wanduhr**. `asyncio.wait_for` und alles
+andere auf `time.monotonic` misst eine Uhr, die im Schlaf stillsteht — ein Lauf,
+der elf Stunden geschlafen hat, zeigte dort zwei Minuten und hätte nie
+ausgelöst. Genau dieser Fall ist der Anlass.
+
 ## Das Log
 
 ```
@@ -91,10 +111,16 @@ der erste Lauf hier schrieb 86 Zeilen in 45 Sekunden, 85 davon Anfragen. Darin
 findet niemand die eine Zeile, auf die es ankommt. Sie sind auf WARNING
 gesetzt, eine *fehlgeschlagene* Anfrage erscheint also weiterhin.
 
-**Die Datei wächst und wird nicht rotiert.** Bei drei Läufen am Tag und ein
-paar Zeilen pro Lauf dauert das Jahre, bis es stört — aber es ist nichts, was
-sich von selbst aufräumt. Wenn es zu groß wird: löschen, launchd legt sie neu
-an.
+**Die Datei wächst und wird nicht rotiert.** Gemessen über die ersten 81 Tage:
+**77 KB pro Tag, hochgerechnet 27 MB im Jahr.** Es dauert also tatsächlich
+Jahre, bis das stört — aber es ist nichts, was sich von selbst aufräumt. Wenn
+es zu groß wird: löschen, launchd legt sie neu an.
+
+Hier stand vorher „ein paar Zeilen pro Lauf". Das ist falsch — es sind einige
+hundert, rund 36 KB je Lauf. Die Schlussfolgerung stimmte trotzdem, und das ist
+die unangenehmere Sorte Fehler: ein richtiges Ergebnis aus einer erfundenen
+Zahl, das niemand nachrechnet, weil das Ergebnis plausibel aussieht. Jetzt
+stehen beide Zahlen da und sind nachprüfbar.
 
 ## Rückfahrkarte
 
