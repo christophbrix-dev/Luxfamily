@@ -463,6 +463,38 @@ def _strip_page_builder(text: str) -> str:
     return re.sub(r"\s{2,}", " ", _PAGE_BUILDER.sub(" ", text)).strip()
 
 
+# A real tag: an angle bracket, then a letter or a slash. Deliberately not
+# "any <", because people write "<" in prose — "Kanner < 6 Joer" is a price
+# band, not markup, and stripping it would quietly change what a source said.
+_LOOKS_LIKE_MARKUP = re.compile(r"<[a-zA-Z/][^>]*>")
+
+
+def _strip_markup(text: str) -> str:
+    """Turn a fragment of HTML into the sentence it was wrapping.
+
+    The scraped importers never needed this: they read a page through
+    BeautifulSoup, which hands back text. The JSON-LD ones take `description`
+    straight out of the page's own structured data, and some sites put raw
+    HTML inside that JSON string — so a card showed
+
+        <div class="wpb-content-wrapper"><div class="vc_row wpb_row …
+
+    under the title of a concert in Vianden. 24 of the 802 events in the list
+    read that way, all from two sources that build their pages with WPBakery.
+
+    Done with BeautifulSoup rather than a regex over the tags, because the
+    entities have to come out too: a regex leaves "&amp;" and "&nbsp;" behind,
+    and those are what made the first attempt at this elsewhere look fixed
+    while reading worse.
+
+    The separator is a space: without it "</p><p>" welds the last word of one
+    paragraph to the first of the next.
+    """
+    if not text or not _LOOKS_LIKE_MARKUP.search(text):
+        return text
+    return BeautifulSoup(text, "lxml").get_text(" ", strip=True)
+
+
 # Where a sitemap lives when it is not at /sitemap.xml. Yoast SEO — which most
 # Luxembourg commune sites run — publishes /sitemap_index.xml, and WordPress
 # 5.5 and later serves /wp-sitemap.xml.
@@ -603,7 +635,9 @@ def _build_event_doc(
         return None
     title = strip_site_tail(title, site)
 
-    description = _normalise_text(_strip_page_builder(description)) or title
+    # Markup first: a shortcode can sit inside a tag, and the page builders
+    # that emit one usually emit the other.
+    description = _normalise_text(_strip_page_builder(_strip_markup(description))) or title
 
     verdict = content_filter.assess(title, description)
     if verdict:
