@@ -54,6 +54,10 @@ class _Geocoder:
 
     country: str = ""
     name: str = ""
+    # True while the last request got no answer at all. "I do not know this
+    # address" and "I am down" both come back as None, and only the first may
+    # be written down as a result.
+    unreachable: bool = False
 
     def geocode(self, query: str, *, timeout: float = 10.0) -> Optional[GeoResult]:
         raise NotImplementedError
@@ -115,7 +119,9 @@ class LuxembourgGeocoder(_Geocoder):
             results = (resp.json() or {}).get("results") or []
         except Exception as exc:
             logger.warning("%s failed for %r: %s", self.name, query, exc)
+            self.unreachable = True
             return None
+        self.unreachable = False
         if not results:
             return None
 

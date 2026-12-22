@@ -126,7 +126,7 @@ def apply_plan(db, plan: list[dict]) -> tuple[int, int]:
             continue
         # The first original is the one worth keeping.
         keep = {f"{f}_before_visible": old for f, old in item["old"].items()
-                if f"{f}_before_visible" not in doc}
+                if f in doc and f"{f}_before_visible" not in doc}
         db.events.update_one({"_id": doc["_id"]}, {"$set": {**item["new"], **keep}})
         changed += 1
     return changed, len(plan) - changed

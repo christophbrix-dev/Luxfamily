@@ -1,0 +1,210 @@
+"""The hall, the street, and the point on the map.
+
+A wrong exact point is worse than an honest vague one: a circle over a commune
+makes a parent look the address up, a pin in a forest makes them drive there.
+All twelve events in Mamer had such a pin. So most of these tests are about
+answers that must be refused.
+"""
+import asyncio
+from collections import Counter
+
+import mongomock
+import pytest
+
+import fix_event_places as fix
+import geocode_events as geo
+import importers
+from event_places import Venue, declared_venue, names_a_street, street_queries
+from geocoders import GeoResult
+
+MAMER = (49.6275, 6.0230)
+
+
+def place(name, address=""):
+    return {"@type": "Place", "name": name, "address": address}
+
+
+class TestReadingTheVenue:
+    def test_a_name_and_a_line_of_address(self):
+        assert declared_venue(place("Salle des Fêtes Holzem", "5, route de Garnich, L-8277 Holzem")) \
+            == Venue("Salle des Fêtes Holzem", "5, route de Garnich, L-8277 Holzem")
+
+    def test_an_address_written_as_an_object(self):
+        address = {"streetAddress": "5, route de Garnich", "postalCode": "L-8277", "addressLocality": "Holzem"}
+        assert declared_venue(place("Festsall", address)).address == "5, route de Garnich, L-8277 Holzem"
+
+    @pytest.mark.parametrize("location", [
+        None, "", [], {}, place(""), place("A définir"), place("Larochette"), place("Mamer", "Mamer"),
+        place("Commune de Larochette - Gemeng Fiels"),
+    ])
+    def test_nothing_said_is_nothing(self, location):
+        assert declared_venue(location) == Venue()
+
+    def test_the_name_repeated_as_address_is_said_once(self):
+        assert declared_venue(place("84, route de Luxembourg", "84, route de Luxembourg")).address == ""
+
+    def test_a_village_in_the_commune_is_worth_keeping(self):
+        assert declared_venue(place("Surré")).name == "Surré"
+
+
+class TestAskingForTheStreet:
+    def test_a_postcode_needs_no_town(self):
+        assert street_queries("Festsall", "8, Schoulstrooss L-6833 Biwer", "Biwer") == ["8, Schoulstrooss 6833 Biwer"]
+
+    def test_without_one_the_town_goes_along_first(self):
+        assert street_queries("Centre", "5, rue de la Poste", "Colmar-Berg")[0] == "5, rue de la Poste, Colmar-Berg"
+
+    def test_the_street_may_be_the_name(self):
+        assert street_queries("Place J.F. Kennedy", "L-4760 Pétange", "Pétange") == ["Place J.F. Kennedy, 4760 Pétange"]
+
+    @pytest.mark.parametrize("text", ["Surré", "Salle des fêtes Troine", "Centre culturel", "L-4760 Pétange", ""])
+    def test_a_name_is_not_a_street(self, text):
+        assert not names_a_street(text)
+
+
+def answer(label, lat=MAMER[0], lng=MAMER[1], precision="address"):
+    return GeoResult(lat, lng, precision, "geoportail.lu", label)
+
+
+class TestBelievingTheAnswer:
+    centre = GeoResult(*MAMER, "commune", "places", "Mamer")
+
+    def test_the_street_that_was_asked_for(self):
+        hit = answer("5 Route de Garnich,8277 Holzem", 49.6150, 5.9990)
+        assert geo.believable("5, route de Garnich, 8277 Holzem", hit, self.centre)
+
+    def test_another_street(self):
+        assert not geo.believable("5, route de Garnich, 8277 Holzem", answer("5 Rue du Moulin,8277 Olm"), self.centre)
+
+    def test_the_same_street_in_another_town(self):
+        hit = answer("5 Rue de la Poste,9250 Diekirch", 49.8683, 6.1560)
+        assert not geo.believable("5, rue de la Poste", hit, self.centre)
+
+    def test_another_postcode(self):
+        assert not geo.believable("1, rue de l'Église 8277 Holzem", answer("1 Rue de l'Église,8250 Mamer"), self.centre)
+
+    def test_without_a_centre_only_a_postcode_convinces(self):
+        assert geo.believable("5, route de Garnich 8277 Holzem", answer("5 Route de Garnich,8277 Holzem"), None)
+        assert not geo.believable("5, route de Garnich", answer("5 Route de Garnich,8277 Holzem"), None)
+
+
+class Service:
+    """A stand-in for the address service."""
+
+    def __init__(self, answers=None, down=False):
+        self.answers, self.down, self.asked, self.unreachable = answers or {}, down, [], False
+
+    def geocode(self, query):
+        self.asked.append(query)
+        self.unreachable = self.down
+        return None if self.down else self.answers.get(query)
+
+
+@pytest.fixture
+def service(monkeypatch):
+    def install(**kwargs):
+        stub = Service(**kwargs)
+        monkeypatch.setattr(geo, "geocoder_for", lambda country="LU": stub)
+        monkeypatch.setattr(fix, "geocoder_for", lambda country="LU": stub)
+        monkeypatch.setattr(geo, "REQUEST_PAUSE_S", 0)
+        return stub
+    return install
+
+
+@pytest.fixture
+def db():
+    d = mongomock.MongoClient().t
+    d.places.insert_many(
+        [{"name": f"Spielplatz {i}", "commune": "Mamer", "lat": MAMER[0], "lng": MAMER[1]} for i in range(6)]
+        + [{"name": "Mamerlach", "commune": "Mersch", "lat": 49.7327, "lng": 6.0957}])
+    return d
+
+
+def event(**over):
+    return {"id": "e", "title": {"de": "Repair Café"}, "town": "Mamer", "canton": "Capellen",
+            "start_date": "2027-01-16", "lat": 49.7327, "lng": 6.0957,
+            "geocode_precision": "address", "geocode_source": "places",
+            "external_id": "https://mamer.test/e/", **over}
+
+
+HOLZEM = {"venue": "Salle des Fêtes Holzem", "venue_address": "5, route de Garnich, L-8277 Holzem"}
+
+
+class TestPlacingAnEvent:
+    def test_a_commune_is_not_looked_up_as_a_building(self, db, service):
+        service()
+        assert geo.resolve(db, event(), {}).precision == "commune"
+
+    def test_the_address_wins(self, db, service):
+        service(answers={"5, route de Garnich, 8277 Holzem": answer("5 Route de Garnich,8277 Holzem", 49.615, 5.999)})
+        hit = geo.resolve(db, event(**HOLZEM), {})
+        assert (hit.lat, hit.precision) == (49.615, "address")
+
+    def test_an_outage_is_not_remembered_as_an_answer(self, db, service):
+        service(down=True)
+        cache = {}
+        assert geo.resolve_venue(db, event(**HOLZEM), cache) is None
+        assert cache == {}
+
+    def test_a_building_on_our_own_map(self, db, service):
+        service()
+        db.places.insert_one({"name": "Kulturhaus", "commune": "Mamer", "lat": 49.63, "lng": 6.02})
+        assert geo.resolve_venue(db, event(venue="Kulturhaus"), {}).lat == 49.63
+
+    def test_the_scheduled_pass_stops_and_leaves_the_event_waiting(self, db, service, monkeypatch):
+        stub = service(down=True)
+        db.events.insert_many([event(id=str(i), geocode_precision="source_default") for i in range(5)])
+        monkeypatch.setattr(geo, "MongoClient", lambda url: type("C", (), {
+            "__getitem__": lambda self, name: db, "close": lambda self: None})())
+        assert geo.geocode_pending() == {"unreachable": 1}
+        assert len(stub.asked) == 1
+        assert db.events.count_documents({"geocode_precision": "source_default"}) == 5
+
+
+PAGE = ('<div class="mec-wrap"></div><script type="application/ld+json">{"@context":"https://schema.org",'
+        '"@type":"Event","name":"X","startDate":"2027-01-16","url":"https://mamer.test/e/","location":'
+        '{"@type":"Place","name":"Salle des Fêtes Holzem","address":"5, route de Garnich, L-8277 Holzem"}}</script>')
+
+
+class TestTheRepair:
+    def plan(self, db, docs, page=PAGE):
+        read = []
+
+        async def reader(url):
+            read.append(url)
+            return page
+        tally = Counter()
+        venues = asyncio.run(fix.collect_venues(docs, reader, tally))
+        return fix.build_plan(db, docs, venues, tally), read
+
+    def test_names_go_in_while_the_service_is_down(self, db, service):
+        service(down=True)
+        (_, new), = self.plan(db, [event(geocode_precision="locality", geocode_source="geoportail.lu")])[0]
+        assert new == HOLZEM
+
+    def test_a_point_that_was_never_true_becomes_a_vague_one(self, db, service):
+        service(down=True)
+        (_, new), = self.plan(db, [event()])[0]
+        assert new["geocode_precision"] == "commune" and round(new["lat"], 3) == round(MAMER[0], 3)
+
+    def test_a_named_event_is_not_fetched_again(self, db, service):
+        service()
+        assert self.plan(db, [event(**HOLZEM)])[1] == []
+
+    def test_another_calendar_is_left_alone(self, db, service):
+        service()
+        docs = [event(geocode_precision="locality")]
+        assert self.plan(db, docs, "<html></html>")[0] == []
+
+
+class TestTheImporterKeepsIt:
+    def test_from_the_json_ld(self, app_module, run, monkeypatch):
+        from datetime import date, timedelta
+        soon = (date.today() + timedelta(days=30)).isoformat()
+
+        async def fetch(url, timeout=30.0):
+            return PAGE.replace("2027-01-16", soon)
+        monkeypatch.setattr(importers, "_fetch_text", fetch)
+        run(importers._import_json_ld({"id": "s", "name": "S", "url": "https://mamer.test/"}, app_module.db))
+        doc = run(app_module.db.events.find_one({}))
+        assert (doc["venue"], doc["venue_address"]) == tuple(HOLZEM.values())

@@ -170,6 +170,9 @@ class EventBase(BaseModel):
     type: Literal["Event", "Indoor", "Outdoor", "Educational"] = "Event"
     canton: str
     town: str
+    # The hall and its street, where the source names them.
+    venue: str = ""
+    venue_address: str = ""
     category: List[str] = Field(default_factory=list)
     age_min: int = 0
     age_max: int = 99
@@ -455,6 +458,8 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         type=doc.get("type", "Event"),
         canton=doc["canton"],
         town=doc["town"],
+        venue=doc.get("venue") or "",
+        venue_address=doc.get("venue_address") or "",
         category=doc.get("category", []),
         age_min=doc.get("age_min", 0),
         age_max=doc.get("age_max", 99),
