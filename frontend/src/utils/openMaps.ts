@@ -14,6 +14,6 @@ import { mapsUrl } from "@/src/utils/mapsUrl";
  * worth an alert, and every call site is a button press that can do nothing
  * rather than break the screen it sits on.
  */
-export function openMaps(lat: number, lng: number, label?: string): void {
-  void Linking.openURL(mapsUrl(lat, lng, label, Platform.OS)).catch(() => {});
+export function openMaps(lat: number, lng: number, label?: string, address?: string): void {
+  void Linking.openURL(mapsUrl(lat, lng, label, Platform.OS, address)).catch(() => {});
 }

@@ -56,3 +56,17 @@ export function dateRange(start: string, end?: string | null): string {
   const written = (iso: string) => iso.split("-").reverse().join(".");
   return end && end > start ? `${written(start)} – ${written(end)}` : written(start);
 }
+
+/**
+ * The address to hand to a maps app, or undefined when our own point is better.
+ *
+ * With a postcode the address stands on its own; naming the commune as well
+ * would send "Holzem" and "Mamer" in one question.
+ */
+export function addressForMaps(
+  ev: { venue_address?: string; town: string }, pointIsExact: boolean,
+): string | undefined {
+  const address = ev.venue_address?.trim();
+  if (pointIsExact || !address) return undefined;
+  return [address, /\b\d{4}\b/.test(address) ? "" : ev.town, "Luxembourg"].filter(Boolean).join(", ");
+}

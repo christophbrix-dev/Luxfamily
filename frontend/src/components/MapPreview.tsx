@@ -10,14 +10,18 @@ type Props = {
   lng: number;
   label?: string;
   height?: number;
+  /** Only the commune is known: show the area, and no pin claiming a door. */
+  approximate?: boolean;
 };
 
 // OpenStreetMap embed via iframe — no API key needed. Works on iOS, Android & Web.
-export function MapPreview({ lat, lng, label = "Place", height = 180 }: Props) {
+export function MapPreview({ lat, lng, label = "Place", height = 180, approximate = false }: Props) {
   const { palette } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette), [palette]);
-  const bbox = `${lng - 0.005},${lat - 0.003},${lng + 0.005},${lat + 0.003}`;
-  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
+  const reach = approximate ? 5 : 1;
+  const bbox = [lng - 0.005 * reach, lat - 0.003 * reach, lng + 0.005 * reach, lat + 0.003 * reach].join(",");
+  const marker = approximate ? "" : `&marker=${lat},${lng}`;
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${marker}`;
   const html = `
     <html><head><meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=no" /><style>
       html,body,iframe{margin:0;padding:0;border:0;width:100%;height:100%;}

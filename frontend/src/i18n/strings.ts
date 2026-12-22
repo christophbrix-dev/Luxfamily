@@ -121,9 +121,9 @@ export const STRINGS: Dict = {
   // of the events are in that state, and until this existed every one of them
   // claimed an address it did not have.
   approxLocation: {
-    en: "Approximate — only the town is known",
-    de: "Ungefähr — nur der Ort ist bekannt",
-    fr: "Approximatif — seule la localité est connue",
+    en: "The map shows the area, not the exact spot",
+    de: "Die Karte zeigt die Gegend, nicht die genaue Stelle",
+    fr: "La carte montre les environs, pas l'endroit exact",
   },
   runsUntil: { en: "Runs until", de: "Läuft bis", fr: "Jusqu'au" },
   startedOn: { en: "Started", de: "Begonnen am", fr: "Depuis le" },
@@ -743,7 +743,7 @@ const LB_OVERRIDES: Record<string, string> = {
   indoorOutdoor:         "Bannen / Baussen",
   showResults:           "Resultater weisen",
   inThisView:            "am Kaartenausschnitt",
-  approxLocation:        "Ongeféier — mir kennen nëmmen d'Uertschaft",
+  approxLocation:        "D'Kaart weist d'Géigend, net déi genee Plaz",
   runsUntil:             "Leeft bis",
   startedOn:             "Ugefaang den",
   itineraries:           "Wanderungen",

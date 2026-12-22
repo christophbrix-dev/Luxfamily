@@ -173,6 +173,8 @@ class EventBase(BaseModel):
     # The hall and its street, where the source names them.
     venue: str = ""
     venue_address: str = ""
+    # How far the coordinate can be trusted; the page draws no pin for a guess.
+    geocode_precision: str = "unknown"
     category: List[str] = Field(default_factory=list)
     age_min: int = 0
     age_max: int = 99
@@ -460,6 +462,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         town=doc["town"],
         venue=doc.get("venue") or "",
         venue_address=doc.get("venue_address") or "",
+        geocode_precision=doc.get("geocode_precision") or "unknown",
         category=doc.get("category", []),
         age_min=doc.get("age_min", 0),
         age_max=doc.get("age_max", 99),

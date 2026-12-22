@@ -58,6 +58,21 @@ check("and no longer the routing page nobody uses",
 check("the universal link needs no key", /[?&]key=/.test(web), false);
 check("the destination is our coordinate", web.includes(`destination=${LAT}%2C${LNG}`), true);
 
+// --- an address, when our point is only the commune -----------------------
+import { addressForMaps } from "../src/utils/eventFacts.ts";
+const HALL = { venue_address: "5, route de Garnich, L-8277 Holzem", town: "Mamer" };
+const hall = addressForMaps(HALL, false);
+check("a postcode needs no commune", hall, "5, route de Garnich, L-8277 Holzem, Luxembourg");
+check("without one the commune goes along",
+  addressForMaps({ venue_address: "99, grand rue", town: "Rumelange" }, false), "99, grand rue, Rumelange, Luxembourg");
+check("an exact point needs no address", addressForMaps(HALL, true), undefined);
+check("no address, no guess", addressForMaps({ venue_address: "", town: "Mamer" }, false), undefined);
+for (const os of ["ios", "android", "web"]) {
+  const u = mapsUrl(LAT, LNG, "x", os, hall);
+  check(`${os} goes to the address`, u.includes(encodeURIComponent(hall)), true);
+  check(`${os} does not send the vague point along`, u.includes(String(LAT)), false);
+}
+
 // --- no label is not a broken URL ----------------------------------------
 for (const os of ["ios", "android", "web"]) {
   const u = urlFor(os, LAT, LNG);

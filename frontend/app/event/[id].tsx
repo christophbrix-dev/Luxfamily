@@ -19,8 +19,9 @@ import { useApp } from "@/src/contexts/AppContext";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
+import { addressForMaps, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
 import { openMaps } from "@/src/utils/openMaps";
+import { isPrecise } from "@/src/utils/placePrecision";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { api, type ApiEvent } from "@/src/utils/api";
@@ -77,7 +78,9 @@ export default function EventDetail() {
   // across 1000 buckets produces around 39 colliding pairs, so saving one event
   // marked others as saved too.
   const isSaved = saved.includes(ev.id);
-  const openMapsHere = () => openMaps(ev.lat, ev.lng, pickLang(ev.title, lang) ?? ev.title.en);
+  const exact = isPrecise(ev.geocode_precision);
+  const openMapsHere = () =>
+    openMaps(ev.lat, ev.lng, pickLang(ev.title, lang) ?? ev.title.en, addressForMaps(ev, exact));
 
   const weather = pickLang(ev.weather_fit, lang);
   const access = pickLang(ev.accessibility, lang);
@@ -183,8 +186,11 @@ export default function EventDetail() {
               {ev.town}, {ev.canton} · {t("countryName", lang)}
             </Text>
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
-              <MapPreview lat={ev.lat} lng={ev.lng} height={170} />
+              <MapPreview lat={ev.lat} lng={ev.lng} height={170} approximate={!exact} />
             </View>
+            {exact ? null : (
+              <Text style={styles.locTxt} testID="event-map-approx">{t("approxLocation", lang)}</Text>
+            )}
           </View>
 
           {page || facts.length > 0 || tips ? (
