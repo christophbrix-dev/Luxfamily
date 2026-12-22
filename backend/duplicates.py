@@ -32,7 +32,7 @@ _SAYS_SOMETHING = 60
 
 # What the comparison reads, for the database projection.
 FIELDS = ("id", "title", "start_date", "end_date", "time", "town",
-          "source_id", "external_id", "image", "description")
+          "source_id", "external_id", "image", "description", "page_gone_since")
 
 
 def _text(value: Any) -> str:
@@ -79,6 +79,10 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
         return False
     if _in_another_language(a, b):
         return True
+    # The event moved to a new address and the old page is dead. That is no
+    # second showing, whatever the old entry never told us about its time.
+    if bool(a.get("page_gone_since")) != bool(b.get("page_gone_since")):
+        return True
     # Two pages in one language, and no time on either: not knowing is not
     # agreeing. Pétange's library bus has two pages with the same title, day
     # and text — 11:15 by the church, 13:15 in Rodange. Both have to stay.
@@ -110,7 +114,7 @@ def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
 
 def _quality(row: Dict[str, Any]) -> Tuple[Any, ...]:
     """Smaller is better. Ends in the id, so the choice never flickers."""
-    return (_PREFERRED[_page(row)[2]], not row.get("image"), not row.get("time"),
+    return (bool(row.get("page_gone_since")), _PREFERRED[_page(row)[2]], not row.get("image"), not row.get("time"),
             -len(_text(row.get("description"))), str(row.get("id")))
 
 

@@ -17,14 +17,22 @@ short text — the descriptions add nothing, because the median description is
 category and the rest keeps the default, which is an honest improvement rather
 than a complete one.
 
+In December 2026 the bucket was back under another name: 633 of 718 events
+said "Culture", every orchestra evening said "Workshops" too because that was
+its source's default, and there was no category for a concert, a play, a match
+or a raclette. Hence Music, Theatre, Sports and Food — and hence the order in
+which things are believed: the title and what the organiser files the event
+under (page_kind.py) first, the running text only when both are silent. Text
+mentions things; "sources d'inspiration" once put a poet under Water.
+
 The vocabulary is fixed by the app: a category the frontend does not know is
-not a category, it is an event that no filter will ever return. One source is
-configured with "Sports", which is not in the list — see test_categorise for
-the check that keeps the two in step.
+not a category, it is an event that no filter will ever return. See
+test_categorise for the check that keeps the two in step.
 """
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Dict, List, Tuple
 
 # Exactly the frontend's CATEGORIES in src/data/places.ts. Kept in the same
@@ -32,11 +40,15 @@ from typing import Dict, List, Tuple
 CATEGORIES: Tuple[str, ...] = (
     "Animals",
     "Culture",
+    "Music",
+    "Theatre",
     "Playgrounds",
     "Water",
     "Nature",
+    "Sports",
     "Workshops",
     "Festivals",
+    "Food",
 )
 
 # Signals in the four languages events arrive in. Deliberately narrow: a word
@@ -45,63 +57,122 @@ CATEGORIES: Tuple[str, ...] = (
 # right one and starts appearing under a wrong one.
 SIGNALS: Dict[str, str] = {
     "Workshops": (
-        r"workshop|atelier(?!s? de r[ée]paration)|coursen?\b|kachcours|"
-        r"kurs\b|kursus|stage\s+(?:d'|de\s)|formatioun|initiation"
+        r"workshop|atelier(?!s? de r[ée]paration)|\bcours\b|coursen?\b|kachcours|bamschn|"
+        r"kurs(?:us|en?)?\b|stage\s+(?:d'|de\s)|formatioun|initiation|masterclass|"
+        r"seminar|repair caf[ée]|upcycling|lederarbeiten|obstbaum|make your own|"
+        r"youth corner|dream up your"
     ),
     "Festivals": (
-        r"f[eê]te|festival|kirmes|kiermes|fouer|foire|braderie|"
-        r"maart\b|march[ée]\b|market\b|floumoart|brocante|"
-        r"duerffest|dorffest|schueberfouer|karneval|kavalkad|f[ée]st\b"
+        r"f[eê]tes?\b|festival|kirmes|kiermes|kermesse|fouer|foires?\b|braderie|"
+        r"maart\b|\bmarch[ée]s?\b(?! (?:populaire|internationale))|market\b|floumoart|brocante|vide-dressing|"
+        r"second hand|kleedertosch|f[ée]st\b|festa\b|fiesta\b|"
+        # Carnival. "Fuesbal" is a ball; football is "Futtball".
+        r"karneval|carnaval|kavalkad|\bfues(?!t)|fasbal|bue?rgbrennen|buergchilli|brandons|"
+        r"\bbal\b|\b(?!cannibal|global|verbal|tribal|handbal)\w{4,}bal\b|dansant|party\b|clubbing|apr[èe]s[- ]ski|gaudi\b|"
+        r"silvester\b|sylvestre|neijoer\w*(?:p[aä]tt|apero|wäipatt)|xmas|advent|"
+        r"trakt[eo]r\w* ?tour|nationalfeierdag|chasse aux (?:oe|œ)ufs|liichtmess"
     ),
     "Animals": (
         r"d[ée]ierepark|tierpark|zoo\b|ferme p[ée]dagogique|"
         r"bauerenhaff|streichelzoo|aquarium|volière|päerd|chevaux"
     ),
     "Water": (
-        r"schwamm|piscine|swimming|baden\b|bued\b|"
+        r"schwamm|piscine|swimming|baden\b|bueden\b|bued\b|"
         r"plage\b|strand\b|kayak|kanu|cano[eë]|stand[- ]?up[- ]?paddle|pedalo"
     ),
     "Nature": (
-        r"wanderung|randonn[ée]e|naturpad|naturlehrpfad|bësch\b|forêt|"
-        r"jardin|gaart\b|arboretum|botanique|vogelkundlech|"
-        r"promenade guid[ée]e|geführte wanderung|naturschutz"
+        r"wanderung|wanderweg|randonn[ée]e|naturpad|naturlehrpfad|bësch\b|forêt|"
+        r"jardin|gaart\b|arboretum|botanique|vogelkundlech|obstbaum|bamschn|"
+        r"promenade guid[ée]e|naturschutz|trëppeltour|balade|grouss botz|"
+        r"marche populaire|marche internationale|\bivv\b"
     ),
     "Playgrounds": (
         r"spillplaz|spielplatz|aire de jeux|playground|"
         r"spillfest|kannerspillplaz"
     ),
-    # Culture is the fallback, so its signal only has to catch the cases where
-    # a source default is something else and the event is plainly cultural.
+    "Sports": (
+        r"\bsports?\b|sportiv|kampfsport|tournoi|turnier|badminton|\bbbc\b|zumba|\bdarts\b|"
+        r"\w*lauf\b|\w{4,}laf\b|marathon|yoga|qigong|\bivv\b|marche populaire|"
+        r"marche internationale|futtball|foussball|fußball|\bfootball|handball|v[ée]lo\b"
+    ),
+    "Theatre": (
+        r"theater|th[ée][âa]tre|kabaret|cabaret|spectacle|spektakel|comedy|sketch|"
+        r"\bkino|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|"
+        r"lac des cygnes|casse-noisette|nutcracker|nussknacker"
+    ),
+    "Music": (
+        r"konzert|concert|conzert|musek\b|musique\b|musik\b|\bmusic\b|orchest|chorale|\bchor\b|"
+        r"ensemble vocal|sängerbond|kammerata|carols|auditions?\b|percussion|"
+        r"philharmoni(?!e\b)|\bdj\b|\bband\b|\bsange? fir|\bopér|\boper\b|\bjazz|pianist"
+    ),
+    "Food": (
+        r"raclette|choucroute|scampi|hierken|träipe|kniddel|w[äa]inowend|\bwine\b|"
+        r"iessen\b|\bessen\b|brunch|grillen\b|gl[üu]h?w[äa]i|glühwein|fierkel|dîner|\bapero|béier|"
+        r"(?:italienesch|italienisch|finnesch)en owend"
+    ),
     "Culture": (
-        r"konzert|concert|musek\b|musique\b|theater|théâtre|spectacle|"
-        r"exposition|ausstellung|vernissage|mus[ée]e|kino|cinéma|"
-        r"lesung|conf[ée]rence|opér|ballet"
+        r"exposition|ausstellung|vernissage|mus[ée]e\b|museum|"
+        r"lesung|conf[ée]rence|bicherbus|b[ei]*cherd[ae]*g|konscht\b"
     ),
 }
 
-_COMPILED = {name: re.compile(pattern, re.I) for name, pattern in SIGNALS.items()}
+# What organisers file an event under. Their words are few and mean one thing,
+# so "Metal" or "scène" may count here and nowhere else.
+KINDS: Dict[str, str] = {
+    "Workshops": r"workshop|masterclass|atelier",
+    "Theatre": r"comedy|th[ée][âa]tre|theater|cabaret|sc[èe]ne|\bfilm",
+    "Music": (
+        r"musi[cqk]|metal|\brock\b|\bpop\b|jazz|blues|hip-hop|reggae|r&b|classical|alternative|"
+        r"symphon|chamber|kammer|vo[ck]al|r[ée]cital|rezital|crossover|concert"
+    ),
+    "Sports": r"\bsports?\b(?! et loisirs)|zumba",
+    "Festivals": r"kermesse|foires",
+    "Culture": r"exposition|rencontre|conf[ée]rence|litt[ée]rature|r[ée]sidence|bicherbus",
+}
 
-# Checked most-specific first: a "Kannerfest am Spillplaz" is a festival, and
-# a guided walk through a park is Nature rather than a generic outing. Culture
-# comes last because it is also the fallback.
-ORDER = ("Playgrounds", "Animals", "Water", "Workshops", "Festivals", "Nature", "Culture")
+_COMPILED = {name: re.compile(pattern, re.I) for name, pattern in SIGNALS.items()}
+_KINDS = {name: re.compile(pattern, re.I) for name, pattern in KINDS.items()}
+
+# Checked most-specific first: a "Kannerfest am Spillplaz" is a playground
+# before it is a party. Culture comes last because it is also the fallback.
+ORDER = ("Playgrounds", "Animals", "Water", "Workshops", "Sports", "Nature",
+         "Theatre", "Music", "Festivals", "Food", "Culture")
 
 FALLBACK = ["Culture"]
 
-# A default made only of these says nothing in particular: it is what every
-# commune feed carries because somebody had to put something. Anything else was
-# chosen for that source — the Parc Merveilleux is configured as Animals,
-# Nature, Playgrounds — and a keyword in one event's title is a worse answer
-# than that. A first version overrode it anyway and lost the app's only
-# Playgrounds event to a generic "Culture".
-GENERIC = {"Culture", "Festivals"}
+# A default made only of these says nothing in particular: it is what a source
+# carries because somebody had to put something, and half of what it publishes
+# is something else. Anything beyond them was chosen for that source — the Parc
+# Merveilleux is configured as Animals, Nature, Playgrounds — and a keyword in
+# one event's title is a worse answer than that.
+GENERIC = {"Culture", "Festivals", "Workshops", "Music"}
+
+# "Theaterowend – Harmonie Clemency": what follows the dash is who invites.
+_WHO_INVITES = re.compile(r"\s[–—-]\s")
 
 
-def categorise(*parts: str, default: List[str] | None = None) -> List[str]:
+# The running text is only asked about these. It mentions workshops, gardens
+# and mulled wine in passing; a play or a concert it announces.
+_FROM_TEXT = {"Music", "Theatre", "Sports", "Festivals"}
+
+
+def _found(patterns: Dict[str, re.Pattern], text: str) -> List[str]:
+    # Some feeds write "ü" as two characters, and "Glüwäin" then matches nothing.
+    text = unicodedata.normalize("NFC", text)
+    return [name for name in ORDER if name in patterns and patterns[name].search(text)]
+
+
+def _from_title(title: str) -> List[str]:
+    head = _WHO_INVITES.split(title, maxsplit=1)[0]
+    return _found(_COMPILED, head) or _found(_COMPILED, title)
+
+
+def categorise(title: str, description: str = "", kind: str = "",
+               default: List[str] | None = None) -> List[str]:
     """The categories this event belongs to.
 
-    A curated source default wins outright. Otherwise the event's own text
-    decides, and failing that the default stands.
+    A curated source default wins outright. Otherwise the title and the
+    organiser's own label decide, then the running text, then the default.
 
     Returns at most two: more than that reads as "everything" in a row of
     filter chips, and the second is already the weaker guess.
@@ -110,9 +181,15 @@ def categorise(*parts: str, default: List[str] | None = None) -> List[str]:
     if default and not set(default) <= GENERIC:
         return fallback
 
-    text = " ".join(p for p in parts if p)
-    if not text.strip():
-        return fallback
-
-    found = [name for name in ORDER if _COMPILED[name].search(text)]
-    return found[:2] if found else fallback
+    found, stated = set(_from_title(title or "")), set(_found(_KINDS, kind or ""))
+    if stated:
+        # A band is called Dream Theater. What the house files it under wins,
+        # and the title only adds what a genre does not say.
+        found = stated | (found & {"Festivals", "Workshops"})
+    # A concert hall's own default is better than a word in its programme note.
+    if not found and set(fallback) <= {"Culture", "Festivals"}:
+        found = set(_found(_COMPILED, description or "")) & _FROM_TEXT
+    # "Culture" beside something more precise adds nothing to filter on.
+    if len(found) > 1:
+        found.discard("Culture")
+    return [name for name in ORDER if name in found][:2] or fallback

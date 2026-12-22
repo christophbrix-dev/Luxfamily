@@ -567,11 +567,15 @@ export const PLACES: Place[] = [
 export const CATEGORIES = [
   "Animals",
   "Culture",
+  "Music",
+  "Theatre",
   "Playgrounds",
   "Water",
   "Nature",
+  "Sports",
   "Workshops",
   "Festivals",
+  "Food",
 ] as const;
 
 export const AGE_OPTIONS = ["0-3", "4-6", "7-12", "All"] as const;

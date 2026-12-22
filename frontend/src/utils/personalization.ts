@@ -21,11 +21,11 @@ export const INTEREST_TO_CATEGORY: Record<string, string[]> = {
   animals:      ["Animals"],
   nature:       ["Nature"],
   workshops:    ["Workshops"],
-  culture_kids: ["Culture"],
-  culture:      ["Culture"],
+  culture_kids: ["Culture", "Theatre"],
+  culture:      ["Culture", "Theatre", "Music"],
   landmarks:    ["Culture"],           // no dedicated "Landmarks" category yet
   festivals:    ["Festivals"],
-  concerts:     ["Festivals", "Culture"],
+  concerts:     ["Music"],
   nightlife:    ["Nightlife"],         // future — no events yet
   fine_dining:  ["FineDining", "Food"],
   food:         ["Food"],

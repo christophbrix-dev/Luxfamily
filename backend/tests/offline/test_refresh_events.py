@@ -93,6 +93,10 @@ class TestAPageThatIsGone:
     def test_once_is_not_enough(self):
         assert look([event()], answer(404)) == [{"page_gone_since": NOW.isoformat()}]
 
+    def test_an_address_that_only_goes_in_circles_is_gone_too(self):
+        loop = httpx.TooManyRedirects("x", request=httpx.Request("GET", URL))
+        assert look([event()], loop) == [{"page_gone_since": NOW.isoformat()}]
+
     def test_a_day_later_it_is(self):
         since = (NOW - timedelta(days=2)).isoformat()
         assert look([event(page_gone_since=since)], answer(404)) == [{"status": "gone"}]

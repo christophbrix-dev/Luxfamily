@@ -133,6 +133,9 @@ def difference(doc: Dict[str, Any], facts: Facts, today: str, alone: bool) -> Di
 
 
 def _is_missing(exc: Exception) -> bool:
+    # Mudam's retired addresses send the visitor round in circles.
+    if isinstance(exc, httpx.TooManyRedirects):
+        return True
     return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (404, 410)
 
 

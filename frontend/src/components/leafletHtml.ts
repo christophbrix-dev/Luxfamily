@@ -349,6 +349,10 @@ export const LEAFLET_HTML = `<!doctype html>
       if (c === "Animals")     return "🐾";
       if (c === "Nature")      return "🌳";
       if (c === "Culture")     return "🏛";
+      if (c === "Music")       return "🎵";
+      if (c === "Theatre")     return "🎭";
+      if (c === "Festivals")   return "🎉";
+      if (c === "Water")       return "💧";
       if (c === "Sports")      return "⚽";
       if (c === "Workshops")   return "🎨";
       if (c === "Food")        return "🍽";

@@ -41,6 +41,7 @@ from known_facts import is_whole_life
 from price_hints import read_price
 from town_names import canonical_town
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
+from page_kind import stated_kind
 from page_times import time_on_page
 
 logger = logging.getLogger("lux-backend.importers")
@@ -606,6 +607,7 @@ def _build_event_doc(
     lng: float,
     image: str = "",
     venue: Venue = Venue(),
+    kind: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Build the stored event, or None when it does not belong in a family app.
 
@@ -683,8 +685,12 @@ def _build_event_doc(
         # nearly every event and the filter useless. An event's own text
         # overrides it where it says something.
         "category": categorise(
-            title, description, default=source.get("category_default") or ["Culture"]
+            title, description, kind=kind,
+            default=source.get("category_default") or ["Culture"],
         ),
+        # The organiser's own word for it, kept so the categories can be
+        # worked out again without asking every site a second time.
+        "kind": kind,
         # Age and price were constants: every event claimed 0–99 and 0.00 €.
         # Neither is an absence — in a family app "0–99" reads as "newborns
         # welcome", and a zero in a price field reads as "free". A Trivium
@@ -756,21 +762,21 @@ async def _fetch_text(url: str, timeout: float = 30.0) -> str:
     return resp.text
 
 
-async def _fetch_visible_time(url: str, start_date: str) -> str:
-    """The time an event's own page shows, or "" when it cannot be read.
+async def _read_event_page(url: str, start_date: str) -> Tuple[str, str]:
+    """(time, kind) as the event's own page shows them, "" for what it does not.
 
     Only for calendars whose declared time is known to be unreliable. Falling
     back to that declared time would print a guess; "no time given" sends the
     parent to the original page instead.
     """
     if not url.startswith(("http://", "https://")):
-        return ""
+        return "", ""
     try:
         html = await _fetch_text(url)
-        return visible_time(html) or time_on_page(html, start_date)
+        return visible_time(html) or time_on_page(html, start_date), stated_kind(html)
     except Exception as exc:
         logger.info("No visible time for %s: %s", url, describe_exception(exc))
-        return ""
+        return "", ""
 
 
 # ---------------------------------------------------------------------------
@@ -1212,13 +1218,14 @@ async def _import_json_ld(source: Dict[str, Any], db) -> Tuple[int, int]:
             image_val = image_val.get("url", "")
         image = _abs_url(source["url"], str(image_val))
 
+        kind = ""
         time_str, last_day = declared_times(ev.get("startDate"), ev.get("endDate"))
         if last_day:
             end_iso = max(last_day.isoformat(), start_iso)
         # Also when the JSON-LD has no time at all: most communes declare only
         # the day and show the time on the page.
         if uses_mec(html):
-            time_str = await _fetch_visible_time(str(external_id), start_iso)
+            time_str, kind = await _read_event_page(str(external_id), start_iso)
 
         doc = _build_event_doc(
             source=source,
@@ -1233,6 +1240,7 @@ async def _import_json_ld(source: Dict[str, Any], db) -> Tuple[int, int]:
             lng=lng,
             image=image,
             venue=declared_venue(ev.get("location")),
+            kind=kind,
         )
         if doc is None:
             blocked += 1
@@ -1592,6 +1600,7 @@ async def _import_sitemap(source: Dict[str, Any], db) -> Tuple[int, int]:
                 lng=lng,
                 image=image,
                 venue=declared_venue(ev.get("location")),
+                kind=stated_kind(html),
             )
             if doc is None:
                 blocked += 1

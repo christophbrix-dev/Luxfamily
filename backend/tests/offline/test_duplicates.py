@@ -56,6 +56,13 @@ class TestOneEventOneCard:
         assert shown(a, b) == [b["id"]]
 
 
+    def test_an_event_that_moved_to_a_new_address(self):
+        """Mudam's children's visit: the old page is dead and never gave a time."""
+        old = row("Visit", "https://mudam.com/x/visite-24-jul-2026", page_gone_since="2026-12-22T19:00:00+00:00")
+        new = row("Visit", "https://mudam.com/x/visit-30-dec-2026", time="15:00 - 15:45")
+        assert shown(old, new) == [new["id"]]
+
+
 class TestTwoEventsStayTwo:
     def test_a_bonfire_in_every_village(self):
         rows = [row("Buergbrennen", f"https://{t}.lu/events/buergbrennen/", town=t, source_id=t)

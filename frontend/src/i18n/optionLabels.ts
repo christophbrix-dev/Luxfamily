@@ -12,6 +12,10 @@ import type { Lang } from "@/src/data/places";
 const OPTION_LABELS: Record<string, Record<Lang, string>> = {
   Animals:         { en: "Animals",      de: "Tiere",             fr: "Animaux",           lb: "Déieren" },
   Culture:         { en: "Culture",      de: "Kultur",            fr: "Culture",           lb: "Kultur" },
+  Music:           { en: "Music",        de: "Musik",             fr: "Musique",           lb: "Musek" },
+  Theatre:         { en: "Theatre & film", de: "Theater & Kino",  fr: "Théâtre & cinéma",  lb: "Theater & Kino" },
+  Sports:          { en: "Sports",       de: "Sport",             fr: "Sport",             lb: "Sport" },
+  Food:            { en: "Food",         de: "Essen",             fr: "Repas",             lb: "Iessen" },
   Playgrounds:     { en: "Playgrounds",  de: "Spielplätze",       fr: "Aires de jeux",     lb: "Spillplazen" },
   Water:           { en: "Water",        de: "Wasser",            fr: "Eau",               lb: "Waasser" },
   Nature:          { en: "Nature",       de: "Natur",             fr: "Nature",            lb: "Natur" },
