@@ -8,24 +8,15 @@ import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
 import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
-import type { Lang } from "@/src/data/places";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { detailHref } from "@/src/utils/toPlace";
-import { baseLang } from "@/src/i18n/pickLang";
+import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 const HOME_CHIPS = ["All", "Outdoor", "Indoor", "0-3", "4-6", "7-12"] as const;
-
-function chipLabel(c: string, langIn: Lang): string {
-  const lang = baseLang(langIn);
-  if (c === "All")     return lang === "de" ? "Alle" : lang === "fr" ? "Tout" : "All";
-  if (c === "Indoor")  return lang === "de" ? "Drinnen" : lang === "fr" ? "Intérieur" : "Indoor";
-  if (c === "Outdoor") return lang === "de" ? "Draußen" : lang === "fr" ? "Extérieur" : "Outdoor";
-  return c;   // age ranges — no translation needed
-}
 
 function greetingKey(): "goodMorning" | "goodAfternoon" | "goodEvening" {
   const h = new Date().getHours();
@@ -101,7 +92,7 @@ export default function Home() {
           {HOME_CHIPS.map((c) => (
             <Chip
               key={c}
-              label={chipLabel(c, lang)}
+              label={optionLabel(c, lang)}
               active={chip === c}
               onPress={() => setChip(c)}
               testID={`home-chip-${c}`}

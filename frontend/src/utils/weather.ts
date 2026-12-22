@@ -1,4 +1,6 @@
 // Open-Meteo: free, no API key required. Used for the Luxembourg City forecast widget.
+import type { LocalizedString } from "@/src/data/places";
+
 const LUX_LAT = 49.6116;
 const LUX_LON = 6.1319;
 
@@ -8,20 +10,37 @@ export type WeatherSnapshot = {
   isDay: boolean;
 };
 
-export const WEATHER_DESCRIPTIONS: Record<number, { en: string; de: string; fr: string; icon: string }> = {
-  0: { en: "Clear", de: "Klar", fr: "Clair", icon: "sunny-outline" },
-  1: { en: "Mostly clear", de: "Heiter", fr: "Plutot clair", icon: "partly-sunny-outline" },
-  2: { en: "Partly cloudy", de: "Teils bewoelkt", fr: "Partiellement nuageux", icon: "partly-sunny-outline" },
-  3: { en: "Cloudy", de: "Bewoelkt", fr: "Nuageux", icon: "cloud-outline" },
-  45: { en: "Foggy", de: "Neblig", fr: "Brumeux", icon: "cloudy-outline" },
-  48: { en: "Foggy", de: "Neblig", fr: "Brumeux", icon: "cloudy-outline" },
-  51: { en: "Drizzle", de: "Nieselregen", fr: "Bruine", icon: "rainy-outline" },
-  61: { en: "Rain", de: "Regen", fr: "Pluie", icon: "rainy-outline" },
-  63: { en: "Rain", de: "Regen", fr: "Pluie", icon: "rainy-outline" },
-  65: { en: "Heavy rain", de: "Starker Regen", fr: "Forte pluie", icon: "rainy-outline" },
-  71: { en: "Snow", de: "Schnee", fr: "Neige", icon: "snow-outline" },
-  80: { en: "Showers", de: "Schauer", fr: "Averses", icon: "rainy-outline" },
-  95: { en: "Thunderstorm", de: "Gewitter", fr: "Orage", icon: "thunderstorm-outline" },
+// Every WMO code Open-Meteo sends. The table had 13 of 28, and a missing one was
+// shown as "Cloudy" — moderate snowfall among them.
+export const WEATHER_DESCRIPTIONS: Record<number, LocalizedString & { icon: string }> = {
+  0: { en: "Clear", de: "Klar", fr: "Dégagé", lb: "Kloer", icon: "sunny-outline" },
+  1: { en: "Mostly clear", de: "Heiter", fr: "Plutôt dégagé", lb: "Haaptsächlech kloer", icon: "partly-sunny-outline" },
+  2: { en: "Partly cloudy", de: "Teils bewölkt", fr: "Partiellement nuageux", lb: "Deelweis bewëlkt", icon: "partly-sunny-outline" },
+  3: { en: "Cloudy", de: "Bewölkt", fr: "Nuageux", lb: "Bewëlkt", icon: "cloud-outline" },
+  45: { en: "Foggy", de: "Neblig", fr: "Brouillard", lb: "Niwweleg", icon: "cloudy-outline" },
+  48: { en: "Foggy", de: "Neblig", fr: "Brouillard", lb: "Niwweleg", icon: "cloudy-outline" },
+  51: { en: "Drizzle", de: "Nieselregen", fr: "Bruine", lb: "Fiselreen", icon: "rainy-outline" },
+  53: { en: "Drizzle", de: "Nieselregen", fr: "Bruine", lb: "Fiselreen", icon: "rainy-outline" },
+  55: { en: "Drizzle", de: "Nieselregen", fr: "Bruine", lb: "Fiselreen", icon: "rainy-outline" },
+  56: { en: "Freezing rain", de: "Gefrierender Regen", fr: "Pluie verglaçante", lb: "Äisreen", icon: "rainy-outline" },
+  57: { en: "Freezing rain", de: "Gefrierender Regen", fr: "Pluie verglaçante", lb: "Äisreen", icon: "rainy-outline" },
+  66: { en: "Freezing rain", de: "Gefrierender Regen", fr: "Pluie verglaçante", lb: "Äisreen", icon: "rainy-outline" },
+  67: { en: "Freezing rain", de: "Gefrierender Regen", fr: "Pluie verglaçante", lb: "Äisreen", icon: "rainy-outline" },
+  61: { en: "Rain", de: "Regen", fr: "Pluie", lb: "Reen", icon: "rainy-outline" },
+  63: { en: "Rain", de: "Regen", fr: "Pluie", lb: "Reen", icon: "rainy-outline" },
+  65: { en: "Heavy rain", de: "Starker Regen", fr: "Forte pluie", lb: "Staarke Reen", icon: "rainy-outline" },
+  71: { en: "Snow", de: "Schnee", fr: "Neige", lb: "Schnéi", icon: "snow-outline" },
+  73: { en: "Snow", de: "Schnee", fr: "Neige", lb: "Schnéi", icon: "snow-outline" },
+  75: { en: "Snow", de: "Schnee", fr: "Neige", lb: "Schnéi", icon: "snow-outline" },
+  77: { en: "Snow", de: "Schnee", fr: "Neige", lb: "Schnéi", icon: "snow-outline" },
+  85: { en: "Snow", de: "Schnee", fr: "Neige", lb: "Schnéi", icon: "snow-outline" },
+  86: { en: "Snow", de: "Schnee", fr: "Neige", lb: "Schnéi", icon: "snow-outline" },
+  80: { en: "Showers", de: "Schauer", fr: "Averses", lb: "Schaueren", icon: "rainy-outline" },
+  81: { en: "Showers", de: "Schauer", fr: "Averses", lb: "Schaueren", icon: "rainy-outline" },
+  82: { en: "Showers", de: "Schauer", fr: "Averses", lb: "Schaueren", icon: "rainy-outline" },
+  95: { en: "Thunderstorm", de: "Gewitter", fr: "Orage", lb: "Donnerwieder", icon: "thunderstorm-outline" },
+  96: { en: "Thunderstorm", de: "Gewitter", fr: "Orage", lb: "Donnerwieder", icon: "thunderstorm-outline" },
+  99: { en: "Thunderstorm", de: "Gewitter", fr: "Orage", lb: "Donnerwieder", icon: "thunderstorm-outline" },
 };
 
 export async function fetchLuxembourgWeather(): Promise<WeatherSnapshot | null> {

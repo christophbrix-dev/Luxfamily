@@ -19,7 +19,7 @@ import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
 import { boxDate, dateNote, relevantFrom, todayIso } from "@/src/utils/eventDates";
-import { baseLang, pickLang } from "@/src/i18n/pickLang";
+import { pickLang } from "@/src/i18n/pickLang";
 import { activeFill, onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
@@ -38,14 +38,15 @@ function isVenue(event: ApiEventSummary): boolean {
   return (event.source_name ?? "").startsWith("Curated");
 }
 
-const MONTH_NAMES: Record<string, string[]> = {
+const MONTH_NAMES: Record<Lang, string[]> = {
+  lb: ["Januar","Februar","Mäerz","Abrëll","Mee","Juni","Juli","August","September","Oktober","November","Dezember"],
   de: ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
   fr: ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"],
   en: ["January","February","March","April","May","June","July","August","September","October","November","December"],
 };
 
 function monthLabel(d: Date, lang: Lang): string {
-  const names = MONTH_NAMES[baseLang(lang)] ?? MONTH_NAMES.en;
+  const names = MONTH_NAMES[lang];
   return `${names[d.getMonth()]} ${d.getFullYear()}`;
 }
 
