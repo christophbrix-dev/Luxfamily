@@ -19,6 +19,7 @@ import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
 import { boxDate, dateNote, relevantFrom, todayIso } from "@/src/utils/eventDates";
+import { optionLabel } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
 import { activeFill, onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -452,6 +453,11 @@ function EventRow({
           <Text style={styles.title} numberOfLines={1}>
             {pickLang(event.title, lang) ?? event.title.en}
           </Text>
+          {event.status ? (
+            <View style={[featuredStyles.badge, featuredStyles.calledOff]} testID={`event-status-${event.id}`}>
+              <Text style={[featuredStyles.txt, { color: "#fff" }]}>{optionLabel(event.status, lang)}</Text>
+            </View>
+          ) : null}
           {event.featured ? (
             <View style={featuredStyles.badge}>
               <Ionicons name="star" size={9} color="#92400E" />
@@ -510,6 +516,7 @@ const featuredStyles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#FEF3C7",
   },
+  calledOff: { backgroundColor: "#B91C1C" },
   txt: { fontSize: 9, fontWeight: "800", color: "#92400E", letterSpacing: 0.4 },
 });
 

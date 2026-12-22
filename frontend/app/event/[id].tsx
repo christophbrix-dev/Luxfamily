@@ -149,6 +149,12 @@ export default function EventDetail() {
         </View>
 
         <View style={styles.body}>
+          {ev.status ? (
+            <View style={styles.calledOff} testID="event-status">
+              <Ionicons name="alert-circle" size={20} color="#fff" />
+              <Text style={styles.calledOffTxt}>{optionLabel(ev.status, lang)}</Text>
+            </View>
+          ) : null}
           {weather ? (
             <View style={styles.weatherPill}>
               <Ionicons name="partly-sunny-outline" size={14} color="#92400E" />
@@ -325,6 +331,15 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   typeBadgeTxt: { fontSize: 10, fontWeight: "800", color: palette.primaryDark, letterSpacing: 1 },
   heroTitle: { color: "#fff", fontSize: 28, fontWeight: "800", letterSpacing: -0.5, lineHeight: 32 },
   body: { padding: 20, gap: 16 },
+  calledOff: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+    backgroundColor: "#B91C1C",
+    padding: 14,
+    borderRadius: radii.md,
+  },
+  calledOffTxt: { flex: 1, color: "#fff", fontSize: 16, fontWeight: "800" },
   weatherPill: {
     alignSelf: "flex-start",
     flexDirection: "row",

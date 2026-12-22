@@ -72,6 +72,8 @@ export type ApiEvent = {
   short: LocalizedString;
   description: LocalizedString;
   type: "Event" | "Indoor" | "Outdoor" | "Educational";
+  /** Read again from the event's own page: "cancelled", "postponed", "gone" or "". */
+  status?: string;
   canton: string;
   town: string;
   category: string[];
@@ -141,7 +143,7 @@ export type ApiEvent = {
 // three times bigger than it needed to be.
 export type ApiEventSummary = Pick<
   ApiEvent,
-  | "id" | "title" | "short" | "type" | "canton" | "town" | "category"
+  | "id" | "title" | "short" | "type" | "status" | "canton" | "town" | "category"
   | "age_min" | "age_max" | "start_date" | "end_date" | "time"
   | "price_adult" | "price_child" | "price_free" | "price_source"
   | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
