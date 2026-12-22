@@ -34,6 +34,8 @@ check("the same title once",
 check("one workshop announced in two languages",
   picks([event("Workshop: Feier", TODAY, { time: "09:00", town: "Luxembourg" }),
     event("Atelier: le feu", TODAY, { time: "09:00", town: "Luxembourg" })]).length, 1);
+check("nothing that was called off",
+  picks([event("Kannertheater", TODAY, { status: "cancelled" })]), []);
 check("not next month", picks([event("Kannertheater", "2027-01-20")]), []);
 check("an entry without a day is no suggestion", picks([event("Kannertheater", undefined)]), []);
 
@@ -49,6 +51,10 @@ check("nature", picks(list, "Nature"), ["Wanderung"]);
 check("kids", picks(list, "Kids"), ["Kannertheater"]);
 const labels = readFileSync(new URL("../src/i18n/optionLabels.ts", import.meta.url), "utf8");
 for (const chip of HOME_CHIPS) check(`${chip} is translated`, new RegExp(`\\n  "?${chip}"?:`).test(labels), true);
+
+for (const status of ["cancelled", "postponed", "gone"]) {
+  check(`${status} is translated`, new RegExp(`\n  ${status}:.*lb: "`).test(labels), true);
+}
 
 check("the weekend ahead", weekend(TODAY), ["2026-12-26", "2026-12-27"]);
 check("on a Saturday it is now", weekend("2026-12-26"), ["2026-12-26", "2026-12-27"]);

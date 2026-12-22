@@ -14,6 +14,7 @@ export type Pickable = {
   time?: string;
   town?: string;
   image?: string;
+  status?: string;
   title: { de: string; fr: string; en: string };
   short: { de: string; fr: string; en: string };
   category: string[];
@@ -85,7 +86,7 @@ export function homePicks<T extends Pickable>(
     return !known;
   };
   return all
-    .filter((p) => within(p, ...span))
+    .filter((p) => !p.status && within(p, ...span))
     .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
     .map((p) => ({ p, s: score(p, today, photo) }))
     .sort((a, b) => b.s - a.s)

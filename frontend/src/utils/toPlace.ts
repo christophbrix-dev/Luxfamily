@@ -63,6 +63,7 @@ export function toPlace(ev: ApiEventSummary): Place {
     sourceId: ev.id,
     startDate: ev.start_date,
     endDate: ev.end_date,
+    status: ev.status,
     title: withLb(ev.title),
     short: withLb(ev.short),
     type: ev.type,

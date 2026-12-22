@@ -31,6 +31,7 @@ from pymongo.errors import DuplicateKeyError
 from check_family_safe import audit_family_safety
 from geocode_events import geocode_pending
 from importers import run_all_active
+from refresh_events import refresh_due
 
 logger = logging.getLogger(__name__)
 
@@ -148,6 +149,15 @@ async def run_once(db) -> bool:
             logger.info("Importer run finished for %d sources", len(results))
         except Exception:
             logger.exception("Scheduled importer run failed")
+
+        try:
+            # Importing only ever adds. This is what notices that an event we
+            # already hold has moved, changed its time or been called off.
+            tally = await refresh_due(db)
+            if tally:
+                logger.info("Looked again at stored events: %s", dict(tally))
+        except Exception:
+            logger.exception("Scheduled refresh failed")
 
         try:
             # Synchronous, with its own connection: resolve() and the geocoders

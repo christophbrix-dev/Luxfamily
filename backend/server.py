@@ -176,6 +176,8 @@ class EventBase(BaseModel):
     venue_address: str = ""
     # How far the coordinate can be trusted; the page draws no pin for a guess.
     geocode_precision: str = "unknown"
+    # "cancelled", "postponed" or "gone", read again from the event's own page.
+    status: str = ""
     category: List[str] = Field(default_factory=list)
     age_min: int = 0
     age_max: int = 99
@@ -322,6 +324,7 @@ class EventSummary(BaseModel):
         if value is None:
             return 0 if info.field_name == "age_min" else 99
         return value
+    status: str = ""
     start_date: str
     end_date: Optional[str] = None
     time: str = ""
@@ -370,7 +373,7 @@ SUMMARY_PROJECTION: Dict[str, Any] = {"_id": 0, **{f: 1 for f in EventSummary.mo
 
 # What it takes to tell two entries apart and to measure a distance.
 MATCH_PROJECTION: Dict[str, Any] = {
-    "_id": 0, "lat": 1, "lng": 1, **{f: 1 for f in DUPLICATE_FIELDS}
+    "_id": 0, "lat": 1, "lng": 1, "status": 1, **{f: 1 for f in DUPLICATE_FIELDS}
 }
 
 
@@ -464,6 +467,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         venue=doc.get("venue") or "",
         venue_address=doc.get("venue_address") or "",
         geocode_precision=doc.get("geocode_precision") or "unknown",
+        status=doc.get("status") or "",
         category=doc.get("category", []),
         age_min=doc.get("age_min", 0),
         age_max=doc.get("age_max", 99),
@@ -1344,7 +1348,11 @@ async def list_events(
                    within_radius(matches, near[0], near[1], radius_km, sort=False)]
     # The glass collection and the general assemblies stay reachable by link and
     # in the admin list; they are just not suggestions for a family.
-    matches = without_duplicates(m for m in matches if not is_notice(m.get("title")))
+    # An event called off stays, and says so: somebody may have planned for it.
+    # One whose page has vanished does not.
+    matches = without_duplicates(
+        m for m in matches if m.get("status") != "gone" and not is_notice(m.get("title"))
+    )
     response.headers["X-Total-Count"] = str(len(matches))
 
     wanted = [doc["id"] for doc in matches[skip:skip + limit]]

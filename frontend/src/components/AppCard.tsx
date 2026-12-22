@@ -66,6 +66,11 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge}</Text>
         </View>
+        {item.status ? (
+          <View style={styles.statusBadge} testID={`card-status-${item.id}`}>
+            <Text style={styles.statusText}>{optionLabel(item.status, lang)}</Text>
+          </View>
+        ) : null}
         <TouchableOpacity
           accessibilityLabel="Toggle save"
           onPress={(e) => {
@@ -151,6 +156,17 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     backgroundColor: "rgba(255,255,255,0.92)",
   },
   badgeText: { fontSize: 11, fontWeight: "700", color: palette.primaryDark },
+  // White on this red is 6.5 : 1. The theme's red is for icons and is too light.
+  statusBadge: {
+    position: "absolute",
+    bottom: 12,
+    left: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: "#B91C1C",
+  },
+  statusText: { fontSize: 12, fontWeight: "800", color: "#fff" },
   saveBtn: {
     position: "absolute",
     top: 12,
