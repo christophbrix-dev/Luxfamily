@@ -1,14 +1,15 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useMemo } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { pickLang } from "@/src/i18n/pickLang";
+import { optionLabel, WEEKDAYS } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import type { Place } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { type Palette, radii, shadowFor, spacing } from "@/src/theme";
+import { type Palette, radii, shadowFor } from "@/src/theme";
+import { todayIso, whenLabel } from "@/src/utils/eventDates";
 import { categoryIcon, hasOwnPhoto } from "@/src/utils/photo";
 
 type Props = {
@@ -26,6 +27,18 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   // their numeric one.
   const savedId = item.sourceId ?? String(item.id);
   const isSaved = saved.includes(savedId);
+  const photo = hasOwnPhoto(item.image);
+  const short = pickLang(item.short, lang);
+  // Every live card said "Event", which is what all of them are. When it is on
+  // is what a parent looks for first.
+  const badge = item.startDate
+    ? whenLabel({ start_date: item.startDate, end_date: item.endDate }, item.time, todayIso(), {
+        today: optionLabel("Today", lang),
+        tomorrow: optionLabel("Tomorrow", lang),
+        until: t("runsUntil", lang),
+        weekdays: WEEKDAYS[lang],
+      })
+    : optionLabel(item.type, lang);
 
   return (
     <TouchableOpacity
@@ -34,28 +47,24 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
       style={[styles.card, large ? styles.cardLarge : styles.cardSmall]}
       testID={testID ?? `place-card-${item.id}`}
     >
-      <View style={[styles.imageWrap, large ? styles.imageLarge : styles.imageSmall]}>
+      <View style={[styles.imageWrap, !photo ? styles.imageNone : large ? styles.imageLarge : styles.imageSmall]}>
         {/* A photo is a claim. Where the record has none of its own — the
             backend fills those with a category-generic stock image, and the
             one for Culture is the Taj Mahal — draw a plain panel instead of
             asserting something untrue about the place. */}
-        {hasOwnPhoto(item.image) ? (
+        {photo ? (
           <Image source={{ uri: item.image }} style={styles.image} />
         ) : (
           <View style={[styles.image, styles.noPhoto]}>
             <Ionicons
               name={categoryIcon(item.type) as keyof typeof Ionicons.glyphMap}
-              size={large ? 44 : 30}
+              size={30}
               color={palette.primaryDark}
             />
           </View>
         )}
-        <LinearGradient
-          colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.55)"]}
-          style={StyleSheet.absoluteFill}
-        />
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{item.type}</Text>
+          <Text style={styles.badgeText}>{badge}</Text>
         </View>
         <TouchableOpacity
           accessibilityLabel="Toggle save"
@@ -73,73 +82,40 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
             color={isSaved ? palette.red : palette.textPrimary}
           />
         </TouchableOpacity>
-
-        {large ? (
-          <View style={styles.largeOverlay}>
-            <Text style={styles.largeTitle} numberOfLines={2}>
-              {pickLang(item.title, lang)}
-            </Text>
-            <Text style={styles.largeShort} numberOfLines={2}>
-              {pickLang(item.short, lang)}
-            </Text>
-            <View style={styles.largeMetaRow}>
-              {item.distanceKm !== undefined ? (
-                <View style={styles.metaPill}>
-                  <Ionicons name="location-outline" size={12} color="#fff" />
-                  <Text style={styles.metaPillText}>
-                    {item.distanceKm.toFixed(1)} km
-                  </Text>
-                </View>
-              ) : null}
-              {/* An event with no stated age says so, rather than borrowing
-                  the "0-99" that used to be printed for both cases. */}
-              <View style={styles.metaPill}>
-                <Ionicons
-                  name={item.ageStated === false ? "help-circle-outline" : "people-outline"}
-                  size={12}
-                  color="#fff"
-                />
-                <Text style={styles.metaPillText}>
-                  {item.ageStated === false ? t("ageNotStated", lang) : item.age}
-                </Text>
-              </View>
-              {item.rating != null ? (
-                <View style={styles.metaPill}>
-                  <Ionicons name="star" size={12} color="#FBBF24" />
-                  <Text style={styles.metaPillText}>{item.rating.toFixed(1)}</Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
       </View>
 
-      {!large ? (
-        <View style={styles.cardBody}>
-          <Text style={styles.title} numberOfLines={1}>
-            {pickLang(item.title, lang)}
-          </Text>
-          <Text style={styles.short} numberOfLines={2}>
-            {pickLang(item.short, lang)}
-          </Text>
-          <View style={styles.metaRow}>
-            <View style={styles.metaItem}>
-              <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
-              <Text style={styles.metaText}>
-                {item.distanceKm !== undefined
-                  ? `${item.distanceKm.toFixed(1)} km · ${item.town}`
-                  : item.town}
-              </Text>
-            </View>
-            {item.rating != null ? (
-              <View style={styles.metaItem}>
-                <Ionicons name="star" size={12} color={palette.amber} />
-                <Text style={styles.metaText}>{item.rating.toFixed(1)}</Text>
-              </View>
-            ) : null}
+      {/* Below the picture, never on it: most pictures here are posters, and a
+          title printed over a poster can read neither. */}
+      <View style={styles.cardBody}>
+        <Text style={[styles.title, large && styles.titleLarge]} numberOfLines={2}>
+          {pickLang(item.title, lang)}
+        </Text>
+        {short ? <Text style={styles.short} numberOfLines={2}>{short}</Text> : null}
+        <View style={styles.metaRow}>
+          <View style={styles.metaItem}>
+            <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
+            <Text style={styles.metaText}>
+              {item.distanceKm !== undefined
+                ? `${item.distanceKm.toFixed(1)} km · ${item.town}`
+                : item.town}
+            </Text>
           </View>
+          {/* An age only when somebody stated one; the event's own page says so
+              when nobody did. */}
+          {item.ageStated === false || !item.age ? null : (
+            <View style={styles.metaItem}>
+              <Ionicons name="people-outline" size={12} color={palette.textSecondary} />
+              <Text style={styles.metaText}>{item.age}</Text>
+            </View>
+          )}
+          {item.rating != null ? (
+            <View style={styles.metaItem}>
+              <Ionicons name="star" size={12} color={palette.amber} />
+              <Text style={styles.metaText}>{item.rating.toFixed(1)}</Text>
+            </View>
+          ) : null}
         </View>
-      ) : null}
+      </View>
     </TouchableOpacity>
   );
 }
@@ -155,7 +131,9 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   cardLarge: {},
   cardSmall: { borderWidth: 1, borderColor: palette.borderSoft },
   imageWrap: { position: "relative" },
-  imageLarge: { height: 240 },
+  imageLarge: { height: 190 },
+  // Without a picture there is nothing to give the room to.
+  imageNone: { height: 92 },
   imageSmall: { height: 140 },
   image: { width: "100%", height: "100%" },
   noPhoto: {
@@ -184,27 +162,9 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     justifyContent: "center",
     alignItems: "center",
   },
-  largeOverlay: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 16,
-  },
-  largeTitle: { color: "#fff", fontSize: 22, fontWeight: "700", letterSpacing: -0.3 },
-  largeShort: { color: "rgba(255,255,255,0.85)", fontSize: 13, marginTop: 4 },
-  largeMetaRow: { flexDirection: "row", gap: spacing.sm, marginTop: 12, flexWrap: "wrap" },
-  metaPill: {
-    flexDirection: "row",
-    gap: 4,
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.35)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  metaPillText: { color: "#fff", fontSize: 11, fontWeight: "600" },
   cardBody: { padding: 16 },
   title: { fontSize: 16, fontWeight: "700", color: palette.textPrimary },
+  titleLarge: { fontSize: 19, letterSpacing: -0.2 },
   short: { marginTop: 4, fontSize: 13, color: palette.textSecondary },
   metaRow: {
     marginTop: 12,

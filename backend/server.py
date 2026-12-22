@@ -58,6 +58,7 @@ from importer_run import (
 )
 from importers import run_all_active, run_source
 from known_facts import only_known
+from readable import is_notice
 
 # ---------------------------------------------------------------------------
 # Bootstrap
@@ -1341,7 +1342,9 @@ async def list_events(
     if near is not None:
         matches = [doc for _, doc in
                    within_radius(matches, near[0], near[1], radius_km, sort=False)]
-    matches = without_duplicates(matches)
+    # The glass collection and the general assemblies stay reachable by link and
+    # in the admin list; they are just not suggestions for a family.
+    matches = without_duplicates(m for m in matches if not is_notice(m.get("title")))
     response.headers["X-Total-Count"] = str(len(matches))
 
     wanted = [doc["id"] for doc in matches[skip:skip + limit]]

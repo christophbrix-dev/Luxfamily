@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from readable import readable
+
 EMPTY_TEXT = {"en": "", "de": "", "fr": ""}
 
 # English sentences the importer copied into every language field.
@@ -37,7 +39,7 @@ def is_whole_life(age_min: Any, age_max: Any) -> bool:
 
 def only_known(doc: Dict[str, Any]) -> Dict[str, Any]:
     """A copy of `doc` without the claims nobody made. Never adds a field."""
-    out = dict(doc)
+    out = readable(doc)
 
     # A rating is a number of people having an opinion. Without the count, it
     # is just a number. Nothing collects ratings yet, so today this is always
