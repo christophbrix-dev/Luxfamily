@@ -35,6 +35,7 @@ from icalendar import Calendar
 import content_filter
 from categorise import categorise
 from age_hints import read_age
+from event_times import declared_times, uses_mec, visible_time
 from known_facts import is_whole_life
 from price_hints import read_price
 from town_names import canonical_town
@@ -748,6 +749,22 @@ async def _fetch_text(url: str, timeout: float = 30.0) -> str:
     return resp.text
 
 
+async def _time_on_page(url: str) -> str:
+    """The time an event's own page shows, or "" when it cannot be read.
+
+    Only for calendars whose declared time is known to be unreliable. Falling
+    back to that declared time would print a guess; "no time given" sends the
+    parent to the original page instead.
+    """
+    if not url.startswith(("http://", "https://")):
+        return ""
+    try:
+        return visible_time(await _fetch_text(url)) or ""
+    except Exception as exc:
+        logger.info("No visible time for %s: %s", url, describe_exception(exc))
+        return ""
+
+
 # ---------------------------------------------------------------------------
 # iCal importer
 # ---------------------------------------------------------------------------
@@ -1187,18 +1204,11 @@ async def _import_json_ld(source: Dict[str, Any], db) -> Tuple[int, int]:
             image_val = image_val.get("url", "")
         image = _abs_url(source["url"], str(image_val))
 
-        # Time handling
-        time_str = ""
-        try:
-            sdt = ev.get("startDate")
-            if isinstance(sdt, str) and "T" in sdt:
-                dt = dateutil_parser.parse(sdt)
-                time_str = dt.strftime("%H:%M")
-                edt = ev.get("endDate")
-                if isinstance(edt, str) and "T" in edt:
-                    time_str += " - " + dateutil_parser.parse(edt).strftime("%H:%M")
-        except Exception:
-            pass
+        time_str, last_day = declared_times(ev.get("startDate"), ev.get("endDate"))
+        if last_day:
+            end_iso = max(last_day.isoformat(), start_iso)
+        if time_str and uses_mec(html):
+            time_str = await _time_on_page(str(external_id))
 
         doc = _build_event_doc(
             source=source,
@@ -1551,16 +1561,12 @@ async def _import_sitemap(source: Dict[str, Any], db) -> Tuple[int, int]:
                 image_val = image_val.get("url", "")
             image = _abs_url(page_url, str(image_val))
 
-            time_str = ""
-            try:
-                sdt = ev.get("startDate")
-                if isinstance(sdt, str) and "T" in sdt:
-                    time_str = dateutil_parser.parse(sdt).strftime("%H:%M")
-                    edt = ev.get("endDate")
-                    if isinstance(edt, str) and "T" in edt:
-                        time_str += " - " + dateutil_parser.parse(edt).strftime("%H:%M")
-            except Exception:
-                pass
+            time_str, last_day = declared_times(ev.get("startDate"), ev.get("endDate"))
+            if last_day:
+                end_iso = max(last_day.isoformat(), start_iso)
+            if time_str:
+                shown = visible_time(html)
+                time_str = time_str if shown is None else shown
 
             doc = _build_event_doc(
                 source=source,
