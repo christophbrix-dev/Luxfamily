@@ -73,10 +73,12 @@ export default function Detail() {
               <View style={styles.typeBadge}>
                 <Text style={styles.typeBadgeTxt}>{place.type}</Text>
               </View>
-              <View style={styles.ratingBadge}>
-                <Ionicons name="star" size={12} color="#FBBF24" />
-                <Text style={styles.ratingTxt}>{place.rating.toFixed(1)}</Text>
-              </View>
+              {place.rating != null ? (
+                <View style={styles.ratingBadge}>
+                  <Ionicons name="star" size={12} color="#FBBF24" />
+                  <Text style={styles.ratingTxt}>{place.rating.toFixed(1)}</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={styles.heroTitle}>{pickLang(place.title, lang)}</Text>
             <Text style={styles.heroSub}>{pickLang(place.short, lang)}</Text>

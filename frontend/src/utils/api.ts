@@ -104,7 +104,8 @@ export type ApiEvent = {
   lng: number;
   bookable: boolean;
   published: boolean;
-  rating: number;
+  /** null while nobody has rated it; the API never sends one without raters. */
+  rating: number | null;
   featured: boolean;
   featured_until?: string | null;
   view_count: number;
@@ -117,14 +118,15 @@ export type ApiEvent = {
   free_parking: boolean;
   sensory_notes: LocalizedString;
   parking: LocalizedString;
-  food_allowed: boolean;
+  // null: nobody said. Both used to default to true.
+  food_allowed: boolean | null;
   food_onsite: LocalizedString;
   preparation_tips: LocalizedString;
   payment_methods: string[];
   opening_hours: LocalizedString;
   peak_hours: LocalizedString;
   changing_facilities: boolean;
-  restrooms: boolean;
+  restrooms: boolean | null;
   created_at: string;
   updated_at: string;
   created_by?: string | null;
