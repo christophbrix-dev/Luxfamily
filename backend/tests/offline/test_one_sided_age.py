@@ -163,7 +163,7 @@ class TestTheShapeThatKeepsBiting:
         # int/float without Optional is fine *if* nothing ever writes None —
         # which is what the writer tests above are for. This records which
         # fields carry that obligation.
-        assert set(offenders) <= {"age_min", "age_max", "lat", "lng", "rating", "view_count"}, (
+        assert set(offenders) <= {"age_min", "age_max", "lat", "lng", "view_count"}, (
             f"a new non-optional number appeared: {offenders} — either make it "
             "Optional or add a writer test proving None never reaches it"
         )

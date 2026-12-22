@@ -35,6 +35,7 @@ from icalendar import Calendar
 import content_filter
 from categorise import categorise
 from age_hints import read_age
+from known_facts import is_whole_life
 from price_hints import read_price
 from town_names import canonical_town
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
@@ -690,9 +691,13 @@ def _build_event_doc(
         if age.source == "event" else source.get("age_min_default", 0),
         "age_max": (age.maximum if age.maximum is not None else 99)
         if age.source == "event" else source.get("age_max_default", 99),
+        # 0-99 is what the source form contains when nobody filled it in, so
+        # it is not a statement. The check used to be "is either default set",
+        # and age_max_default is 99 on every source — always true.
         "age_source": age.source if age.source == "event" else (
-            "source" if source.get("age_min_default") or source.get("age_max_default")
-            else "unknown"
+            "unknown" if is_whole_life(
+                source.get("age_min_default"), source.get("age_max_default")
+            ) else "source"
         ),
         "start_date": start_date,
         "end_date": end_date,
@@ -706,8 +711,8 @@ def _build_event_doc(
             else f"{price.adult:.2f} €" if price.adult is not None
             else "Price not stated"
         ),
-        "accessibility": _default_localized("See venue"),
-        "weather_fit": _default_localized("Any weather"),
+        "accessibility": _default_localized(""),
+        "weather_fit": _default_localized(""),
         "image": image,
         "lat": lat,
         "lng": lng,
@@ -720,7 +725,7 @@ def _build_event_doc(
         "geocode_source": "source",
         "bookable": False,
         "published": True,   # crawler results auto-publish per user request
-        "rating": 4.5,
+        "rating": None,
         "featured": False,
         "featured_until": None,
         "view_count": 0,

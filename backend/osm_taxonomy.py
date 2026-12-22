@@ -58,7 +58,10 @@ CATEGORIES = {
         "allow_customers": True,
         "filters": [
             '["leisure"="swimming_pool"]',
-            '["amenity"="public_bath"]',
+            # A sauna can be tagged public_bath too. "Sentosa Spa Privatif", a
+            # private couples' spa in Doncols, was listed as a swimming pool
+            # for children with a family score of 90.
+            '["amenity"="public_bath"]["leisure"!="sauna"]',
             '["leisure"="water_park"]',
         ],
     },
