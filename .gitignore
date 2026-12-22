@@ -97,3 +97,6 @@ credentials.json
 
 # Arbeitsmaterial, kein Teil der App
 EMERGENT_PROMPT.md
+
+# Findings of a repair dry run, applied by --write and then removed.
+backend/*.plan.json

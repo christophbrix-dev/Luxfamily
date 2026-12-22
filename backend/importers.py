@@ -35,7 +35,7 @@ from icalendar import Calendar
 import content_filter
 from categorise import categorise
 from age_hints import read_age
-from event_times import declared_times, uses_mec, visible_time
+from event_times import declared_times, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
 from price_hints import read_price
 from town_names import canonical_town
@@ -702,7 +702,7 @@ def _build_event_doc(
         ),
         "start_date": start_date,
         "end_date": end_date,
-        "time": time_str,
+        "time": time_str or time_in_title(title, start_date),
         "price_adult": price.adult,
         "price_child": price.adult if price.is_free else None,
         "price_free": price.is_free,
@@ -1207,7 +1207,9 @@ async def _import_json_ld(source: Dict[str, Any], db) -> Tuple[int, int]:
         time_str, last_day = declared_times(ev.get("startDate"), ev.get("endDate"))
         if last_day:
             end_iso = max(last_day.isoformat(), start_iso)
-        if time_str and uses_mec(html):
+        # Also when the JSON-LD has no time at all: most communes declare only
+        # the day and show the time on the page.
+        if uses_mec(html):
             time_str = await _time_on_page(str(external_id))
 
         doc = _build_event_doc(
@@ -1564,9 +1566,8 @@ async def _import_sitemap(source: Dict[str, Any], db) -> Tuple[int, int]:
             time_str, last_day = declared_times(ev.get("startDate"), ev.get("endDate"))
             if last_day:
                 end_iso = max(last_day.isoformat(), start_iso)
-            if time_str:
-                shown = visible_time(html)
-                time_str = time_str if shown is None else shown
+            shown = visible_time(html)
+            time_str = time_str if shown is None else shown
 
             doc = _build_event_doc(
                 source=source,
