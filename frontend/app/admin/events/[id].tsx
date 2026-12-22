@@ -13,12 +13,11 @@ import {
   View,
 } from "react-native";
 
-import { CANTONS } from "@/src/data/places";
+import { CATEGORIES, CANTONS } from "@/src/data/places";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { api, ApiEvent, LocalizedString } from "@/src/utils/api";
 
-const CATEGORIES = ["Animals", "Culture", "Playgrounds", "Water", "Nature", "Workshops", "Festivals"];
 
 type Draft = Omit<ApiEvent, "id" | "created_at" | "updated_at" | "created_by">;
 

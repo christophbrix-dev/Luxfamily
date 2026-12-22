@@ -5,14 +5,13 @@ import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from "re
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp } from "@/src/contexts/AppContext";
-import { CANTONS } from "@/src/data/places";
+import { CATEGORIES, CANTONS } from "@/src/data/places";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { AccentPicker } from "@/src/components/AccentPicker";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
-const CATEGORIES = ["Animals", "Culture", "Playgrounds", "Water", "Nature", "Workshops", "Festivals"];
 const AGE_PRESETS: [number, number, string][] = [
   [0, 3, "0-3"],
   [4, 6, "4-6"],
