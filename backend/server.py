@@ -397,7 +397,10 @@ def _by_relevance(query: Dict[str, Any], today: str) -> List[Dict[str, Any]]:
                 "$cond": [{"$lt": ["$start_date", today]}, today, "$start_date"]
             }
         }},
-        {"$sort": {"featured": -1, RELEVANT_FROM: 1, "start_date": -1}},
+        # The id settles ties. Dozens of events share a day, and without a last
+        # word their order may differ per request — so page 2 could repeat an
+        # event from page 1 and leave another out of the app entirely.
+        {"$sort": {"featured": -1, RELEVANT_FROM: 1, "start_date": -1, "id": 1}},
     ]
 
 
@@ -1398,7 +1401,7 @@ async def admin_list_events(
     skip: int = Query(0, ge=0),
     _: Dict[str, Any] = Depends(require_admin),
 ):
-    cursor = db.events.find({}, SUMMARY_PROJECTION).sort("start_date", 1).skip(skip).limit(limit)
+    cursor = db.events.find({}, SUMMARY_PROJECTION).sort([("start_date", 1), ("id", 1)]).skip(skip).limit(limit)
     docs, total = await asyncio.gather(
         cursor.to_list(length=limit),
         db.events.count_documents({}),

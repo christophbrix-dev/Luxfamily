@@ -321,3 +321,10 @@ class TestTheListSaysHowWellItKnowsWhereSomethingIs:
         """Same question, same shape: who told us, or did we fill it in?"""
         fields = server.EventSummary.model_fields
         assert {"age_source", "price_source", "geocode_precision"} <= set(fields)
+
+
+class TestPagesDoNotOverlap:
+    def test_events_on_the_same_day_have_one_fixed_order(self, app_module):
+        """800 rows loaded in four pages held 799 events: one twice, one never."""
+        sort = next(s["$sort"] for s in app_module._by_relevance({}, "2026-12-22") if "$sort" in s)
+        assert list(sort)[-1] == "id"
