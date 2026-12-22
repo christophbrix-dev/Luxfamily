@@ -18,7 +18,20 @@ export function mapsUrl(
   lng: number,
   label: string | undefined,
   os: MapsPlatform,
+  /**
+   * Go to this address instead of the point. For when the source gave us the
+   * street but our coordinate is only the middle of the commune: the maps app
+   * knows where "5, route de Garnich" is, and a point in a field does not.
+   */
+  address?: string,
 ): string {
+  if (address) {
+    const to = encodeURIComponent(address);
+    if (os === "ios") return `https://maps.apple.com/?daddr=${to}`;
+    if (os === "android") return `geo:0,0?q=${to}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${to}`;
+  }
+
   const point = `${lat},${lng}`;
 
   if (os === "ios") {

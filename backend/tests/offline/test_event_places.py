@@ -208,3 +208,12 @@ class TestTheImporterKeepsIt:
         run(importers._import_json_ld({"id": "s", "name": "S", "url": "https://mamer.test/"}, app_module.db))
         doc = run(app_module.db.events.find_one({}))
         assert (doc["venue"], doc["venue_address"]) == tuple(HOLZEM.values())
+
+
+class TestTheAppIsTold:
+    def test_the_event_page_gets_the_venue_and_how_sure_we_are(self, app_module, client, run):
+        from tests.offline.test_unknown_price_and_age import get, make_event
+        run(app_module.db.events.insert_one(make_event(id="e", geocode_precision="commune", **HOLZEM)))
+        body = get(client, run, "/api/events/e").json()
+        assert body["venue_address"] == HOLZEM["venue_address"]
+        assert body["geocode_precision"] == "commune"
