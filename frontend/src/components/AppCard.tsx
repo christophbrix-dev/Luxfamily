@@ -103,10 +103,12 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
                   {item.ageStated === false ? t("ageNotStated", lang) : item.age}
                 </Text>
               </View>
-              <View style={styles.metaPill}>
-                <Ionicons name="star" size={12} color="#FBBF24" />
-                <Text style={styles.metaPillText}>{item.rating.toFixed(1)}</Text>
-              </View>
+              {item.rating != null ? (
+                <View style={styles.metaPill}>
+                  <Ionicons name="star" size={12} color="#FBBF24" />
+                  <Text style={styles.metaPillText}>{item.rating.toFixed(1)}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -129,10 +131,12 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
                   : item.town}
               </Text>
             </View>
-            <View style={styles.metaItem}>
-              <Ionicons name="star" size={12} color={palette.amber} />
-              <Text style={styles.metaText}>{item.rating.toFixed(1)}</Text>
-            </View>
+            {item.rating != null ? (
+              <View style={styles.metaItem}>
+                <Ionicons name="star" size={12} color={palette.amber} />
+                <Text style={styles.metaText}>{item.rating.toFixed(1)}</Text>
+              </View>
+            ) : null}
           </View>
         </View>
       ) : null}

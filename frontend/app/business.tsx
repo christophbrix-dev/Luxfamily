@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import React, { useState, useMemo } from "react";
 import {
   KeyboardAvoidingView,
-  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useApp } from "@/src/contexts/AppContext";
+import { t } from "@/src/i18n/strings";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { api } from "@/src/utils/api";
@@ -29,9 +30,12 @@ export default function Business() {
   const [fb, setFb] = useState("");
   const [website, setWebsite] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { lang } = useApp();
 
   const submit = async () => {
     if (!name.trim() || !email.trim() || !venue.trim()) return;
+    setFailed(false);
     try {
       await api.submitPartner({
         name: name.trim(),
@@ -43,12 +47,9 @@ export default function Business() {
       });
       setSubmitted(true);
     } catch {
-      // Fallback to mailto if backend unreachable.
-      const body = encodeURIComponent(
-        `Name: ${name}\nVenue: ${venue}\nEmail: ${email}\nWebsite: ${website}\nInstagram: ${ig}\nFacebook: ${fb}`,
-      );
-      Linking.openURL(`mailto:partners@familyluxembourg.lu?subject=Partner submission&body=${body}`);
-      setSubmitted(true);
+      // This used to open a mail to an address on a domain that does not
+      // exist, and then showed "Submission sent" either way.
+      setFailed(true);
     }
   };
 
@@ -59,7 +60,7 @@ export default function Business() {
           <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn} testID="business-back">
             <Ionicons name="chevron-back" size={20} color={palette.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.h1}>For businesses</Text>
+          <Text style={styles.h1}>{t("forBusinesses", lang)}</Text>
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -67,66 +68,60 @@ export default function Business() {
             <View style={styles.introBadge}>
               <Ionicons name="business-outline" size={20} color={palette.primaryDark} />
             </View>
-            <Text style={styles.introTitle}>List your venue or events</Text>
-            <Text style={styles.introTxt}>
-              Submit your venue and we&apos;ll add it to Wat Elo?. Once approved, we can
-              also auto-import your future events from your website or social channels.
-            </Text>
+            <Text style={styles.introTitle}>{t("bizIntroTitle", lang)}</Text>
+            <Text style={styles.introTxt}>{t("bizIntro", lang)}</Text>
           </View>
 
           {submitted ? (
             <View style={styles.successCard}>
               <Ionicons name="checkmark-circle" size={40} color={palette.primary} />
-              <Text style={styles.successTitle}>Submission sent</Text>
-              <Text style={styles.successTxt}>
-                Thanks — we&apos;ll review your venue within 48h and reach out by email.
-              </Text>
+              <Text style={styles.successTitle}>{t("bizSentTitle", lang)}</Text>
+              <Text style={styles.successTxt}>{t("bizSent", lang)}</Text>
             </View>
           ) : (
             <>
               <View style={styles.formCard}>
-                <Field label="Your name" value={name} onChange={setName} testID="biz-name" />
-                <Field label="Venue / business name" value={venue} onChange={setVenue} testID="biz-venue" />
+                <Field label={t("bizName", lang)} value={name} onChange={setName} testID="biz-name" />
+                <Field label={t("bizVenue", lang)} value={venue} onChange={setVenue} testID="biz-venue" />
                 <Field
-                  label="Contact email"
+                  label={t("bizEmail", lang)}
                   value={email}
                   onChange={setEmail}
                   keyboardType="email-address"
                   testID="biz-email"
                 />
                 <Field
-                  label="Website (optional)"
+                  label={t("bizWebsite", lang)}
                   value={website}
                   onChange={setWebsite}
                   placeholder="https://..."
                   testID="biz-website"
                 />
                 <Field
-                  label="Instagram handle (optional)"
+                  label={t("bizInstagram", lang)}
                   value={ig}
                   onChange={setIg}
                   placeholder="@yourvenue"
                   testID="biz-ig"
                 />
                 <Field
-                  label="Facebook page (optional)"
+                  label={t("bizFacebook", lang)}
                   value={fb}
                   onChange={setFb}
                   placeholder="facebook.com/yourpage"
                   testID="biz-fb"
                 />
+                {failed ? (
+                  <Text style={styles.failedTxt} testID="biz-failed">{t("bizFailed", lang)}</Text>
+                ) : null}
                 <TouchableOpacity onPress={submit} style={styles.cta} testID="biz-submit">
-                  <Text style={styles.ctaTxt}>Send submission</Text>
+                  <Text style={styles.ctaTxt}>{t("bizSend", lang)}</Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.reality}>
                 <Ionicons name="information-circle-outline" size={16} color={palette.textSecondary} />
-                <Text style={styles.realityTxt}>
-                  Why no &quot;connect with Instagram&quot; button? Meta closed the public Events API
-                  in 2018, so third-party apps can no longer pull other accounts&apos; events
-                  automatically. We&apos;ll add your venue&apos;s feed manually after approval.
-                </Text>
+                <Text style={styles.realityTxt}>{t("bizNoMeta", lang)}</Text>
               </View>
             </>
           )}
@@ -214,6 +209,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center",
     ...shadow.emerald,
   },
+  failedTxt: { color: palette.red, fontSize: 13, lineHeight: 19 },
   ctaTxt: { color: onAccent(mode), fontWeight: "700", fontSize: 15 },
   reality: {
     flexDirection: "row",

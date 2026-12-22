@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { CANTONS } from "@/src/data/places";
+import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { AccentPicker } from "@/src/components/AccentPicker";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
@@ -106,7 +107,7 @@ export default function Preferences() {
                   style={[styles.chip, active && styles.chipActive]}
                   testID={`prefs-cat-${c}`}
                 >
-                  <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{c}</Text>
+                  <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{optionLabel(c, lang)}</Text>
                 </TouchableOpacity>
               );
             })}

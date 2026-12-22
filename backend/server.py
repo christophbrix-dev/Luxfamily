@@ -56,6 +56,7 @@ from importer_run import (
     run_once,
 )
 from importers import run_all_active, run_source
+from known_facts import only_known
 
 # ---------------------------------------------------------------------------
 # Bootstrap
@@ -194,7 +195,9 @@ class EventBase(BaseModel):
     lng: float
     bookable: bool = False
     published: bool = True
-    rating: float = 4.5
+    # None until somebody rates something. It was 4.5 for every event there is.
+    rating: Optional[float] = None
+    rating_count: Optional[int] = None
     featured: bool = False
     featured_until: Optional[str] = None
     view_count: int = 0
@@ -208,14 +211,16 @@ class EventBase(BaseModel):
     free_parking: bool = False
     sensory_notes: LocalizedString = Field(default_factory=lambda: {"en": "", "de": "", "fr": ""})
     parking: LocalizedString = Field(default_factory=lambda: {"en": "", "de": "", "fr": ""})
-    food_allowed: bool = True
+    # None means nobody said. True was the default, so every event page told
+    # parents they could bring a picnic.
+    food_allowed: Optional[bool] = None
     food_onsite: LocalizedString = Field(default_factory=lambda: {"en": "", "de": "", "fr": ""})
     preparation_tips: LocalizedString = Field(default_factory=lambda: {"en": "", "de": "", "fr": ""})
     payment_methods: List[str] = Field(default_factory=list)
     opening_hours: LocalizedString = Field(default_factory=lambda: {"en": "", "de": "", "fr": ""})
     peak_hours: LocalizedString = Field(default_factory=lambda: {"en": "", "de": "", "fr": ""})
     changing_facilities: bool = False
-    restrooms: bool = True
+    restrooms: Optional[bool] = None
 
 
 class EventCreate(EventBase):
@@ -249,7 +254,6 @@ class EventUpdate(BaseModel):
     lng: Optional[float] = None
     bookable: Optional[bool] = None
     published: Optional[bool] = None
-    rating: Optional[float] = None
     featured: Optional[bool] = None
     featured_until: Optional[str] = None
     website_url: Optional[str] = None
@@ -344,7 +348,8 @@ class EventSummary(BaseModel):
     lng: float
     featured: bool = False
     published: bool = True
-    rating: float = 4.5
+    rating: Optional[float] = None
+    rating_count: Optional[int] = None
     view_count: int = 0
     source_name: Optional[str] = None
     accessibility_wheelchair: bool = False
@@ -392,7 +397,10 @@ def _by_relevance(query: Dict[str, Any], today: str) -> List[Dict[str, Any]]:
                 "$cond": [{"$lt": ["$start_date", today]}, today, "$start_date"]
             }
         }},
-        {"$sort": {"featured": -1, RELEVANT_FROM: 1, "start_date": -1}},
+        # The id settles ties. Dozens of events share a day, and without a last
+        # word their order may differ per request — so page 2 could repeat an
+        # event from page 1 and leave another out of the app entirely.
+        {"$sort": {"featured": -1, RELEVANT_FROM: 1, "start_date": -1, "id": 1}},
     ]
 
 
@@ -415,7 +423,7 @@ def _summaries(docs: List[Dict[str, Any]]) -> List[EventSummary]:
     out: List[EventSummary] = []
     for doc in docs:
         try:
-            out.append(EventSummary(**doc))
+            out.append(EventSummary(**only_known(doc)))
         except ValidationError as exc:
             logger.warning(
                 "Skipping unusable event %s: %s",
@@ -432,6 +440,7 @@ TokenResponse.model_rebuild()
 
 
 def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
+    doc = only_known(doc)
     return EventResponse(
         id=doc["id"],
         title=doc["title"],
@@ -461,7 +470,8 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         lng=doc["lng"],
         bookable=doc.get("bookable", False),
         published=doc.get("published", True),
-        rating=doc.get("rating", 4.5),
+        rating=doc.get("rating"),
+        rating_count=doc.get("rating_count"),
         featured=doc.get("featured", False),
         featured_until=doc.get("featured_until"),
         view_count=doc.get("view_count", 0),
@@ -474,14 +484,14 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         free_parking=doc.get("free_parking", False),
         sensory_notes=doc.get("sensory_notes") or {"en": "", "de": "", "fr": ""},
         parking=doc.get("parking") or {"en": "", "de": "", "fr": ""},
-        food_allowed=doc.get("food_allowed", True),
+        food_allowed=doc.get("food_allowed"),
         food_onsite=doc.get("food_onsite") or {"en": "", "de": "", "fr": ""},
         preparation_tips=doc.get("preparation_tips") or {"en": "", "de": "", "fr": ""},
         payment_methods=doc.get("payment_methods", []),
         opening_hours=doc.get("opening_hours") or {"en": "", "de": "", "fr": ""},
         peak_hours=doc.get("peak_hours") or {"en": "", "de": "", "fr": ""},
         changing_facilities=doc.get("changing_facilities", False),
-        restrooms=doc.get("restrooms", True),
+        restrooms=doc.get("restrooms"),
         created_at=doc["created_at"],
         updated_at=doc["updated_at"],
         created_by=doc.get("created_by"),
@@ -1391,7 +1401,7 @@ async def admin_list_events(
     skip: int = Query(0, ge=0),
     _: Dict[str, Any] = Depends(require_admin),
 ):
-    cursor = db.events.find({}, SUMMARY_PROJECTION).sort("start_date", 1).skip(skip).limit(limit)
+    cursor = db.events.find({}, SUMMARY_PROJECTION).sort([("start_date", 1), ("id", 1)]).skip(skip).limit(limit)
     docs, total = await asyncio.gather(
         cursor.to_list(length=limit),
         db.events.count_documents({}),

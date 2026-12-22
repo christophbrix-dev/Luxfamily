@@ -127,6 +127,12 @@ jobs:
       - name: One door
         run: yarn test-one-door
 
+      # Nothing on screen that nobody said. Every card carried a 4.5-star
+      # rating no person had given, and every event page allowed picnics and
+      # promised restrooms, because those were the defaults.
+      - name: Only what is known
+        run: yarn test-only-known
+
       # Reports how much of the app speaks Luxembourgish. Never fails the
       # build — a missing translation is work in progress, not a broken commit.
       - name: Luxembourgish coverage

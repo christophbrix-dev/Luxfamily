@@ -5,6 +5,7 @@ import { StyleSheet, Text } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
+import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { fetchLuxembourgWeather, WeatherSnapshot, WEATHER_DESCRIPTIONS } from "@/src/utils/weather";
 
@@ -23,7 +24,7 @@ export function WeatherWidget({ testID }: { testID?: string }) {
     };
   }, []);
 
-  const desc = snap ? WEATHER_DESCRIPTIONS[snap.weatherCode] ?? WEATHER_DESCRIPTIONS[3] : null;
+  const desc = snap ? WEATHER_DESCRIPTIONS[snap.weatherCode] : null;
   const label = desc ? pickLang(desc, lang) : "...";
   const iconName = (desc?.icon ?? "partly-sunny-outline") as keyof typeof Ionicons.glyphMap;
 
@@ -40,7 +41,7 @@ export function WeatherWidget({ testID }: { testID?: string }) {
         {snap ? `${snap.temperature}°C` : "--°C"}
       </Text>
       <Text style={styles.desc} numberOfLines={1}>
-        · {label} · Luxembourg
+        · {label} · {t("countryName", lang)}
       </Text>
     </LinearGradient>
   );

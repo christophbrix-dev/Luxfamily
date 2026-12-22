@@ -1,0 +1,33 @@
+// What a stored option is called on screen.
+//
+// Categories and filter values are English words because they are identifiers:
+// the API filters on "Animals", and renaming it per language would break the
+// query. They were also printed as they are, so an app set to Lëtzebuergesch
+// offered "This weekend" and "Playgrounds".
+//
+// `lb` is required here for the same reason it is on every other text.
+
+import type { Lang } from "@/src/data/places";
+
+const OPTION_LABELS: Record<string, Record<Lang, string>> = {
+  Animals:         { en: "Animals",      de: "Tiere",             fr: "Animaux",           lb: "Déieren" },
+  Culture:         { en: "Culture",      de: "Kultur",            fr: "Culture",           lb: "Kultur" },
+  Playgrounds:     { en: "Playgrounds",  de: "Spielplätze",       fr: "Aires de jeux",     lb: "Spillplazen" },
+  Water:           { en: "Water",        de: "Wasser",            fr: "Eau",               lb: "Waasser" },
+  Nature:          { en: "Nature",       de: "Natur",             fr: "Nature",            lb: "Natur" },
+  Workshops:       { en: "Workshops",    de: "Workshops",         fr: "Ateliers",          lb: "Atelieren" },
+  Festivals:       { en: "Festivals",    de: "Feste",             fr: "Fêtes",             lb: "Fester" },
+  Indoor:          { en: "Indoor",       de: "Drinnen",           fr: "Intérieur",         lb: "Dobannen" },
+  Outdoor:         { en: "Outdoor",      de: "Draußen",           fr: "Extérieur",         lb: "Dobaussen" },
+  All:             { en: "All",          de: "Alle",              fr: "Tous",              lb: "All" },
+  Today:           { en: "Today",        de: "Heute",             fr: "Aujourd'hui",       lb: "Haut" },
+  "This weekend":  { en: "This weekend", de: "Dieses Wochenende", fr: "Ce week-end",       lb: "Dëse Weekend" },
+  "Next 7 days":   { en: "Next 7 days",  de: "Nächste 7 Tage",    fr: "7 prochains jours", lb: "Nächst 7 Deeg" },
+  Anytime:         { en: "Anytime",      de: "Jederzeit",         fr: "N'importe quand",   lb: "Egal wéini" },
+  Anywhere:        { en: "Anywhere",     de: "Überall",           fr: "Partout",           lb: "Iwwerall" },
+};
+
+/** The label, or the value itself for "0-3" and "10 km", which need none. */
+export function optionLabel(value: string, lang: Lang): string {
+  return OPTION_LABELS[value]?.[lang] ?? value;
+}

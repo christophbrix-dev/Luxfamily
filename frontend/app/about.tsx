@@ -5,21 +5,24 @@ import React, { useMemo } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useApp } from "@/src/contexts/AppContext";
+import { t } from "@/src/i18n/strings";
 import { radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
-const ROWS: { icon: keyof typeof import("@expo/vector-icons").Ionicons.glyphMap; label: string; url?: string; sub?: string }[] = [
-  { icon: "document-text-outline", label: "Privacy policy", url: "https://familyluxembourg.lu/privacy" },
-  { icon: "shield-checkmark-outline", label: "Terms of service", url: "https://familyluxembourg.lu/terms" },
-  { icon: "mail-outline", label: "Contact us", url: "mailto:hello@familyluxembourg.lu" },
-  { icon: "logo-instagram", label: "Follow on Instagram", url: "https://instagram.com/familyluxembourg" },
-  { icon: "logo-facebook", label: "Follow on Facebook", url: "https://facebook.com/familyluxembourg" },
+// Privacy, terms and contact pointed at familyluxembourg.lu, which does not
+// exist. A dead privacy link is worse than none: it says there is a policy.
+// They come back when there is a page behind them — required before release.
+const ROWS: { icon: keyof typeof Ionicons.glyphMap; key: "followInstagram" | "followFacebook"; url: string }[] = [
+  { icon: "logo-instagram", key: "followInstagram", url: "https://instagram.com/familyluxembourg" },
+  { icon: "logo-facebook", key: "followFacebook", url: "https://facebook.com/familyluxembourg" },
 ];
 
 export default function About() {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
+  const { lang } = useApp();
   const version = Application.nativeApplicationVersion ?? "1.0.0";
   const build = Application.nativeBuildVersion ?? "1";
 
@@ -29,7 +32,7 @@ export default function About() {
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn} testID="about-back">
           <Ionicons name="chevron-back" size={20} color={palette.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.h1}>About</Text>
+        <Text style={styles.h1}>{t("about", lang)}</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -38,7 +41,7 @@ export default function About() {
             <Ionicons name="sparkles" size={32} color="#fff" />
           </View>
           <Text style={styles.appName}>Wat Elo?</Text>
-          <Text style={styles.tagline}>Discover places, events and workshops curated for your kids.</Text>
+          <Text style={styles.tagline}>{t("aboutTagline", lang)}</Text>
           <View style={styles.versionPill}>
             <Text style={styles.versionTxt}>v{version} ({build})</Text>
           </View>
@@ -47,22 +50,25 @@ export default function About() {
         <View style={styles.card}>
           {ROWS.map((row, idx) => (
             <TouchableOpacity
-              key={row.label}
-              onPress={() => row.url && Linking.openURL(row.url)}
+              key={row.key}
+              onPress={() => Linking.openURL(row.url)}
               style={[styles.row, idx < ROWS.length - 1 && styles.rowDivider]}
-              testID={`about-${row.label.toLowerCase().replace(/\s+/g, "-")}`}
+              testID={`about-${row.key}`}
             >
               <View style={styles.rowIcon}>
                 <Ionicons name={row.icon} size={18} color={palette.primary} />
               </View>
-              <Text style={styles.rowTxt}>{row.label}</Text>
+              <Text style={styles.rowTxt}>{t(row.key, lang)}</Text>
               <Ionicons name="open-outline" size={16} color={palette.textMuted} />
             </TouchableOpacity>
           ))}
         </View>
 
+        <Text style={styles.note}>{t("aboutPreview", lang)}</Text>
+        <Text style={styles.note}>{t("aboutSources", lang)}</Text>
+
         <Text style={styles.footer}>
-          Made with love in Luxembourg. {"\n"}© 2026 Wat Elo?.
+          {t("madeInLuxembourg", lang)} {"\n"}© 2026 Wat Elo?.
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -116,5 +122,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     alignItems: "center",
   },
   rowTxt: { flex: 1, fontSize: 14, fontWeight: "600", color: palette.textPrimary },
+  note: { fontSize: 13, color: palette.textSecondary, lineHeight: 19 },
   footer: { textAlign: "center", color: palette.textMuted, fontSize: 11, lineHeight: 18, marginTop: 12 },
 });

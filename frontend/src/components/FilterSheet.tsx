@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View 
 import { Chip } from "@/src/components/Chip";
 import { useApp } from "@/src/contexts/AppContext";
 import { AGE_OPTIONS, CATEGORIES, DATE_OPTIONS, DISTANCE_OPTIONS, TYPE_OPTIONS } from "@/src/data/places";
+import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor, spacing } from "@/src/theme";
@@ -99,7 +100,7 @@ export function FilterSheet({
             {AGE_OPTIONS.map((a) => (
               <Chip
                 key={a}
-                label={a}
+                label={optionLabel(a, lang)}
                 active={filters.age === a}
                 onPress={() => onChange({ ...filters, age: a })}
                 testID={`filter-age-${a}`}
@@ -111,7 +112,7 @@ export function FilterSheet({
             {TYPE_OPTIONS.map((tp) => (
               <Chip
                 key={tp}
-                label={tp}
+                label={optionLabel(tp, lang)}
                 active={filters.type === tp}
                 onPress={() => onChange({ ...filters, type: tp })}
                 testID={`filter-type-${tp}`}
@@ -125,7 +126,7 @@ export function FilterSheet({
               return (
                 <Chip
                   key={c}
-                  label={c}
+                  label={optionLabel(c, lang)}
                   active={active}
                   onPress={() =>
                     onChange({
@@ -145,7 +146,7 @@ export function FilterSheet({
             {DATE_OPTIONS.map((d) => (
               <Chip
                 key={d}
-                label={d}
+                label={optionLabel(d, lang)}
                 active={filters.date === d}
                 onPress={() => onChange({ ...filters, date: d })}
                 testID={`filter-date-${d}`}
@@ -184,21 +185,21 @@ export function FilterSheet({
             </View>
           ) : null}
 
-          <Section label="Family needs">
+          <Section label={t("familyNeeds", lang)}>
             <Chip
-              label="♿ Wheelchair"
+              label={`♿ ${t("wheelchair", lang)}`}
               active={filters.wheelchair}
               onPress={() => onChange({ ...filters, wheelchair: !filters.wheelchair })}
               testID="filter-wheelchair"
             />
             <Chip
-              label="🧠 Sensory friendly"
+              label={`🧠 ${t("sensoryFriendly", lang)}`}
               active={filters.sensoryFriendly}
               onPress={() => onChange({ ...filters, sensoryFriendly: !filters.sensoryFriendly })}
               testID="filter-sensory"
             />
             <Chip
-              label="🅿️ Free parking"
+              label={`🅿️ ${t("freeParking", lang)}`}
               active={filters.freeParking}
               onPress={() => onChange({ ...filters, freeParking: !filters.freeParking })}
               testID="filter-parking"

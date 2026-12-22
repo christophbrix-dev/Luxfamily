@@ -47,7 +47,7 @@ const EMPTY_DRAFT: Draft = {
   lng: 6.1319,
   bookable: false,
   published: true,
-  rating: 4.5,
+  rating: null,
   featured: false,
   featured_until: null,
   view_count: 0,
@@ -60,14 +60,14 @@ const EMPTY_DRAFT: Draft = {
   free_parking: false,
   sensory_notes: { en: "", de: "", fr: "" },
   parking: { en: "", de: "", fr: "" },
-  food_allowed: true,
+  food_allowed: null,
   food_onsite: { en: "", de: "", fr: "" },
   preparation_tips: { en: "", de: "", fr: "" },
   payment_methods: [],
   opening_hours: { en: "", de: "", fr: "" },
   peak_hours: { en: "", de: "", fr: "" },
   changing_facilities: false,
-  restrooms: true,
+  restrooms: null,
 };
 
 export default function AdminEventEdit() {

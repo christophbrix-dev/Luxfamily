@@ -16,8 +16,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MapPreview } from "@/src/components/MapPreview";
 import { useApp } from "@/src/contexts/AppContext";
+import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
+import { dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
 import { openMaps } from "@/src/utils/openMaps";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
@@ -53,7 +55,7 @@ export default function EventDetail() {
       <View style={styles.center}>
         <Text style={styles.errTxt}>{err}</Text>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtnSimple}>
-          <Text style={styles.backBtnSimpleTxt}>Back</Text>
+          <Text style={styles.backBtnSimpleTxt}>{t("back", lang)}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -72,6 +74,35 @@ export default function EventDetail() {
   // marked others as saved too.
   const isSaved = saved.includes(ev.id);
   const openMapsHere = () => openMaps(ev.lat, ev.lng, pickLang(ev.title, lang) ?? ev.title.en);
+
+  const weather = pickLang(ev.weather_fit, lang);
+  const access = pickLang(ev.accessibility, lang);
+  const tips = pickLang(ev.preparation_tips, lang);
+  const page = originalPage(ev);
+
+  const price = priceNote(ev);
+  const priceText =
+    price.kind === "free" ? t("freeEntry", lang)
+    : price.kind === "amount" ? price.text
+    : price.kind === "label" ? pickLang(price.label, lang)
+    : t("priceNotStated", lang);
+
+  // A row without a value is dropped. null means nobody said, which is not the
+  // same as "no" — only a stated false may print "not allowed".
+  const stated = (value: boolean | null, yes: string, no: string) =>
+    typeof value === "boolean" ? t(value ? yes : no, lang) : null;
+  const facts = [
+    { icon: "accessibility-outline", label: t("wheelchair", lang), val: ev.accessibility_wheelchair ? t("accessible", lang) : null },
+    { icon: "happy-outline", label: t("sensoryFriendly", lang), val: ev.sensory_friendly ? (pickLang(ev.sensory_notes, lang) || t("yes", lang)) : null },
+    { icon: "car-outline", label: t("parkingLabel", lang), val: pickLang(ev.parking, lang) },
+    { icon: "restaurant-outline", label: t("foodOnsite", lang), val: pickLang(ev.food_onsite, lang) },
+    { icon: "fast-food-outline", label: t("ownFood", lang), val: stated(ev.food_allowed, "allowed", "notAllowed") },
+    { icon: "card-outline", label: t("paymentLabel", lang), val: ev.payment_methods?.length ? ev.payment_methods.join(" · ") : null },
+    { icon: "time-outline", label: t("hoursLabel", lang), val: pickLang(ev.opening_hours, lang) },
+    { icon: "people-outline", label: t("peakHours", lang), val: pickLang(ev.peak_hours, lang) },
+    { icon: "water-outline", label: t("changingFacilities", lang), val: ev.changing_facilities ? t("available", lang) : null },
+    { icon: "body-outline", label: t("restrooms", lang), val: stated(ev.restrooms, "available", "notAvailable") },
+  ].filter((r) => r.val);
 
   return (
     <View style={styles.wrap}>
@@ -112,67 +143,59 @@ export default function EventDetail() {
         </View>
 
         <View style={styles.body}>
-          <View style={styles.weatherPill}>
-            <Ionicons name="partly-sunny-outline" size={14} color="#92400E" />
-            <Text style={styles.weatherTxt}>
-              {t("greatForToday", lang)}: {pickLang(ev.weather_fit, lang) ?? ev.weather_fit.en}
-            </Text>
-          </View>
+          {weather ? (
+            <View style={styles.weatherPill}>
+              <Ionicons name="partly-sunny-outline" size={14} color="#92400E" />
+              <Text style={styles.weatherTxt}>
+                {t("greatForToday", lang)}: {weather}
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.statsGrid}>
-            <Stat icon="calendar-outline" label={t("date", lang)} value={ev.start_date} />
-            <Stat icon="time-outline" label="Time" value={ev.time || "—"} />
             <Stat
-              icon="pricetag-outline"
-              label="Price"
-              value={pickLang(ev.price_label, lang) ?? ev.price_label.en}
+              icon="calendar-outline"
+              label={t("date", lang)}
+              value={dateRange(ev.start_date, ev.end_date)}
             />
             <Stat
-              icon="accessibility-outline"
-              label="Access"
-              value={pickLang(ev.accessibility, lang) ?? ev.accessibility.en}
+              icon="time-outline"
+              label={t("timeOfDay", lang)}
+              value={ev.time || t("timeNotStated", lang)}
             />
+            <Stat icon="pricetag-outline" label={t("price", lang)} value={priceText} />
+            {access ? (
+              <Stat icon="accessibility-outline" label={t("accessibilityLabel", lang)} value={access} />
+            ) : null}
           </View>
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("location", lang)}</Text>
             <Text style={styles.locTxt}>
-              {ev.town}, {ev.canton} · Luxembourg
+              {ev.town}, {ev.canton} · {t("countryName", lang)}
             </Text>
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
               <MapPreview lat={ev.lat} lng={ev.lng} height={170} />
             </View>
           </View>
 
+          {page || facts.length > 0 || tips ? (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Good to know</Text>
-            {ev.website_url ? (
+            <Text style={styles.cardTitle}>{t("goodToKnow", lang)}</Text>
+            {page ? (
               <TouchableOpacity
-                onPress={() => Linking.openURL(ev.website_url)}
+                onPress={() => Linking.openURL(page)}
                 style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 }}
                 testID="event-website"
               >
                 <Ionicons name="globe-outline" size={16} color={palette.primary} />
                 <Text style={{ color: palette.primary, fontWeight: "700", fontSize: 13, flex: 1 }} numberOfLines={1}>
-                  {ev.website_url.replace(/^https?:\/\//, "")}
+                  {t("originalPage", lang)} · {page.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}
                 </Text>
                 <Ionicons name="open-outline" size={14} color={palette.textMuted} />
               </TouchableOpacity>
             ) : null}
-            {[
-              { icon: "accessibility-outline", label: "Wheelchair", val: ev.accessibility_wheelchair ? "Accessible" : null },
-              { icon: "happy-outline", label: "Sensory friendly (ADHD/Autism)", val: ev.sensory_friendly ? (pickLang(ev.sensory_notes, lang) || "Yes") : null },
-              { icon: "car-outline", label: "Parking", val: pickLang(ev.parking, lang) },
-              { icon: "restaurant-outline", label: "Food on-site", val: pickLang(ev.food_onsite, lang) },
-              { icon: "fast-food-outline", label: "Own food", val: ev.food_allowed ? "Allowed" : "Not allowed" },
-              { icon: "card-outline", label: "Payment", val: ev.payment_methods?.length ? ev.payment_methods.join(" · ") : null },
-              { icon: "time-outline", label: "Opening hours", val: pickLang(ev.opening_hours, lang) },
-              { icon: "people-outline", label: "Peak hours", val: pickLang(ev.peak_hours, lang) },
-              { icon: "water-outline", label: "Changing facilities", val: ev.changing_facilities ? "Available" : null },
-              { icon: "body-outline", label: "Restrooms", val: ev.restrooms ? "Available" : null },
-            ]
-              .filter((r) => r.val)
-              .map((r) => (
+            {facts.map((r) => (
                 <View key={r.label} style={{ flexDirection: "row", gap: 10, marginTop: 10, alignItems: "flex-start" }}>
                   <Ionicons name={r.icon as never} size={16} color={palette.primary} style={{ marginTop: 2 }} />
                   <View style={{ flex: 1 }}>
@@ -183,16 +206,17 @@ export default function EventDetail() {
                   </View>
                 </View>
               ))}
-            {pickLang(ev.preparation_tips, lang) ? (
+            {tips ? (
               <View style={{ marginTop: 14, padding: 12, backgroundColor: "#FEF3C7", borderRadius: 12, flexDirection: "row", gap: 8 }}>
                 <Ionicons name="bulb-outline" size={16} color="#92400E" style={{ marginTop: 2 }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#92400E", letterSpacing: 0.3 }}>HOW TO PREPARE</Text>
-                  <Text style={{ fontSize: 13, color: "#78350F", marginTop: 4, lineHeight: 19 }}>{pickLang(ev.preparation_tips, lang)}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#92400E", letterSpacing: 0.3 }}>{t("howToPrepare", lang).toUpperCase()}</Text>
+                  <Text style={{ fontSize: 13, color: "#78350F", marginTop: 4, lineHeight: 19 }}>{tips}</Text>
                 </View>
               </View>
             ) : null}
           </View>
+          ) : null}
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("about", lang)}</Text>
@@ -200,7 +224,7 @@ export default function EventDetail() {
             <View style={styles.tagRow}>
               {ev.category.map((tag) => (
                 <View key={tag} style={styles.tag}>
-                  <Text style={styles.tagTxt}>{tag}</Text>
+                  <Text style={styles.tagTxt}>{optionLabel(tag, lang)}</Text>
                 </View>
               ))}
             </View>
@@ -218,7 +242,7 @@ export default function EventDetail() {
           testID="event-sponsor-btn"
         >
           <Ionicons name="star" size={14} color="#fff" />
-          <Text style={styles.footerPrimaryTxt}>Sponsor</Text>
+          <Text style={styles.footerPrimaryTxt}>{t("sponsorShort", lang)}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => toggleSave(ev.id)} style={styles.footerPrimary}>
           <Text style={styles.footerPrimaryTxt}>{isSaved ? t("unsave", lang) : t("save", lang)}</Text>

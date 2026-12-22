@@ -89,7 +89,8 @@ export type Place = {
   lat: number;
   lng: number;
   bookable: boolean;
-  rating: number;
+  /** null until people have actually rated it — then no star is shown. */
+  rating: number | null;
   wheelchair?: boolean;
   sensoryFriendly?: boolean;
   freeParking?: boolean;
