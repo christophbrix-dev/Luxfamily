@@ -25,6 +25,10 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { api, type ApiEvent } from "@/src/utils/api";
 
+// Off until Stripe is set up. Every family saw a "Sponsor" button on every
+// event, and tapping through to pay ended in an error.
+const SPONSORING_OPEN: boolean = false;
+
 export default function EventDetail() {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
@@ -236,14 +240,16 @@ export default function EventDetail() {
         <TouchableOpacity onPress={openMapsHere} style={styles.footerSecondary}>
           <Text style={styles.footerSecondaryTxt}>{t("openInMaps", lang)}</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => router.push(`/sponsor/${ev.id}`)}
-          style={[styles.footerPrimary, { backgroundColor: "#F59E0B" }]}
-          testID="event-sponsor-btn"
-        >
-          <Ionicons name="star" size={14} color="#fff" />
-          <Text style={styles.footerPrimaryTxt}>{t("sponsorShort", lang)}</Text>
-        </TouchableOpacity>
+        {SPONSORING_OPEN ? (
+          <TouchableOpacity
+            onPress={() => router.push(`/sponsor/${ev.id}`)}
+            style={[styles.footerPrimary, { backgroundColor: "#F59E0B" }]}
+            testID="event-sponsor-btn"
+          >
+            <Ionicons name="star" size={14} color="#fff" />
+            <Text style={styles.footerPrimaryTxt}>{t("sponsorShort", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity onPress={() => toggleSave(ev.id)} style={styles.footerPrimary}>
           <Text style={styles.footerPrimaryTxt}>{isSaved ? t("unsave", lang) : t("save", lang)}</Text>
         </TouchableOpacity>

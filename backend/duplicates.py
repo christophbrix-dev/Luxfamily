@@ -1,0 +1,161 @@
+"""One event, one card.
+
+The same concert reaches us more than once: through two sources that read the
+same site, through a sister site that republishes it, and once per language
+from houses with a German, a French and an English page. In December 2026 that
+was roughly one card in six.
+
+The rule errs towards showing twice. "Buergbrennen" on 13 February is on in
+four communes, and those are four fires; hiding three of them would be worse
+than any repetition. So a shared title is never enough — the entries must come
+from the same site or the same source, on the same day, in the same town, and
+nothing about them may disagree.
+
+Nothing is deleted and nothing is marked. The list is folded each time it is
+read, after the filters: somebody searching for the French title still finds
+the event, because the French entry is then the only one there is to show.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections import defaultdict
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+from urllib.parse import urlparse
+
+LANGUAGES = ("de", "fr", "en", "lb")
+# Which language's entry stands for the others. German first, because it is
+# what the app falls back to for Lëtzebuergesch.
+_PREFERRED = {"lb": 0, "de": 1, None: 1, "fr": 2, "en": 3}
+# Up to here a "description" is the title again, or a line of boilerplate.
+_SAYS_SOMETHING = 60
+
+# What the comparison reads, for the database projection.
+FIELDS = ("id", "title", "start_date", "end_date", "time", "town",
+          "source_id", "external_id", "image", "description")
+
+
+def _text(value: Any) -> str:
+    if isinstance(value, dict):
+        value = value.get("de") or value.get("en") or value.get("fr") or ""
+    return re.sub(r"\W+", " ", unicodedata.normalize("NFKC", str(value or "")).casefold()).strip()
+
+
+def _page(row: Dict[str, Any]) -> Tuple[str, str, Optional[str]]:
+    """(site, path, language) of the page this came from."""
+    url = urlparse(str(row.get("external_id") or ""))
+    if url.scheme not in ("http", "https"):
+        return "", "", None
+    path = url.path.rstrip("/")
+    first = path.split("/")[1] if "/" in path else ""
+    # The query stays: some calendars tell events apart only by ?id=.
+    return (url.netloc.removeprefix("www."), f"{path}?{url.query}",
+            first if first in LANGUAGES else None)
+
+
+def _same_origin(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    if a.get("source_id") and a.get("source_id") == b.get("source_id"):
+        return True
+    return bool(_page(a)[0]) and _page(a)[0] == _page(b)[0]
+
+
+def _in_another_language(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """Two pages of one site under /de/ and /fr/."""
+    (site_a, _, lang_a), (site_b, _, lang_b) = _page(a), _page(b)
+    return bool(site_a) and site_a == site_b and bool(lang_a and lang_b) and lang_a != lang_b
+
+
+def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """Both rows start on the same day; the caller has seen to that."""
+    if a.get("time") and b.get("time") and a["time"] != b["time"]:
+        return False
+    page_a, page_b = _page(a), _page(b)
+    if page_a[0] and page_a[:2] == page_b[:2]:
+        # The same page twice — unless it is a listing whose events share it.
+        return _text(a.get("title")) == _text(b.get("title"))
+    if not _same_origin(a, b) or a.get("town") != b.get("town"):
+        return False
+    if _text(a.get("title")) != _text(b.get("title")):
+        return False
+    if _in_another_language(a, b):
+        return True
+    # Two pages in one language, and no time on either: not knowing is not
+    # agreeing. Pétange's library bus has two pages with the same title, day
+    # and text — 11:15 by the church, 13:15 in Rodange. Both have to stay.
+    if not (a.get("time") and b.get("time")):
+        return False
+    # Two entries that each explain themselves, differently, are two events.
+    said = [_text(r.get("description")) for r in (a, b)]
+    return said[0] == said[1] or min(map(len, said)) < _SAYS_SOMETHING
+
+
+def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
+    """Entries whose titles differ because the language does.
+
+    Same site, day, time, end, town and picture. When one language appears
+    twice there are at least two events behind the picture and no way to tell
+    which belongs to which — then none of them are folded.
+    """
+    groups = defaultdict(list)
+    for row in rows:
+        site, _, lang = _page(row)
+        if lang and row.get("image"):
+            groups[(site, row.get("time"), row.get("end_date"), row.get("town"),
+                    row["image"])].append((lang, row))
+    return [
+        [row for _, row in group] for group in groups.values()
+        if len(group) > 1 and len({lang for lang, _ in group}) == len(group)
+    ]
+
+
+def _quality(row: Dict[str, Any]) -> Tuple[Any, ...]:
+    """Smaller is better. Ends in the id, so the choice never flickers."""
+    return (_PREFERRED[_page(row)[2]], not row.get("image"), not row.get("time"),
+            -len(_text(row.get("description"))), str(row.get("id")))
+
+
+def without_duplicates(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The rows in their order, each event once, by its best entry."""
+    rows = list(rows)
+    days = defaultdict(list)
+    for index, row in enumerate(rows):
+        days[row.get("start_date")].append(index)
+
+    parent = list(range(len(rows)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            i = parent[i]
+        return i
+
+    for day in days.values():
+        # Two showings on one day and an entry without a time: it could be
+        # either, so it may not tie the two together. Each group agrees as a
+        # whole or stays apart.
+        members = {i: [i] for i in day}
+
+        def join(i: int, j: int, agree) -> None:
+            a, b = root(i), root(j)
+            if a == b or not all(agree(rows[x], rows[y]) for x in members[a] for y in members[b]):
+                return
+            parent[b] = a
+            members[a] += members.pop(b)
+
+        by_index = {id(rows[i]): i for i in day}
+        for group in _translations([rows[i] for i in day]):
+            for other in group[1:]:
+                join(by_index[id(group[0])], by_index[id(other)], lambda a, b: True)
+        for position, i in enumerate(day):
+            for j in day[position + 1:]:
+                join(i, j, _same_event)
+
+    best: Dict[int, Dict[str, Any]] = {}
+    order: List[int] = []
+    for i, row in enumerate(rows):
+        r = root(i)
+        if r not in best:
+            order.append(r)
+            best[r] = row
+        elif _quality(row) < _quality(best[r]):
+            best[r] = row
+    return [best[r] for r in order]

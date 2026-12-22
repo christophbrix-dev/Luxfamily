@@ -49,6 +49,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
+from duplicates import FIELDS as DUPLICATE_FIELDS, without_duplicates
 from geo import MAX_RADIUS_KM, bounding_box, near_query, within_radius
 from importer_run import (
     acquire_lease,
@@ -360,6 +361,11 @@ class EventSummary(BaseModel):
 # Mongo projection matching EventSummary, so the trimming happens in the
 # database rather than after we've already paid to transfer the documents.
 SUMMARY_PROJECTION: Dict[str, Any] = {"_id": 0, **{f: 1 for f in EventSummary.model_fields}}
+
+# What it takes to tell two entries apart and to measure a distance.
+MATCH_PROJECTION: Dict[str, Any] = {
+    "_id": 0, "lat": 1, "lng": 1, **{f: 1 for f in DUPLICATE_FIELDS}
+}
 
 
 # The computed sort key. Never leaves the pipeline — $project drops it.
@@ -1315,33 +1321,27 @@ async def list_events(
 
     today = today_here()
 
-    if near is None:
-        pipeline = _by_relevance(query, today) + [
-            {"$skip": skip},
-            {"$limit": limit},
-            {"$project": SUMMARY_PROJECTION},
-        ]
-        docs, total = await asyncio.gather(
-            db.events.aggregate(pipeline).to_list(length=limit),
-            db.events.count_documents(query),
-        )
-        response.headers["X-Total-Count"] = str(total)
-        return _summaries(docs)
-
-    # The exact circle has to be applied before the page is cut, or the count
-    # in X-Total-Count would promise rows that the corners of the box supplied
-    # and the circle then removed. Paging against a wrong total is how a list
-    # ends up repeating one event and never showing another.
-    #
-    # Reading the whole filtered set is affordable here and would not be for
-    # places: this collection holds 528 events, `upcoming` drops the past ones,
-    # and SUMMARY_PROJECTION is already the trimmed shape.
-    candidates = await db.events.aggregate(
-        _by_relevance(query, today) + [{"$project": SUMMARY_PROJECTION}]
+    # Everything that matches is read once, in a trimmed form, before the page
+    # is cut. Two things need the whole set: folding duplicates, and the exact
+    # circle, which the corners of the search box overshoot. Doing either after
+    # the cut would make X-Total-Count promise rows that then disappear — and
+    # paging against a wrong total is how a list repeats one event and never
+    # shows another. `upcoming` keeps this at around 800 rows.
+    matches = await db.events.aggregate(
+        _by_relevance(query, today) + [{"$project": MATCH_PROJECTION}]
     ).to_list(length=None)
-    ranked = within_radius(candidates, near[0], near[1], radius_km, sort=False)
-    response.headers["X-Total-Count"] = str(len(ranked))
-    return _summaries([doc for _, doc in ranked[skip:skip + limit]])
+    if near is not None:
+        matches = [doc for _, doc in
+                   within_radius(matches, near[0], near[1], radius_km, sort=False)]
+    matches = without_duplicates(matches)
+    response.headers["X-Total-Count"] = str(len(matches))
+
+    wanted = [doc["id"] for doc in matches[skip:skip + limit]]
+    docs = await db.events.find(
+        {"id": {"$in": wanted}, "published": True}, SUMMARY_PROJECTION
+    ).to_list(length=limit)
+    place = {event_id: i for i, event_id in enumerate(wanted)}
+    return _summaries(sorted(docs, key=lambda doc: place[doc["id"]]))
 
 
 @app.get("/api/events/{event_id}", response_model=EventResponse)
