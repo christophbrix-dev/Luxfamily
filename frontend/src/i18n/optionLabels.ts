@@ -21,10 +21,20 @@ const OPTION_LABELS: Record<string, Record<Lang, string>> = {
   Outdoor:         { en: "Outdoor",      de: "Draußen",           fr: "Extérieur",         lb: "Dobaussen" },
   All:             { en: "All",          de: "Alle",              fr: "Tous",              lb: "All" },
   Today:           { en: "Today",        de: "Heute",             fr: "Aujourd'hui",       lb: "Haut" },
+  Tomorrow:        { en: "Tomorrow",     de: "Morgen",            fr: "Demain",            lb: "Muer" },
+  Kids:            { en: "For kids",     de: "Für Kinder",        fr: "Pour les enfants",  lb: "Fir Kanner" },
   "This weekend":  { en: "This weekend", de: "Dieses Wochenende", fr: "Ce week-end",       lb: "Dëse Weekend" },
   "Next 7 days":   { en: "Next 7 days",  de: "Nächste 7 Tage",    fr: "7 prochains jours", lb: "Nächst 7 Deeg" },
   Anytime:         { en: "Anytime",      de: "Jederzeit",         fr: "N'importe quand",   lb: "Egal wéini" },
   Anywhere:        { en: "Anywhere",     de: "Überall",           fr: "Partout",           lb: "Iwwerall" },
+};
+
+/** Sunday first, as Date.getDay() counts. */
+export const WEEKDAYS: Record<Lang, readonly string[]> = {
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  de: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+  fr: ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"],
+  lb: ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"],
 };
 
 /** The label, or the value itself for "0-3" and "10 km", which need none. */

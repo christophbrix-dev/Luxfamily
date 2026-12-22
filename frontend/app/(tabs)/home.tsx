@@ -10,13 +10,14 @@ import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
+import { todayIso } from "@/src/utils/eventDates";
+import { HOME_CHIPS, type HomeChip, homePicks } from "@/src/utils/homePicks";
+import { hasOwnPhoto } from "@/src/utils/photo";
 import { detailHref } from "@/src/utils/toPlace";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-
-const HOME_CHIPS = ["All", "Outdoor", "Indoor", "0-3", "4-6", "7-12"] as const;
 
 function greetingKey(): "goodMorning" | "goodAfternoon" | "goodEvening" {
   const h = new Date().getHours();
@@ -30,20 +31,14 @@ export default function Home() {
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
   const { lang, user } = useApp();
-  const [chip, setChip] = useState<string>("All");
+  const [chip, setChip] = useState<HomeChip>("All");
   const { places, loading, error, hasLocation } = usePlaces();
   const { status: locationStatus, request: requestLocation } = useUserLocation();
 
-  const featured = useMemo(() => {
-    const all = places ?? [];
-    if (chip === "All") return all.slice(0, 3);
-    if (chip === "Indoor" || chip === "Outdoor") {
-      return all.filter((p) => p.type === chip).slice(0, 3);
-    }
-    // age chip
-    const [min, max] = chip.split("-").map(Number);
-    return all.filter((p) => p.ageMin <= max && p.ageMax >= min).slice(0, 3);
-  }, [chip, places]);
+  const featured = useMemo(
+    () => homePicks(places ?? [], chip, todayIso(), hasOwnPhoto),
+    [chip, places],
+  );
 
   /**
    * The three closest entries, once we know where the user is.
@@ -74,12 +69,15 @@ export default function Home() {
             <Text style={styles.sub}>{t("ideasForToday", lang)}</Text>
           </View>
           <View style={styles.headerRight}>
-            <TouchableOpacity style={styles.iconBtn} testID="bell-btn">
-              <Ionicons name="notifications-outline" size={18} color={palette.textSecondary} />
+            <TouchableOpacity
+              style={styles.avatar}
+              onPress={() => router.push("/(tabs)/profile")}
+              accessibilityLabel={t("profile", lang)}
+              testID="home-profile"
+            >
+              {user ? <Text style={styles.avatarTxt}>{initial}</Text>
+                : <Ionicons name="person-outline" size={18} color={palette.primaryDark} />}
             </TouchableOpacity>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarTxt}>{initial}</Text>
-            </View>
           </View>
         </View>
 
@@ -117,6 +115,9 @@ export default function Home() {
               onPress={() => router.push(detailHref(item))}
             />
           ))}
+          {places && featured.length === 0 ? (
+            <Text style={styles.sub} testID="home-no-picks">{t("noPicks", lang)}</Text>
+          ) : null}
         </View>
 
         <TouchableOpacity
@@ -143,22 +144,26 @@ export default function Home() {
           </TouchableOpacity>
         ) : null}
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t("nearYou", lang)}</Text>
-          <TouchableOpacity onPress={() => router.replace("/(tabs)/explore")}>
-            <Text style={styles.seeAll}>{t("seeAll", lang)}</Text>
-          </TouchableOpacity>
-        </View>
+        {nearYou.length > 0 ? (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>{t("nearYou", lang)}</Text>
+              <TouchableOpacity onPress={() => router.replace("/(tabs)/explore")}>
+                <Text style={styles.seeAll}>{t("seeAll", lang)}</Text>
+              </TouchableOpacity>
+            </View>
 
-        <View style={styles.nearList}>
-          {nearYou.map((item) => (
-            <AppCard
-              key={item.id}
-              item={item}
-              onPress={() => router.push(detailHref(item))}
-            />
-          ))}
-        </View>
+            <View style={styles.nearList}>
+              {nearYou.map((item) => (
+                <AppCard
+                  key={item.id}
+                  item={item}
+                  onPress={() => router.push(detailHref(item))}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -184,16 +189,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   },
   sub: { fontSize: 15, color: palette.textSecondary, marginTop: 4 },
   headerRight: { flexDirection: "row", gap: 8, alignItems: "center" },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: palette.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    boxShadow: "0px 4px 8px rgba(15, 23, 42, 0.05)",
-    elevation: 2,
-  },
   avatar: {
     width: 42,
     height: 42,

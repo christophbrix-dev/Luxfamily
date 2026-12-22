@@ -145,7 +145,6 @@ export default function EventDetail() {
               <Text style={styles.typeBadgeTxt}>EVENT</Text>
             </View>
             <Text style={styles.heroTitle}>{pickLang(ev.title, lang) ?? ev.title.en}</Text>
-            <Text style={styles.heroSub}>{pickLang(ev.short, lang) ?? ev.short.en}</Text>
           </View>
         </View>
 
@@ -234,7 +233,9 @@ export default function EventDetail() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("about", lang)}</Text>
-            <Text style={styles.about}>{pickLang(ev.description, lang) ?? ev.description.en}</Text>
+            {pickLang(ev.description, lang) ? (
+              <Text style={styles.about}>{pickLang(ev.description, lang)}</Text>
+            ) : null}
             <View style={styles.tagRow}>
               {ev.category.map((tag) => (
                 <View key={tag} style={styles.tag}>
@@ -323,7 +324,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   },
   typeBadgeTxt: { fontSize: 10, fontWeight: "800", color: palette.primaryDark, letterSpacing: 1 },
   heroTitle: { color: "#fff", fontSize: 28, fontWeight: "800", letterSpacing: -0.5, lineHeight: 32 },
-  heroSub: { color: "rgba(255,255,255,0.9)", marginTop: 6, fontSize: 14 },
   body: { padding: 20, gap: 16 },
   weatherPill: {
     alignSelf: "flex-start",

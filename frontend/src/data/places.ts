@@ -55,6 +55,8 @@ export type Place = {
    * calendar used to carry three hard-coded ones.
    */
   startDate?: string;
+  /** Last day, when the event states one. */
+  endDate?: string | null;
   title: LocalizedString;
   short: LocalizedString;
   type: "Outdoor" | "Indoor" | "Event" | "Educational";

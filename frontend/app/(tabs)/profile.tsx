@@ -91,11 +91,6 @@ export default function Profile() {
             <Text style={styles.statVal}>{bookings.length}</Text>
             <Text style={styles.statLabel}>{t("bookingsPlural", lang)}</Text>
           </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statVal}>3</Text>
-            <Text style={styles.statLabel}>{t("itineraries", lang)}</Text>
-          </View>
         </View>
 
         <Text style={styles.sectionLabel}>{t("language", lang)}</Text>

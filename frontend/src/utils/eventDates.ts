@@ -71,6 +71,31 @@ export function boxDate(entry: DatedEntry, today: IsoDate): IsoDate {
   return relevantFrom(entry.start_date, today);
 }
 
+export type WhenWords = { today: string; tomorrow: string; until: string; weekdays: readonly string[] };
+
+/**
+ * The one line a card needs: "Haut · 19:00", "Sa 26.12. · 14:00".
+ *
+ * Something already running says how long it still does, because its opening
+ * day answers a question nobody has any more.
+ */
+export function whenLabel(
+  entry: DatedEntry, time: string | undefined, today: IsoDate, words: WhenWords,
+): string {
+  const day = (iso: IsoDate) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.`;
+  const noon = (iso: IsoDate) => Date.parse(`${iso}T12:00:00Z`);
+  if (entry.start_date < today) {
+    return entry.end_date && entry.end_date >= today
+      ? `${words.until} ${day(entry.end_date)}` : day(entry.start_date);
+  }
+  const ahead = Math.round((noon(entry.start_date) - noon(today)) / 86_400_000);
+  const label = ahead === 0 ? words.today
+    : ahead === 1 ? words.tomorrow
+    : `${words.weekdays[new Date(noon(entry.start_date)).getUTCDay()]} ${day(entry.start_date)}`;
+  const begins = time?.match(/^\d{1,2}:\d{2}/)?.[0];
+  return begins ? `${label} · ${begins}` : label;
+}
+
 /**
  * Today's date in the reader's own calendar, as YYYY-MM-DD.
  *

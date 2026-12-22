@@ -133,6 +133,9 @@ jobs:
       - name: Only what is known
         run: yarn test-only-known
 
+      - name: Start page suggestions
+        run: yarn test-home-picks
+
       # Reports how much of the app speaks Luxembourgish. Never fails the
       # build — a missing translation is work in progress, not a broken commit.
       - name: Luxembourgish coverage
