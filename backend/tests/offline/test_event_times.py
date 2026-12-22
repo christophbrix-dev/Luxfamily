@@ -9,7 +9,7 @@ import pytest
 
 import fix_event_times as fix
 import importers
-from event_times import declared_times, uses_mec, visible_time
+from event_times import declared_times, time_in_title, uses_mec, visible_time
 
 # Computed: the importer refuses dates too far off to be meant.
 SOON = (date.today() + timedelta(days=30)).isoformat()
@@ -19,7 +19,7 @@ MEC = ('<div class="mec-wrap"><div class="mec-single-event-time">'
        '{}</abbr></dd></dl></div></div>')
 JSON_LD = ('<script type="application/ld+json">{{"@context":"https://schema.org",'
            '"@type":"Event","name":"Concert","url":"{url}",'
-           '"startDate":"{day}T17:00:00+01:00","endDate":"{day}"}}</script>')
+           '"startDate":"{day}{clock}","endDate":"{day}"}}</script>')
 
 
 class TestTheVisibleTime:
@@ -29,6 +29,8 @@ class TestTheVisibleTime:
         ("8:00 pm - 11:30 pm", "20:00 - 23:30"),
         ("12:00 am", "00:00"),
         ("Toute la journée", ""),
+        ("08:00 - 18:00", ""),   # the calendar's own default: nobody set it
+        ("08:00 - 17:00", "08:00 - 17:00"),
     ])
     def test_it_is_read_as_a_visitor_reads_it(self, shown, expected):
         assert visible_time(MEC.format(shown)) == expected
@@ -40,6 +42,18 @@ class TestTheVisibleTime:
 
     def test_the_calendar_is_recognised_by_its_markup(self):
         assert uses_mec(MEC.format("16:00"))
+
+
+class TestATimeInTheTitle:
+    def test_the_philharmonie_says_it_there(self):
+        assert time_in_title("Chrëschtconcert | 22.12.2026 19:30", "2026-12-22") == "19:30"
+
+    @pytest.mark.parametrize("title", [
+        "Concert | 23.12.2026 19:30",   # another day
+        "Lëtz sang!", "Marché 22.12.2026", "Score 22.12.2026 99:30", "",
+    ])
+    def test_anything_less_is_no_time(self, title):
+        assert time_in_title(title, "2026-12-22") == ""
 
 
 class TestDeclaredTimes:
@@ -70,19 +84,24 @@ class TestTheImportersUseIt:
     SOURCE = {"id": "s", "name": "S", "url": "https://gemeng.test/events/"}
     PAGE = "https://gemeng.test/events/concert/"
 
-    def import_with(self, app_module, run, monkeypatch, event_page):
+    def import_with(self, app_module, run, monkeypatch, event_page, clock="T17:00:00+01:00"):
         async def fetch(url, timeout=30.0):
             if url == self.PAGE:
                 if event_page is None:
                     raise RuntimeError("weg")
                 return event_page
-            return '<div class="mec-wrap"></div>' + JSON_LD.format(url=self.PAGE, day=SOON)
+            return '<div class="mec-wrap"></div>' + JSON_LD.format(url=self.PAGE, day=SOON, clock=clock)
         monkeypatch.setattr(importers, "_fetch_text", fetch)
         run(importers._import_json_ld(self.SOURCE, app_module.db))
         return run(app_module.db.events.find_one({"external_id": self.PAGE}))
 
     def test_the_page_beats_its_json_ld(self, app_module, run, monkeypatch):
         doc = self.import_with(app_module, run, monkeypatch, MEC.format("16:00"))
+        assert doc["time"] == "16:00"
+
+    def test_a_page_fills_in_what_the_json_ld_leaves_out(self, app_module, run, monkeypatch):
+        """Most communes declare only the day: 291 events had no time for it."""
+        doc = self.import_with(app_module, run, monkeypatch, MEC.format("16:00"), clock="")
         assert doc["time"] == "16:00"
 
     def test_an_unreadable_page_means_no_time_not_the_wrong_one(
@@ -104,3 +123,39 @@ class TestTheRepair:
     def test_everything_else_is_left(self, time):
         row = {"time": time, "start_date": "2027-01-01", "end_date": "2027-01-01"}
         assert fix.all_day_repair(row) is None
+
+    def test_a_title_fills_a_missing_time_but_never_replaces_one(self):
+        row = {"title": {"de": "Concert | 22.12.2026 19:30"}, "start_date": "2026-12-22"}
+        assert fix.title_repair({**row, "time": ""}) == {"time": "19:30"}
+        assert fix.title_repair({**row, "time": "20:00"}) is None
+
+
+class TestThePlanIsWhatGetsWritten:
+    def db(self, *events):
+        import mongomock
+        db = mongomock.MongoClient().t
+        db.events.insert_many([dict(e) for e in events])
+        return db
+
+    PLAN = [{"id": "a", "old": {"time": ""}, "new": {"time": "19:30"}}]
+
+    def test_it_writes_the_time_and_keeps_the_old_value(self):
+        db = self.db({"id": "a", "time": ""})
+        assert fix.apply_plan(db, self.PLAN) == (1, 0)
+        row = db.events.find_one({"id": "a"})
+        assert row["time"] == "19:30" and row["time_before_visible"] == ""
+
+    def test_an_earlier_original_is_not_overwritten(self):
+        db = self.db({"id": "a", "time": "", "time_before_visible": "00:00 - 23:59"})
+        fix.apply_plan(db, self.PLAN)
+        assert db.events.find_one({"id": "a"})["time_before_visible"] == "00:00 - 23:59"
+
+    def test_an_event_edited_since_is_left_alone(self):
+        db = self.db({"id": "a", "time": "18:00"})
+        assert fix.apply_plan(db, self.PLAN) == (0, 1)
+        assert db.events.find_one({"id": "a"})["time"] == "18:00"
+
+    def test_a_deleted_event_is_not_recreated(self):
+        db = self.db({"id": "b", "time": ""})
+        assert fix.apply_plan(db, self.PLAN) == (0, 1)
+        assert db.events.count_documents({}) == 1
