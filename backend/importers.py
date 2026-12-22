@@ -35,6 +35,7 @@ from icalendar import Calendar
 import content_filter
 from categorise import categorise
 from age_hints import read_age
+from event_places import Venue, declared_venue
 from event_times import declared_times, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
 from price_hints import read_price
@@ -603,6 +604,7 @@ def _build_event_doc(
     lat: float,
     lng: float,
     image: str = "",
+    venue: Venue = Venue(),
 ) -> Optional[Dict[str, Any]]:
     """Build the stored event, or None when it does not belong in a family app.
 
@@ -663,6 +665,10 @@ def _build_event_doc(
         "description": _default_localized(description),
         "type": "Event",
         "canton": source.get("canton_default") or "Luxembourg",
+        # The hall and its street, as the source writes them. The town stays
+        # the commune: that is what the filters and the lists sort by.
+        "venue": venue.name,
+        "venue_address": venue.address,
         # The canton is passed because some short forms name two communes:
         # "Esch" is Esch-sur-Alzette or Esch-sur-Sûre, and only the canton
         # says which. Without it the name is left as written rather than
@@ -1224,6 +1230,7 @@ async def _import_json_ld(source: Dict[str, Any], db) -> Tuple[int, int]:
             lat=lat,
             lng=lng,
             image=image,
+            venue=declared_venue(ev.get("location")),
         )
         if doc is None:
             blocked += 1
@@ -1581,6 +1588,7 @@ async def _import_sitemap(source: Dict[str, Any], db) -> Tuple[int, int]:
                 lat=lat,
                 lng=lng,
                 image=image,
+                venue=declared_venue(ev.get("location")),
             )
             if doc is None:
                 blocked += 1

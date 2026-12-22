@@ -30,6 +30,8 @@ from typing import Dict, Optional, Tuple
 from dotenv import load_dotenv
 from pymongo import MongoClient
 
+from event_places import ZIP, fold, street_queries
+from geo import haversine_km
 from geocoders import DEFAULT_COUNTRY, GeoResult, geocoder_for
 from town_names import is_commune
 
@@ -91,7 +93,11 @@ def lookup_local_place(db, name: str, town: str) -> Optional[GeoResult]:
     # through to the wider name-only search or out to the geoportal — with
     # 6,857 places carrying exactly the answer being asked for. 70 events sat
     # on a canton centroid because of it.
-    for query in ({"name": pattern, "commune": town} if town else None, {"name": pattern}):
+    # Outside the commune only the whole name counts. "Mamer" matched the start
+    # of "Mamerlach", a forest near Mersch, and every event in Mamer was put
+    # there — as an exact address.
+    whole = {"$regex": f"^{re.escape(name)}$", "$options": "i"}
+    for query in ({"name": pattern, "commune": town} if town else None, {"name": whole}):
         if query is None:
             continue
         hit = db.places.find_one(query, {"_id": 0, "lat": 1, "lng": 1, "name": 1})
@@ -127,6 +133,64 @@ def commune_centre(db, town: str) -> Optional[GeoResult]:
     lat = sum(float(p["lat"]) for p in points) / len(points)
     lng = sum(float(p["lng"]) for p in points) / len(points)
     return GeoResult(lat, lng, "commune", "places", town)
+
+
+# How far from its commune an address may be. With a postcode the source has
+# said which town it means — Ell holds its swimming day in Redange — so that
+# only has to be the neighbourhood. Without one it has to be the commune.
+NEAR_KM = 8.0
+NEAR_WITH_ZIP_KM = 30.0
+# Words every address shares, so sharing one proves nothing.
+_NO_PROOF = {"route", "place", "avenue", "boulevard", "strooss", "saint", "luxembourg"}
+
+
+def _ask(geocoder, query: str, cache: Dict[str, Optional[dict]]) -> Optional[GeoResult]:
+    """One question to the address service, remembered unless it was down."""
+    if query in cache:
+        return GeoResult(**cache[query]) if cache[query] else None
+    hit = geocoder.geocode(query)
+    if hit or not geocoder.unreachable:
+        cache[query] = hit._asdict() if hit else None
+    time.sleep(REQUEST_PAUSE_S)
+    return hit
+
+
+def believable(query: str, hit: GeoResult, centre: Optional[GeoResult]) -> bool:
+    """Is this the street that was asked for?
+
+    The service returns its nearest guess rather than nothing, and there is a
+    rue de l'Église in every second village. So the answer has to repeat a
+    word of the street, agree on the postcode when there is one, and lie near
+    the commune that announced the event.
+    """
+    asked = {w for w in fold(query).split() if len(w) >= 4 and not w.isdigit()} - _NO_PROOF
+    if not asked & set(fold(hit.label).split()):
+        return False
+    wanted, given = ZIP.search(query), ZIP.search(hit.label)
+    if wanted and given and wanted.group(1) != given.group(1):
+        return False
+    if centre is None:
+        return bool(wanted and given)
+    limit = NEAR_WITH_ZIP_KM if wanted else NEAR_KM
+    return haversine_km(hit.lat, hit.lng, centre.lat, centre.lng) <= limit
+
+
+def resolve_venue(db, ev: dict, cache: Dict[str, Optional[dict]]) -> Optional[GeoResult]:
+    """The building the source names, or None when it cannot be found."""
+    name, address = ev.get("venue") or "", ev.get("venue_address") or ""
+    if not (name or address):
+        return None
+    town = clean_town(ev)
+    centre = commune_centre(db, town)
+
+    geocoder = geocoder_for((ev.get("country") or DEFAULT_COUNTRY).upper())
+    for query in street_queries(name, address, town) if geocoder else ():
+        hit = _ask(geocoder, query, cache)
+        if hit and hit.precision in ("address", "street") and believable(query, hit, centre):
+            return hit
+
+    # No street, or none the service knows: perhaps the building is on our map.
+    return lookup_local_place(db, name, town) if name else None
 
 
 def build_address_query(ev: dict) -> str:
@@ -178,9 +242,13 @@ def narrowed_address_query(ev: dict) -> str:
 
 def resolve(db, ev: dict, cache: Dict[str, Optional[dict]]) -> GeoResult:
     """Coordinates for one event, best available source first."""
+    venue = resolve_venue(db, ev, cache)
+    if venue:
+        return venue
+
     name, town = clean_title(ev), clean_town(ev)
 
-    # The venue first, then the title.
+    # The town field first, then the title.
     #
     # Only the title was tried, and an event is rarely named after the building
     # it happens in: "Museum Break : Layers of summer" matches nothing, while
@@ -188,10 +256,9 @@ def resolve(db, ev: dict, cache: Dict[str, Optional[dict]]) -> GeoResult:
     # with a coordinate. Both museum events in Luxembourg City fell through to
     # the city centre, on the same point as everything else.
     #
-    # The town is only a venue for imported events — a commune source writes a
-    # commune name there, which will not match a place and costs one indexed
-    # lookup that finds nothing.
-    if town and town != name:
+    # Only when it is not a commune: a commune's name is not a building, and
+    # looking for one finds whatever happens to be called like it.
+    if town and town != name and not is_commune(town):
         local = lookup_local_place(db, town, "")
         if local:
             return local
@@ -209,14 +276,7 @@ def resolve(db, ev: dict, cache: Dict[str, Optional[dict]]) -> GeoResult:
         for query in (build_address_query(ev), narrowed_address_query(ev)):
             if not query:
                 continue
-            if query in cache:
-                cached = cache[query]
-                if cached:
-                    return GeoResult(**cached)
-                continue
-            hit = geocoder.geocode(query)
-            cache[query] = hit._asdict() if hit else None
-            time.sleep(REQUEST_PAUSE_S)
+            hit = _ask(geocoder, query, cache)
             if hit:
                 return hit
 
@@ -315,6 +375,13 @@ def geocode_pending(limit: int = SCHEDULED_BATCH) -> Dict[str, int]:
                 # batch; the next pass picks this event up again.
                 counts["error"] = counts.get("error", 0) + 1
                 continue
+            # The service is down. What is left to try would be written down as
+            # the answer and not looked at again for a week, and every further
+            # event would cost another timeout. The next pass takes over.
+            geocoder = geocoder_for((ev.get("country") or DEFAULT_COUNTRY).upper())
+            if geocoder and geocoder.unreachable and result.precision not in ("address", "street"):
+                counts["unreachable"] = counts.get("unreachable", 0) + 1
+                break
             counts[result.source] = counts.get(result.source, 0) + 1
             db.events.update_one(
                 {"_id": ev["_id"]},

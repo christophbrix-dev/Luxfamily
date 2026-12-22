@@ -175,6 +175,10 @@ export default function EventDetail() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("location", lang)}</Text>
+            {ev.venue ? <Text style={styles.venueTxt} testID="event-venue">{ev.venue}</Text> : null}
+            {ev.venue_address ? (
+              <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
+            ) : null}
             <Text style={styles.locTxt}>
               {ev.town}, {ev.canton} · {t("countryName", lang)}
             </Text>
@@ -339,6 +343,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   statValue: { fontSize: 13, fontWeight: "700", color: palette.textPrimary, lineHeight: 18 },
   card: { backgroundColor: palette.surface, borderRadius: radii.xl, padding: 18, ...shadow.soft },
   cardTitle: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
+  venueTxt: { marginTop: 10, fontSize: 15, fontWeight: "600", color: palette.textPrimary },
+  addressTxt: { marginTop: 4, fontSize: 14, color: palette.textPrimary },
   locTxt: { marginTop: 10, fontSize: 14, color: palette.textSecondary },
   about: { color: palette.textSecondary, marginTop: 10, fontSize: 14, lineHeight: 22 },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },

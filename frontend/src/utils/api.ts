@@ -96,6 +96,9 @@ export type ApiEvent = {
    * of the list is the second kind.
    */
   geocode_precision?: string;
+  /** The hall and its street, where the source names them; "" otherwise. */
+  venue?: string;
+  venue_address?: string;
   price_label: LocalizedString;
   accessibility: LocalizedString;
   weather_fit: LocalizedString;
