@@ -35,6 +35,7 @@ from crawler_utils import describe_exception, polite_get
 from event_places import fold
 from event_times import declared_times, time_in_title, uses_mec, visible_time
 from importers import _extract_jsonld_events, _extract_open_graph_event, _to_iso_date
+from page_times import time_on_page
 
 logger = logging.getLogger("lux-backend.refresh")
 
@@ -78,7 +79,7 @@ def status_of(event: Dict[str, Any]) -> str:
     return ""
 
 
-def facts_on_page(html: str, url: str, title: str) -> Optional[Facts]:
+def facts_on_page(html: str, url: str, title: str, known_day: str = "") -> Optional[Facts]:
     """What the page says about this event, or None when that is not clear."""
     events = _extract_jsonld_events(html, base_url=url)
     declared = bool(events)
@@ -93,6 +94,10 @@ def facts_on_page(html: str, url: str, title: str) -> Optional[Facts]:
         return None
     event = events[0]
     start = _to_iso_date(event.get("startDate"))
+    # Without a declaration the day is a guess, and Mudam reuses addresses that
+    # end in "24-jul-2026". A page printing our day with a time settles it.
+    if not declared and known_day and time_on_page(html, known_day):
+        start = known_day
     if not start:
         return None
     clock, last_day = declared_times(event.get("startDate"), event.get("endDate"))
@@ -100,7 +105,8 @@ def facts_on_page(html: str, url: str, title: str) -> Optional[Facts]:
     if uses_mec(html):
         shown = visible_time(html)
         clock = clock if shown is None else shown
-    return Facts(start, end, clock or time_in_title(_first(event.get("name")), start),
+    clock = clock or time_in_title(_first(event.get("name")), start) or time_on_page(html, start)
+    return Facts(start, end, clock,
                  status_of(event), declared)
 
 
@@ -187,7 +193,7 @@ async def look_again(docs: List[Dict[str, Any]], read: Reader, now: datetime,
             days = {doc["start_date"] for doc in sharing}
             for doc in sharing:
                 title = (doc.get("title") or {}).get("de") or ""
-                facts = facts_on_page(html, url, title)
+                facts = facts_on_page(html, url, title, doc["start_date"])
                 new = difference(doc, facts, today, len(days) == 1) if facts else {}
                 tally["read" if facts else "unclear"] += 1
                 if doc.get("page_gone_since"):

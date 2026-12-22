@@ -41,6 +41,7 @@ from known_facts import is_whole_life
 from price_hints import read_price
 from town_names import canonical_town
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
+from page_times import time_on_page
 
 logger = logging.getLogger("lux-backend.importers")
 
@@ -755,7 +756,7 @@ async def _fetch_text(url: str, timeout: float = 30.0) -> str:
     return resp.text
 
 
-async def _time_on_page(url: str) -> str:
+async def _fetch_visible_time(url: str, start_date: str) -> str:
     """The time an event's own page shows, or "" when it cannot be read.
 
     Only for calendars whose declared time is known to be unreliable. Falling
@@ -765,7 +766,8 @@ async def _time_on_page(url: str) -> str:
     if not url.startswith(("http://", "https://")):
         return ""
     try:
-        return visible_time(await _fetch_text(url)) or ""
+        html = await _fetch_text(url)
+        return visible_time(html) or time_on_page(html, start_date)
     except Exception as exc:
         logger.info("No visible time for %s: %s", url, describe_exception(exc))
         return ""
@@ -1216,7 +1218,7 @@ async def _import_json_ld(source: Dict[str, Any], db) -> Tuple[int, int]:
         # Also when the JSON-LD has no time at all: most communes declare only
         # the day and show the time on the page.
         if uses_mec(html):
-            time_str = await _time_on_page(str(external_id))
+            time_str = await _fetch_visible_time(str(external_id), start_iso)
 
         doc = _build_event_doc(
             source=source,
@@ -1575,6 +1577,7 @@ async def _import_sitemap(source: Dict[str, Any], db) -> Tuple[int, int]:
                 end_iso = max(last_day.isoformat(), start_iso)
             shown = visible_time(html)
             time_str = time_str if shown is None else shown
+            time_str = time_str or time_in_title(str(title), start_iso) or time_on_page(html, start_iso)
 
             doc = _build_event_doc(
                 source=source,
