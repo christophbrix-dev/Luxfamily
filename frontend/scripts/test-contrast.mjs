@@ -19,18 +19,9 @@ import { readFileSync } from "node:fs";
 // accents.ts imports nothing, which is what makes it testable from plain node
 // — the same reason eventQuery.ts and mapsUrl.ts are shaped that way. theme.ts
 // does import it, so theme.ts is checked as text further down rather than run.
-import { ACCENTS, DEFAULT_ACCENT, accentById, contrast, gradientFor, hsl, placeColourFor, shadesFor, DARK_SURFACE, LIGHT_SURFACE }
+import { ACCENTS, DEFAULT_ACCENT, accentById, contrast, gradientFor, hsl, shadesFor, DARK_SURFACE, LIGHT_SURFACE }
   from "../src/accents.ts";
 
-
-/** How saturated a hex colour is, 0 to 1 — a neutral is near zero. */
-function saturationOf(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  if (max === min) return 0;
-  const l = (max + min) / 2;
-  return (max - min) / (l > 0.5 ? 2 - max - min : max + min);
-}
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -154,42 +145,12 @@ check("DARK_PALETTE too",
   /export const DARK_PALETTE: Palette = paletteFor\(DEFAULT_ACCENT, "dark"\)/.test(theme), true);
 
 // --- the default ----------------------------------------------------------
-// Places on the map must never be the accent's colour.
-//
-// Blue was fixed here until an accent picker existed; choosing blue then made
-// events and places the same colour on the map. Half a turn away is the only
-// rule that holds whatever the reader picks, because every hue is on the list.
-for (const mode of ["light", "dark"]) {
-  for (const accent of ACCENTS) {
-    const [place] = placeColourFor(accent.hue, mode);
-    const own = shadesFor(accent.hue, mode).primary;
-    check(`${accent.id}/${mode}: places are a different colour from the accent`,
-      place !== own, true);
-    // A neutral rather than a rotated hue. Rotating away from the accent was
-    // the first idea: it cannot clear every accent and both semantic colours
-    // at once, because the accents cover the wheel. Half a turn from blue is
-    // 34°, all but the amber the map draws featured events with.
-    check(`${accent.id}/${mode}: places are a neutral, whatever the accent`,
-      place, placeColourFor(ACCENTS[0].hue, mode)[0]);
-    atLeast(`${accent.id}/${mode}: and clearly not the accent`,
-      Math.max(saturationOf(own) - saturationOf(place), 0), 0.25);
-    // Still a pin on a map, so it has to be visible against the tiles — and
-    // the tiles are not the same in both modes. Dark mode inverts the tile
-    // pane with a CSS filter (leafletHtml.ts), so the ground a pin sits on
-    // there is dark. Measuring both against a pale ground failed violet and
-    // pink in dark mode, which was the test not knowing what the map does.
-    const tiles = mode === "light" ? "#F2EFE9" : "#2A2C33";
-    atLeast(`${accent.id}/${mode}: a place pin reads against the tiles`,
-      contrast(place, tiles), 2.0);
-  }
-}
+// The map's pins do not follow the accent: there a colour says what kind of
+// activity something is. scripts/test-event-groups.mjs measures those colours.
 
 // The map is told; it cannot read the palette.
 const map = readFileSync("src/components/leafletHtml.ts", "utf8");
 check("the map takes its accent as a message", /type === "setAccent"/.test(map), true);
-check("and its place colour with it", /--wat-place/.test(map), true);
-check("route lines are redrawn, not restyled",
-  /if \(lastPlaces\) setPlaces\(lastPlaces\)/.test(map), true);
 check("no emerald is left hard-coded in the pins",
   /background: linear-gradient\(135deg, #10B981/.test(map), false);
 

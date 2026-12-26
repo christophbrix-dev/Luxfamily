@@ -37,10 +37,9 @@ export const ACCENTS: readonly Accent[] = [
 /**
  * The default, chosen 2026-09-30: a green one step warmer than the old one.
  *
- * Blue stays out of the default seat for a reason unrelated to taste — on the
- * map blue already means "place": playgrounds, picnic spots and route lines
- * are drawn with it. It is still offered; choosing it only means the map needs
- * another colour for places.
+ * The map does not use it for its pins: there a colour says what kind of
+ * activity something is, and that must not change with taste. See
+ * src/data/eventGroups.ts.
  */
 export const DEFAULT_ACCENT = "meadow";
 
@@ -141,40 +140,6 @@ export type AccentShades = {
   /** Hairline borders around tinted areas. */
   primaryBorder: string;
 };
-
-/**
- * The colour the map draws places with — playgrounds, picnic spots, routes.
- *
- * Derived from the accent by rotating half a turn, so it is as far from it as
- * a hue can be whatever the reader chose. A fixed colour could not do that:
- * every hue is on the list, so any fixed choice collides with one of them.
- * Blue was the fixed choice until now, and choosing blue made events and
- * places the same colour on the map.
- *
- * Saturation is held below the accent's so the accent stays the louder of the
- * two: places are the backdrop a reader scans, events are what they came for.
- */
-/**
- * The colour the map draws places with — playgrounds, picnic spots, routes.
- *
- * A slate, and deliberately not a hue related to the accent.
- *
- * Rotating away from the accent was the first idea and it does not survive
- * contact with the palette: for a blue app the opposite third lands among the
- * warm hues, where the map's amber (featured events) and the app's red
- * (errors) already live. Half a turn from blue is 34°, all but that amber.
- * There is no rotation that clears every accent and both semantic colours,
- * because the accents cover the wheel.
- *
- * A neutral clears all of them at once, and it is the better design anyway:
- * places are the backdrop a reader scans across, events are what they came
- * for. The accent should be the loudest thing on the map.
- */
-export function placeColourFor(_hue: number, mode: "light" | "dark"): [string, string] {
-  return mode === "light"
-    ? ["#64748B", "#475569"]   // slate-500 / slate-600
-    : ["#94A3B8", "#CBD5E1"];  // slate-400 / slate-300, against inverted tiles
-}
 
 /**
  * A gradient in the accent, from the fill towards its darker end.

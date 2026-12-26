@@ -37,7 +37,8 @@ export const LEAFLET_HTML = `<!doctype html>
       width: 34px;
       height: 34px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--wat-accent, #10B981) 0%, var(--wat-accent-dark, #059669) 100%);
+      /* --pin is the colour of the activity, set on each pin by itself. */
+      background: var(--pin, #475569);
       border: 3px solid #FFFFFF;
       box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
       display: flex;
@@ -52,13 +53,14 @@ export const LEAFLET_HTML = `<!doctype html>
        them was drawn as a solid pin on the town's centroid — in Esch that is
        a car park beside a retirement home, with 55 events apparently held in
        it. The dashed ring and the hollow middle say "somewhere around here".
-       It keeps the accent colour: it is still an event, just not a located
-       one, and dimming it would answer a different question. */
+       It keeps its colour: it is still an event, just not a located one, and
+       dimming it would answer a different question. The middle is nearly
+       white, or the sign would be lost among the names on the map. */
     .wat-pin.approx {
-      background: transparent;
-      border: 2px dashed var(--wat-accent, #10B981);
+      background: rgba(255, 255, 255, 0.88);
+      border: 2px dashed var(--pin, #475569);
       box-shadow: none;
-      color: var(--wat-accent-dark, #059669);
+      color: var(--pin, #475569);
     }
     /* The circle drawn under an opened pin: how far out we might be. Only one
        is ever on the map at a time, for the pin the reader actually asked
@@ -70,32 +72,48 @@ export const LEAFLET_HTML = `<!doctype html>
       opacity: 0.85;
     }
     /* Featured / sponsored variant */
-    /* Places, not events: a calmer blue so the two kinds of pin are told apart
-       at a glance. Slightly smaller, because there are far more of them. */
+    /* Places are square and events are round. They share their colours — a
+       playground and a football match are both "active" — so the shape is what
+       tells them apart. */
     .wat-pin.place {
-      width: 30px;
-      height: 30px;
-      background: linear-gradient(135deg, var(--wat-place, #38BDF8) 0%, var(--wat-place-dark, #0284C7) 100%);
-      border-width: 2px;
-      font-size: 14px;
+      box-sizing: border-box;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      /* The colour is the frame. Many of these signs are blue or green
+         themselves and vanished on a ground of the same colour. */
+      background: #FFFFFF;
+      border: 3px solid var(--pin, #475569);
+      font-size: 16px;
     }
 
     .wat-pin.featured {
-      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+      box-shadow: 0 0 0 3px #F59E0B;
     }
     /* Cluster styling */
     .marker-cluster-small,
     .marker-cluster-medium,
     .marker-cluster-large {
-      background-color: rgba(16, 185, 129, 0.30);
+      background-color: transparent;
     }
+    /* What is in a bubble, as a ring around its number: a third of it violet
+       means a third of it is music. Seen from far away nearly every bubble is
+       mixed, and without this the whole country would be grey. */
+    .wat-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    }
+    .marker-cluster div { position: relative; }
     .marker-cluster-small div,
     .marker-cluster-medium div,
     .marker-cluster-large div {
-      background-color: var(--wat-accent, #10B981);
+      background-color: var(--pin, #475569);
       color: #ffffff;
       font-weight: 700;
     }
+    .marker-cluster.wat-square, .marker-cluster.wat-square div, .wat-square .wat-ring { border-radius: 9px; }
     /* A cluster whose events are *all* only placed in a town. At normal zoom
        this is what a reader actually sees — a solid bubble reading "55" over
        a car park in Esch-sur-Alzette, which is what started this. These never
@@ -105,9 +123,11 @@ export const LEAFLET_HTML = `<!doctype html>
       background-color: transparent;
     }
     .marker-cluster.wat-approx div {
-      background-color: transparent;
-      border: 2px dashed var(--wat-accent, #10B981);
-      color: var(--wat-accent-dark, #059669);
+      background-color: #FFFFFF;
+      border: 2px dashed var(--pin, #475569);
+      color: var(--pin, #475569);
+      box-sizing: border-box;
+      line-height: 26px;
     }
     .leaflet-popup-content-wrapper {
       border-radius: 14px;
@@ -212,21 +232,11 @@ export const LEAFLET_HTML = `<!doctype html>
     });
     tiles.addTo(map);
 
-    function setAccent(accent, accentDark, soft, place, placeDark) {
+    function setAccent(accent, accentDark, soft) {
       const root = document.documentElement.style;
       if (accent)     root.setProperty("--wat-accent", accent);
       if (accentDark) root.setProperty("--wat-accent-dark", accentDark);
       if (soft)       root.setProperty("--wat-soft", soft);
-      if (place)      root.setProperty("--wat-place", place);
-      if (placeDark)  root.setProperty("--wat-place-dark", placeDark);
-      // Route lines are drawn on a canvas, not styled by CSS, so they are
-      // redrawn rather than restyled. The uncertainty circle is the same kind
-      // of shape and needs the same treatment: a canvas takes a colour, not a
-      // CSS variable, and handing it "var(--wat-accent)" paints nothing you
-      // can rely on.
-      routeColour = place || routeColour;
-      accentColour = accent || accentColour;
-      if (lastPlaces) setPlaces(lastPlaces);
     }
 
     function applyTheme(theme) {
@@ -253,6 +263,31 @@ export const LEAFLET_HTML = `<!doctype html>
     //
     // A cluster that cannot be split by zooming now says how many it holds and
     // hands the list to the app instead.
+    /** A bubble has the colour of what is in it, and none if that is mixed. */
+    const MIXED = "#475569";
+    function bubbleColour(markers) {
+      const first = markers.length ? markers[0].options.colour : MIXED;
+      return markers.every((m) => m.options.colour === first) ? first : MIXED;
+    }
+
+    /** The number, and around it a ring divided by what the bubble holds. */
+    function bubbleHtml(markers) {
+      const counts = new Map();
+      markers.forEach((m) => counts.set(m.options.colour, (counts.get(m.options.colour) || 0) + 1));
+      let from = 0;
+      // Sorted, so the same colours sit in the same order on every bubble.
+      const parts = Array.from(counts).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((entry) => {
+        const to = from + (entry[1] / markers.length) * 360;
+        const part = entry[0] + " " + from.toFixed(1) + "deg " + to.toFixed(1) + "deg";
+        from = to;
+        return part;
+      });
+      const colour = bubbleColour(markers);
+      return '<i class="wat-ring" style="background-color:' + colour +
+             ";background-image:conic-gradient(" + parts.join(",") + ')"></i>' +
+             '<div style="--pin:' + colour + '"><span>' + markers.length + "</span></div>";
+    }
+
     const cluster = L.markerClusterGroup({
       showCoverageOnHover: false,
       maxClusterRadius: 45,
@@ -268,7 +303,7 @@ export const LEAFLET_HTML = `<!doctype html>
         const n = c.getChildCount();
         const size = n < 10 ? "small" : n < 100 ? "medium" : "large";
         return L.divIcon({
-          html: "<div><span>" + n + "</span></div>",
+          html: bubbleHtml(markers),
           className: "marker-cluster marker-cluster-" + size + (allApprox ? " wat-approx" : ""),
           iconSize: L.point(40, 40),
         });
@@ -299,6 +334,11 @@ export const LEAFLET_HTML = `<!doctype html>
       showCoverageOnHover: false,
       maxClusterRadius: 60,
       spiderfyOnMaxZoom: false,
+      iconCreateFunction: (c) => L.divIcon({
+        html: bubbleHtml(c.getAllChildMarkers()),
+        className: "marker-cluster marker-cluster-small wat-square",
+        iconSize: L.point(40, 40),
+      }),
       zoomToBoundsOnClick: true,   // places have real coordinates, so zooming
                                    // genuinely separates them
     });
@@ -345,26 +385,7 @@ export const LEAFLET_HTML = `<!doctype html>
 
     let currentMarkers = [];
 
-    function categoryIcon(cats) {
-      if (!Array.isArray(cats) || cats.length === 0) return "📍";
-      const c = cats[0];
-      if (c === "Playgrounds") return "🛝";
-      if (c === "Animals")     return "🐾";
-      if (c === "Nature")      return "🌳";
-      if (c === "Culture")     return "🏛";
-      if (c === "Music")       return "🎵";
-      if (c === "Theatre")     return "🎭";
-      if (c === "Festivals")   return "🎉";
-      if (c === "Water")       return "💧";
-      if (c === "Sports")      return "⚽";
-      if (c === "Workshops")   return "🎨";
-      if (c === "Food")        return "🍽";
-      if (c === "Indoor")      return "🏠";
-      return "📍";
-    }
-
     function makeIcon(event) {
-      const emoji = categoryIcon(event.category);
       // "approx" is the whole point of this round: an event we have only
       // placed in a town must not look like one we have placed at a door.
       // The dashed ring says "somewhere in here" where the solid pin says
@@ -372,7 +393,7 @@ export const LEAFLET_HTML = `<!doctype html>
       const cls   = (event.featured ? "wat-pin featured" : "wat-pin") +
                     (event.approxMetres > 0 ? " approx" : "");
       return L.divIcon({
-        html: '<div class="' + cls + '">' + emoji + "</div>",
+        html: '<div class="' + cls + '" style="--pin:' + event.colour + '">' + event.sign + "</div>",
         className: "",
         iconSize:    [34, 34],
         iconAnchor:  [17, 17],
@@ -426,8 +447,6 @@ export const LEAFLET_HTML = `<!doctype html>
     // would be a fog rather than an answer, and the question "how well do we
     // know *this* one" is only ever asked about one pin at a time.
     let approxCircle = null;
-    // A real colour, kept in step by setAccent. See the note there.
-    let accentColour = "#10B981";
 
     function clearApproxCircle() {
       if (approxCircle) {
@@ -441,10 +460,10 @@ export const LEAFLET_HTML = `<!doctype html>
       if (!(event.approxMetres > 0)) return;
       approxCircle = L.circle([event.lat, event.lng], {
         radius: event.approxMetres,
-        color: accentColour,
+        color: event.colour,
         weight: 1,
         dashArray: "4 4",
-        fillColor: accentColour,
+        fillColor: event.colour,
         fillOpacity: 0.08,
         interactive: false,
       }).addTo(map);
@@ -508,7 +527,7 @@ export const LEAFLET_HTML = `<!doctype html>
                e.lat !== 0 && e.lng !== 0,
       );
       valid.forEach((event) => {
-        const m = L.marker([event.lat, event.lng], { icon: makeIcon(event) });
+        const m = L.marker([event.lat, event.lng], { icon: makeIcon(event), colour: event.colour });
         m.on("popupopen", () => showApproxCircle(event));
         // The cluster handler reads this back to tell the app which events
         // share the spot it was asked about.
@@ -535,23 +554,12 @@ export const LEAFLET_HTML = `<!doctype html>
       return drawn;
     }
 
-    const PLACE_ICONS = {
-      play:    "🛝",
-      nature:  "🌳",
-      picnic:  "🧺",
-      hike:    "🥾",
-      animals: "🐾",
-      culture: "🏛",
-      sport:   "🏊",
-    };
-
     function placeIcon(place) {
-      const emoji = PLACE_ICONS[place.group] || "📍";
       return L.divIcon({
-        html: '<div class="wat-pin place">' + emoji + "</div>",
+        html: '<div class="wat-pin place" style="--pin:' + place.colour + '">' + place.sign + "</div>",
         className: "",
-        iconSize:    [30, 30],
-        iconAnchor:  [15, 15],
+        iconSize:    [32, 32],
+        iconAnchor:  [16, 16],
         popupAnchor: [0, -16],
       });
     }
@@ -576,8 +584,8 @@ export const LEAFLET_HTML = `<!doctype html>
     const routeLayer = L.layerGroup();
     map.addLayer(routeLayer);
 
-    let routeColour = "#0284C7";
-    let lastPlaces = null;
+    let lastPlaces = [];
+    let drawnPlaces = new Map();
 
     /**
      * The point of a trail nearest to where the reader tapped it.
@@ -617,9 +625,10 @@ export const LEAFLET_HTML = `<!doctype html>
         const lines = parts.filter((p) => Array.isArray(p) && p.length >= 2);
         if (!lines.length) return;
         const line = L.polyline(lines, {
-          color: routeColour,
+          color: place.colour,
+          dashArray: place.dash || null,
           weight: 4,
-          opacity: 0.75,
+          opacity: 0.8,
           // A trail is wider than four pixels to tap, and a line is hard to hit.
           bubblingMouseEvents: false,
         });
@@ -655,7 +664,7 @@ export const LEAFLET_HTML = `<!doctype html>
         if (Array.isArray(place.pathParts) && place.pathParts.length) return;
         if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
         if (place.lat === 0 && place.lng === 0) return;
-        const m = L.marker([place.lat, place.lng], { icon: placeIcon(place) });
+        const m = L.marker([place.lat, place.lng], { icon: placeIcon(place), colour: place.colour });
         m.bindPopup(placePopup(place), POPUP);
         m.getPopup().watKey = "place:" + place.id;
         drawn.set("place:" + place.id, m);
@@ -669,7 +678,26 @@ export const LEAFLET_HTML = `<!doctype html>
         });
         (key === "place:" + place.id ? openPlace : placeCluster).addLayer(m);
       });
+      drawnPlaces = drawn;
       return drawn;
+    }
+
+    // A row in the list under the map was tapped.
+    //
+    // It goes through the redraw rather than opening the marker directly: the
+    // marker may sit inside a bubble, and the move that follows redraws it.
+    function showPlace(id) {
+      const layer = drawnPlaces.get("place:" + id);
+      if (!layer) return;
+      const at = layer.getLatLng ? layer.getLatLng()
+        : L.latLng(nearestOnRoute(layer.getLatLngs().map((line) => line.map((p) => [p.lat, p.lng])), map.getCenter()));
+      map.closePopup();
+      framed = false;
+      openKey = "place:" + id;
+      openAt = at;
+      setPlaces(lastPlaces);
+      // A trail keeps the zoom it is seen at; a place is looked at up close.
+      map.setView(at, layer.getLatLng ? Math.max(map.getZoom(), 15) : map.getZoom());
     }
 
     // The host decides which places to ask for, so it needs to know what is on
@@ -720,6 +748,8 @@ export const LEAFLET_HTML = `<!doctype html>
           setEvents(data.events || [], data.fit === true);
         } else if (data.type === "setPlaces") {
           setPlaces(data.places || []);
+        } else if (data.type === "showPlace") {
+          showPlace(data.id);
         } else if (data.type === "focus") {
           framed = false;   // the reader's own town: the list follows it
           map.flyTo([data.lat, data.lng], data.zoom ?? 15, { duration: 0.8 });
@@ -735,7 +765,7 @@ export const LEAFLET_HTML = `<!doctype html>
           // read the app's palette. It is told, the same way it is told about
           // light and dark — and the event pins follow the reader's colour
           // instead of staying emerald on a blue app.
-          setAccent(data.accent, data.accentDark, data.soft, data.place, data.placeDark);
+          setAccent(data.accent, data.accentDark, data.soft);
         } else if (data.type === "setTheme") {
           applyTheme(data.theme);
         }

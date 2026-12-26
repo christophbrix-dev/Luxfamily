@@ -28,7 +28,9 @@ export type MapEvent = {
   title: string;
   town?: string;
   canton?: string;
-  category?: string[];
+  /** What kind of activity it is. See src/data/eventGroups.ts. */
+  colour: string;
+  sign: string;
   featured?: boolean;
   btnLabel?: string;
 };
@@ -40,7 +42,10 @@ export type MapPlace = {
   lat: number | null;
   lng: number | null;
   name: string;
-  group?: string;
+  colour: string;
+  sign: string;
+  /** The pattern of a trail's line, as in SVG. Empty for a solid one. */
+  dash?: string;
   kindLabel?: string;
   btnLabel?: string;
   /**
@@ -79,11 +84,10 @@ export type LeafletMapHandle = {
   flyToCanton: (canton: string) => void;
   flyToCountry: () => void;
   setTheme: (theme: "light" | "dark") => void;
-  /** The three accent colours the map draws with. It has its own stylesheet. */
-  setAccent: (
-    accent: string, accentDark: string, soft: string,
-    place: string, placeDark: string,
-  ) => void;
+  /** The accent, for the map's buttons and background. It has its own stylesheet. */
+  setAccent: (accent: string, accentDark: string, soft: string) => void;
+  /** Open the popup of a place that is on the map, and bring it into view. */
+  showPlace: (id: string) => void;
 };
 
 type Props = {
@@ -145,8 +149,8 @@ const LeafletMap = forwardRef<LeafletMapHandle, Props>(function LeafletMap(
     flyToCountry: () => send({ type: "flyToCountry" }),
     setPlaces: (places) => send({ type: "setPlaces", places }),
     setTheme: (theme) => send({ type: "setTheme", theme }),
-    setAccent: (accent, accentDark, soft, place, placeDark) =>
-      send({ type: "setAccent", accent, accentDark, soft, place, placeDark }),
+    setAccent: (accent, accentDark, soft) => send({ type: "setAccent", accent, accentDark, soft }),
+    showPlace: (id) => send({ type: "showPlace", id }),
   }));
 
   // The callbacks, always the current ones.

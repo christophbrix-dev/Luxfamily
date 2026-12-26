@@ -93,11 +93,9 @@ check("the bubble is hollow and dashed like the pin",
   /\.marker-cluster\.wat-approx div[\s\S]{0,140}border: 2px dashed/.test(html), true);
 
 // A canvas takes a colour, not a CSS variable. The circle was first written
-// with var(--wat-accent) and painted nothing dependable; routeColour had
-// already learned this lesson for the route lines.
-check("the circle gets a real colour, not a CSS variable",
-  /color: accentColour,/.test(html), true);
-check("and setAccent keeps it in step", /accentColour = accent \|\| accentColour/.test(html), true);
+// with var(--wat-accent) and painted nothing dependable.
+check("the circle gets a real colour, the one of its event",
+  /color: event\.colour,/.test(html), true);
 
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
 check("approxLocation is defined", /approxLocation:\s*\{/.test(strings), true);

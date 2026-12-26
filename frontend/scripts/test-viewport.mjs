@@ -119,7 +119,7 @@ check("the handle defaults to not framing",
   /setEvents: \(events, fit = false\)/.test(map), true);
 
 check("the screen decides from what changed, and the view is not in the key",
-  /const fitKey = JSON\.stringify\(\[events\?\.length \?\? 0, canton, groups, query, filters, layers\.events\]\)/
+  /const fitKey = JSON\.stringify\(\[events\?\.length \?\? 0, canton, groups, query, filters, mode\]\)/
     .test(screen), true);
 check("the view is deliberately absent from that key",
   /const fitKey = JSON\.stringify\(\[[^\]]*view[^\]]*\]\)/.test(screen), false);
