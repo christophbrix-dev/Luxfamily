@@ -153,6 +153,10 @@ check("but it still applies the canton, because the pill counts need it",
 check("and the search box, which would cost a request per keystroke",
   /hay\.includes\(q\)/.test(predicate), true);
 
+// No event says whether it is indoors, so a chip for it can only empty the list.
+check("the sheet does not offer indoor/outdoor",
+  /filter-type|TYPE_OPTIONS/.test(readFileSync("src/components/FilterSheet.tsx", "utf8")), false);
+
 // --- the screens must not light a filter they cannot apply ---------------
 //
 // This is the lesson the date chip taught, written down. Both list screens now

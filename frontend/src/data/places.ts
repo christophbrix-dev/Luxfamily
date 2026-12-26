@@ -579,7 +579,6 @@ export const CATEGORIES = [
 ] as const;
 
 export const AGE_OPTIONS = ["0-3", "4-6", "7-12", "All"] as const;
-export const TYPE_OPTIONS = ["Indoor", "Outdoor", "All"] as const;
 export const DATE_OPTIONS = ["Today", "This weekend", "Next 7 days", "Anytime"] as const;
 
 // How far from the user the list may reach. "Anywhere" is the default, because

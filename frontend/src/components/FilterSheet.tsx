@@ -3,15 +3,17 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View 
 
 import { Chip } from "@/src/components/Chip";
 import { useApp } from "@/src/contexts/AppContext";
-import { AGE_OPTIONS, CATEGORIES, DATE_OPTIONS, DISTANCE_OPTIONS, TYPE_OPTIONS } from "@/src/data/places";
+import { AGE_OPTIONS, CATEGORIES, DATE_OPTIONS, DISTANCE_OPTIONS } from "@/src/data/places";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor, spacing } from "@/src/theme";
 
+// No indoor/outdoor here. The sources do not say it: every event we hold is
+// stored as plain "Event", so "Dobannen" answered with nothing, always. The
+// server still understands the question, for the day we know the answer.
 export type Filters = {
   age: string;
-  type: string;
   category: string[];
   date: string;
   /** One of DISTANCE_OPTIONS. "Anywhere" by default — see below. */
@@ -23,7 +25,6 @@ export type Filters = {
 
 export const DEFAULT_FILTERS: Filters = {
   age: "All",
-  type: "All",
   category: [],
   date: "Anytime",
   // Not a radius by default. Defaulting to "10 km" would mean the app either
@@ -104,18 +105,6 @@ export function FilterSheet({
                 active={filters.age === a}
                 onPress={() => onChange({ ...filters, age: a })}
                 testID={`filter-age-${a}`}
-              />
-            ))}
-          </Section>
-
-          <Section label={t("indoorOutdoor", lang)}>
-            {TYPE_OPTIONS.map((tp) => (
-              <Chip
-                key={tp}
-                label={optionLabel(tp, lang)}
-                active={filters.type === tp}
-                onPress={() => onChange({ ...filters, type: tp })}
-                testID={`filter-type-${tp}`}
               />
             ))}
           </Section>

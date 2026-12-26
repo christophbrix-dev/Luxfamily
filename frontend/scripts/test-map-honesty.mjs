@@ -159,6 +159,28 @@ check("the screen keeps places that have a shape but no point",
 check("and asks the server for the shapes when they are drawn",
   /geometry: wantsRoutes/.test(explore), true);
 
+// The button on a route opened directions to 0,0 — the Atlantic — for all 865.
+check("no place is given an invented position", /p\.lat \?\? 0/.test(explore), false);
+check("a route opens at a point that is on it",
+  /const start = nearestOnRoute\(lines, e\.popup\.getLatLng\(\)\)/.test(html)
+  && /lat: start\[0\], lng: start\[1\]/.test(html), true);
+check("and the bridge refuses a tap without a position",
+  /"placeTap" && data\.id\s*&& typeof data\.lat === "number"/.test(bridge), true);
+
+// Opening a popup pans the map, the pan fetches new places, and drawing those
+// removed the popup again: a tap on a trail near the edge did nothing at all.
+check("a redraw keeps the open popup",
+  /keepingPopup\(\(\) => drawPlaces\(places\)\)/.test(html)
+  && /keepingPopup\(\(\) => drawEvents\(events, fit\)\)/.test(html), true);
+
+// The function itself, run rather than read. Leaflet's two calls are stood in for.
+const source = html.slice(html.indexOf("function nearestOnRoute"), html.indexOf("function setRoutes"));
+const flat = (p) => ({ p, distanceTo: (o) => Math.hypot(p[0] - o.p[0], p[1] - o.p[1]) });
+const nearest = new Function("L", `${source}; return nearestOnRoute;`)({ latLng: flat });
+const trail = [[[49.6, 6.1], [49.7, 6.2]], [[49.8, 6.4], [49.9, 6.5]]];
+check("the nearest point is found on any part of the trail",
+  nearest(trail, flat([49.81, 6.39])).join(), "49.8,6.4");
+
 // Route shapes were 70 KB of a 331 KB answer for 39 rows out of 300. Only the
 // map draws them, so only the map should pay for them.
 const api = readFileSync("src/utils/api.ts", "utf8");

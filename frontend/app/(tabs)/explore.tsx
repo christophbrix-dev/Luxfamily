@@ -95,7 +95,6 @@ export default function Explore() {
     try {
       const rows = await api.publicEvents({
         category: filters.category,
-        type: filters.type,
         wheelchair: filters.wheelchair,
         sensory: filters.sensoryFriendly,
         freeParking: filters.freeParking,
@@ -153,7 +152,6 @@ export default function Explore() {
 
   const activeFilterCount =
     (filters.age !== "All" ? 1 : 0) +
-    (filters.type !== "All" ? 1 : 0) +
     filters.category.length +
     (filters.date !== "Anytime" ? 1 : 0) +
     // Counted only when it is actually in effect. Counting a radius the app
@@ -342,8 +340,8 @@ export default function Explore() {
         .filter((p: ApiPlace) => (p.lat !== null && p.lng !== null) || p.path_parts?.length)
         .map((p: ApiPlace) => ({
           id: p.id,
-          lat: (p.lat ?? 0) as number,
-          lng: (p.lng ?? 0) as number,
+          lat: p.lat,
+          lng: p.lng,
           name: p.name,
           group: p.group,
           kindLabel: kindLabel(p.kind),
