@@ -167,7 +167,10 @@ for (const [screen, file] of [
   const src = readFileSync(file, "utf8");
 
   check(`${screen} hands the position to radiusWindow`,
-    /radiusWindow\(\s*(filters\.)?distance\s*,\s*coords\s*\)/.test(src), true);
+    /radiusWindow\(\s*(filters\.)?distance\s*,\s*coords\s*\)/.test(src)
+      // Explore passes it under a name that is null while no radius is set.
+      || (/const radiusFrom = filters\.distance !== "Anywhere" \? coords : null;/.test(src)
+        && /radiusWindow\(filters\.distance, radiusFrom\)/.test(src)), true);
 
   // A badge counting a radius that narrows nothing is the date-chip bug again.
   check(`${screen} counts a radius only when a position exists`,

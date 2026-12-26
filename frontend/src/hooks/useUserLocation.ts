@@ -62,8 +62,13 @@ async function locate(interactive: boolean): Promise<void> {
     }
 
     publish({ coords: cache.coords, status: "loading" });
-    const pos = await Location.getLastKnownPositionAsync()
-      ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    // On a button press, where they are now: the last known position is still
+    // the town they left this morning. On its own the app takes the cheap one.
+    const now = () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    const last = () => Location.getLastKnownPositionAsync();
+    const pos = interactive
+      ? await now().catch(last)
+      : await last() ?? await now();
 
     publish({
       coords: pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null,

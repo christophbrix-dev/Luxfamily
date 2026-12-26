@@ -26,16 +26,20 @@ import { useApp } from "@/src/contexts/AppContext";
 import { accentById, placeColourFor } from "@/src/accents";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
+import { EVENT_GROUPS, type EventGroup, inGroups } from "@/src/data/eventGroups";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { type Palette, activeFill, onAccent, radii, shadowFor } from "@/src/theme";
+import { optionLabel } from "@/src/i18n/optionLabels";
+import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
 import { ageWindow, dateWindow, radiusWindow } from "@/src/utils/eventQuery";
 import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventHref } from "@/src/utils/toPlace";
-import { followsView, withinView } from "@/src/utils/viewport";
+import {
+  TOWN_ZOOM, distanceKm, followsView, nearLuxembourg, shouldFrame, withinView,
+} from "@/src/utils/viewport";
 
 export default function Explore() {
   const { palette, shadow, effective } = useAppPalette();
@@ -43,15 +47,31 @@ export default function Explore() {
   const router = useRouter();
   const { lang, accent } = useApp();
   // Never prompts on mount — it picks up a permission granted earlier, and the
-  // prompt only ever follows the user pressing a radius chip.
-  const { coords, request: requestLocation } = useUserLocation();
+  // prompt only ever follows the user pressing a radius chip or "near me".
+  const { coords, status: locationStatus, request: requestLocation } = useUserLocation();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [canton, setCanton] = useState<Canton | null>(null);
+  const [cantonOpen, setCantonOpen] = useState(false);
+  // Which of the six activity groups to show; none chosen means all of them.
+  const [groups, setGroups] = useState<string[]>([]);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const chosenGroups = EVENT_GROUPS.filter((g) => groups.includes(g.id));
+  const groupLabel = (g: EventGroup) => g.categories.map((c) => optionLabel(c, lang)).join(", ");
+  // The position, but only while a radius uses it: the calendar must not be
+  // loaded a second time because the reader's town became known.
+  const radiusFrom = filters.distance !== "Anywhere" ? coords : null;
+  // A canton, a search or a radius says itself where to look, so the list is
+  // not cut down to the map view on top of it.
+  const narrowed = canton !== null || query.trim() !== "" || radiusFrom !== null;
 
   const [events, setEvents] = useState<ApiEventSummary[] | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  // Two filters tapped quickly are two requests, and the first may answer
+  // last. Only the newest one may write the list.
+  const loadSeq = useRef(0);
 
   // The filter sheet goes to the server; canton and the search box stay here.
   //
@@ -66,11 +86,14 @@ export default function Explore() {
   // to a ref does not re-render and the list would keep showing the country
   // while the map showed one town.
   const [view, setView] = useState<MapView | null>(null);
+  const viewRef = useRef<MapView | null>(null);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoadError(false);
+    setLoading(true);
     try {
-      setEvents(await api.publicEvents({
+      const rows = await api.publicEvents({
         category: filters.category,
         type: filters.type,
         wheelchair: filters.wheelchair,
@@ -78,25 +101,39 @@ export default function Explore() {
         freeParking: filters.freeParking,
         ...ageWindow(filters.age),
         ...dateWindow(filters.date),
-        ...radiusWindow(filters.distance, coords),
-      }));
+        ...radiusWindow(filters.distance, radiusFrom),
+      });
+      if (seq === loadSeq.current) setEvents(rows);
     } catch {
-      setLoadError(true);
+      if (seq === loadSeq.current) setLoadError(true);
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
     }
-  }, [filters, coords]);
+  }, [filters, radiusFrom]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  // Count events per canton for the pill row badges.
+  // Count events per canton for the picker.
   const cantonCounts = useMemo(() => {
     const out: Record<string, number> = {};
     for (const e of events ?? []) {
-      if (e.canton) out[e.canton] = (out[e.canton] ?? 0) + 1;
+      if (e.canton && inGroups(e.category, groups)) out[e.canton] = (out[e.canton] ?? 0) + 1;
     }
     return out;
-  }, [events]);
+  }, [events, groups]);
+  const allCantonsCount = useMemo(
+    () => (events ?? []).filter((e) => inGroups(e.category, groups)).length,
+    [events, groups],
+  );
+
+  // And the other way round: each group counted within the chosen canton, so
+  // the number beside a choice is the number of events it leads to.
+  const inCanton = useMemo(
+    () => (events ?? []).filter((e) => !canton || e.canton === canton),
+    [events, canton],
+  );
 
   // Filter by canton / query / filter-sheet selections.
   const filtered = useMemo<ApiEventSummary[]>(() => {
@@ -108,18 +145,23 @@ export default function Explore() {
       // it — including the date chip, which used to be drawn, counted in the
       // badge, and then never applied to anything at all.
       if (canton && e.canton !== canton) return false;
+      if (!inGroups(e.category, groups)) return false;
       // What the map is showing. Zooming to Esch-sur-Alzette used to leave
       // Vianden at the top of the list — sixty kilometres away and nowhere on
       // the screen. Below FOLLOW_FROM_ZOOM nothing is dropped; see viewport.ts
       // for why the country view must not filter.
-      if (followsView(view) && !withinView(view, e.lat, e.lng)) return false;
+      //
+      // Not with a canton or a search: "Clervaux 16" used to open on "0
+      // results", because the map flew to the town and the list then dropped
+      // everything in the canton that was not beside it.
+      if (!narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
       if (q) {
-        const hay = `${pickLang(e.title, lang) ?? ""} ${pickLang(e.short, lang) ?? ""} ${e.town ?? ""}`.toLowerCase();
+        const hay = `${pickLang(e.title, lang) ?? ""} ${pickLang(e.short, lang) ?? ""} ${e.town ?? ""} ${e.canton ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [events, canton, query, lang, view]);
+  }, [events, narrowed, canton, groups, query, lang, view]);
 
   const activeFilterCount =
     (filters.age !== "All" ? 1 : 0) +
@@ -133,7 +175,8 @@ export default function Explore() {
     (filters.wheelchair ? 1 : 0) +
     (filters.sensoryFriendly ? 1 : 0) +
     (filters.freeParking ? 1 : 0) +
-    (canton ? 1 : 0);
+    (canton ? 1 : 0) +
+    groups.length;
 
   // ---------------------------------------------------------------------
   // What the map is showing.
@@ -193,6 +236,10 @@ export default function Explore() {
   const [mapReady, setMapReady] = useState(false);
   // What the marker set depends on, apart from the map view itself.
   const fitKeyRef = useRef<string>("");
+  // Whether the map is on the reader's own town, where nothing else may reframe
+  // it. "going" until it has arrived: the views reported on the way there are
+  // still country views and do not mean that they zoomed out again.
+  const homeRef = useRef<"no" | "going" | "there">("no");
 
   useEffect(() => {
     if (!mapReady) return;
@@ -226,11 +273,13 @@ export default function Explore() {
     // The key deliberately leaves the view out. When only the view moved it
     // is unchanged, nothing is reframed, and the map stays where the reader
     // put it — which is the whole point of letting the list follow it.
-    const fitKey = JSON.stringify([events?.length ?? 0, canton, query, filters, layers.events]);
-    const shouldFit = fitKey !== fitKeyRef.current;
+    const fitKey = JSON.stringify([events?.length ?? 0, canton, groups, query, filters, layers.events]);
+    const shouldFit = shouldFrame({
+      changed: fitKey !== fitKeyRef.current, narrowed, centred: homeRef.current !== "no", view: viewRef.current,
+    });
     fitKeyRef.current = fitKey;
     mapRef.current?.setEvents(layers.events ? markers : [], shouldFit);
-  }, [filtered, mapReady, lang, layers.events, events, canton, query, filters]);
+  }, [filtered, mapReady, lang, layers.events, events, narrowed, canton, groups, query, filters]);
 
   // ---------------------------------------------------------------------
   // Places on the map.
@@ -246,7 +295,6 @@ export default function Explore() {
   // would be a green smear, and it would cost a request that answers nothing.
   // ---------------------------------------------------------------------
   const PLACES_FROM_ZOOM = 11;
-  const viewRef = useRef<MapView | null>(null);
 
   // The taxonomy's own translations, so a pin says "Spillplaz" rather than the
   // raw OpenStreetMap tag `playground`.
@@ -270,6 +318,10 @@ export default function Explore() {
   const onViewChanged = useCallback(async (view: MapView) => {
     viewRef.current = view;
     setView(view);
+    if (homeRef.current !== "no") {
+      if (followsView(view)) homeRef.current = "there";
+      else if (homeRef.current === "there") homeRef.current = "no";
+    }
     if (view.zoom < PLACES_FROM_ZOOM) {
       mapRef.current?.setPlaces([]);
       return;
@@ -329,12 +381,98 @@ export default function Explore() {
     if (viewRef.current) void onViewChanged(viewRef.current);
   }, [layers, onViewChanged]);
 
-  // Fly to a canton whenever the pill selection changes.
+  const showCountry = useCallback(() => {
+    homeRef.current = "no";
+    mapRef.current?.flyToCountry();
+  }, []);
+
+  // A chosen canton is framed by its own markers, above; only one with nothing
+  // to draw is flown to by name. Leaving a canton, a search or a radius shows
+  // the country again, or the list would stay cut down to wherever it had led.
+  const nothingDrawn = !layers.events || !filtered.some((e) => e.lat && e.lng);
+  const lastCanton = useRef<Canton | null>(null);
+  const wasNarrowed = useRef(false);
+  const goingHome = useRef(false);
   useEffect(() => {
     if (!mapReady) return;
-    if (canton) mapRef.current?.flyToCanton(canton);
-    else mapRef.current?.flyToCountry();
-  }, [canton, mapReady]);
+    if (canton && canton !== lastCanton.current && nothingDrawn) {
+      mapRef.current?.flyToCanton(canton);
+    }
+    if (wasNarrowed.current && !narrowed && !goingHome.current) showCountry();
+    lastCanton.current = canton;
+    wasNarrowed.current = narrowed;
+    goingHome.current = false;
+  }, [canton, query, narrowed, mapReady, nothingDrawn, showCountry]);
+
+  // ---------------------------------------------------------------------
+  // The map opens on the reader's own town.
+  //
+  // Town, not street: most events only know their town, and a street view
+  // would open on an empty street. Without a permission, or far from
+  // Luxembourg, the country view stays.
+  // ---------------------------------------------------------------------
+  const goHome = useCallback((here: { lat: number; lng: number }) => {
+    if (!nearLuxembourg(here)) {
+      showCountry();
+      return;
+    }
+    homeRef.current = "going";
+    mapRef.current?.focus(here.lat, here.lng, TOWN_ZOOM);
+  }, [showCountry]);
+
+  // "Near me" was pressed and the device has not answered yet.
+  const awaitingHome = useRef(false);
+  const [answers, setAnswers] = useState(0);
+  const wentTo = useRef<{ lat: number; lng: number } | null>(null);
+
+  // By itself, once, with a permission given earlier. The position can take a
+  // moment: somebody who has searched or zoomed in the meantime is looking at
+  // something, and is not pulled away from it.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!mapReady || !coords || opened.current) return;
+    opened.current = true;
+    if (awaitingHome.current || narrowed || followsView(viewRef.current)) return;
+    goHome(coords);
+  }, [mapReady, coords, narrowed, goHome]);
+
+  // Choosing a canton or typing takes the request back.
+  useEffect(() => {
+    if (canton || query) awaitingHome.current = false;
+  }, [canton, query]);
+
+  useEffect(() => {
+    if (answers === 0 || !awaitingHome.current) return;
+    awaitingHome.current = false;
+    // Already sent there from the last known position, unless they have moved.
+    if (coords && !(wentTo.current && distanceKm(wentTo.current, coords) < 2)) goHome(coords);
+  }, [answers, coords, goHome]);
+
+  const onNearMe = useCallback(async () => {
+    goingHome.current = canton !== null || query !== "";
+    setCanton(null);
+    setQuery("");
+    awaitingHome.current = true;
+    wentTo.current = coords;
+    if (coords) goHome(coords);
+    await requestLocation();
+    setAnswers((n) => n + 1);
+  }, [canton, query, coords, goHome, requestLocation]);
+
+  const onFilters = useCallback((next: Filters) => {
+    setFilters(next);
+    if (next !== DEFAULT_FILTERS) return;
+    // The number on the filter button counts these two as well, so resetting
+    // there has to clear them.
+    setCanton(null);
+    setGroups([]);
+    if (homeRef.current === "no") showCountry();
+  }, [showCountry]);
+
+  const resetAll = useCallback(() => {
+    onFilters(DEFAULT_FILTERS);
+    setQuery("");
+  }, [onFilters]);
 
   const onMarkerTap = useCallback(
     (id: string) => {
@@ -411,31 +549,39 @@ export default function Explore() {
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
       >
-        {/* ------------------------------------------------------------ */}
-        {/* Canton pill selector (replaces the old cheap SVG silhouette) */}
-        {/* ------------------------------------------------------------ */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.cantonRow}
-          style={styles.cantonRowOuter}
-        >
-          <CantonPill
-            label={t("allCantons", lang)}
-            count={events?.length ?? 0}
-            active={canton === null}
-            onPress={() => setCanton(null)}
-          />
-          {CANTONS.map((c) => (
-            <CantonPill
-              key={c}
-              label={c}
-              count={cantonCounts[c] ?? 0}
-              active={canton === c}
-              onPress={() => setCanton(c)}
-            />
-          ))}
-        </ScrollView>
+        {/* One button instead of a row of twelve: the row ran off the screen
+            with nothing to say so, and a mouse could not drag it. */}
+        <View style={styles.cantonRow}>
+          <TouchableOpacity
+            onPress={() => setCantonOpen(true)}
+            style={[styles.cantonBtn, canton !== null && styles.cantonBtnOn]}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            testID="explore-canton-btn"
+          >
+            <Text style={styles.cantonBtnTxt} numberOfLines={1}>
+              {canton ?? t("allCantons", lang)}
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setGroupsOpen(true)}
+            style={[styles.cantonBtn, groups.length > 0 && styles.cantonBtnOn]}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={[t("activityKind", lang), ...chosenGroups.map(groupLabel)].join(", ")}
+            testID="explore-group-btn"
+          >
+            <Text style={styles.cantonBtnTxt} numberOfLines={1}>
+              {chosenGroups.length === 0
+                ? t("activityKind", lang)
+                : chosenGroups.length === 1
+                  ? `${chosenGroups[0].sign} ${groupLabel(chosenGroups[0])}`
+                  : chosenGroups.map((g) => g.sign).join(" ")}
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
+          </TouchableOpacity>
+        </View>
 
         {/* What the map draws. Above it, because it is about the drawing. */}
         <View style={styles.layerRow}>
@@ -479,18 +625,35 @@ export default function Explore() {
             onPlaceTap={onPlaceTap}
             onViewChanged={onViewChanged}
           />
+          <TouchableOpacity
+            onPress={() => void onNearMe()}
+            style={styles.nearMe}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            testID="explore-near-me"
+          >
+            <Ionicons name="locate" size={18} color={palette.primaryDark} />
+            <Text style={styles.nearMeTxt}>{t("nearMe", lang)}</Text>
+          </TouchableOpacity>
         </View>
+        {answers > 0 && locationStatus === "denied" ? (
+          <Text style={styles.mapNote} testID="explore-no-position">{t("noPosition", lang)}</Text>
+        ) : null}
+        {answers > 0 && coords && !nearLuxembourg(coords) ? (
+          <Text style={styles.mapNote} testID="explore-abroad">{t("abroad", lang)}</Text>
+        ) : null}
 
         {/* Result list underneath */}
         <Text style={styles.sectionTitle}>
           {loadError
             ? t("failedToLoad", lang)
-            : events === null
+            : loading
               ? t("loading", lang)
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
                   // a failure. Said out loud, it reads as the map working.
-                  followsView(view) ? ` · ${t("inThisView", lang)}` : ""
+                  canton ? ` · ${canton}`
+                    : !narrowed && followsView(view) ? ` · ${t("inThisView", lang)}` : ""
                 }`}
         </Text>
 
@@ -498,10 +661,22 @@ export default function Explore() {
           <View style={styles.empty} testID="explore-loading">
             <ActivityIndicator color={palette.primary} />
           </View>
-        ) : filtered.length === 0 ? (
+        ) : events === null ? null : filtered.length === 0 ? (
           <View style={styles.empty} testID="explore-empty">
             <Ionicons name="leaf-outline" size={40} color={palette.textMuted} />
-            <Text style={styles.emptyTxt}>{t("noResults", lang)}</Text>
+            <Text style={styles.emptyTxt}>
+              {t(activeFilterCount > 0 || narrowed ? "noMatch" : "noResults", lang)}
+            </Text>
+            {activeFilterCount > 0 || narrowed ? (
+              <TouchableOpacity onPress={resetAll} style={styles.emptyBtn} testID="explore-reset">
+                <Text style={styles.emptyBtnTxt}>{t("resetFilters", lang)}</Text>
+              </TouchableOpacity>
+            ) : null}
+            {!narrowed && followsView(view) ? (
+              <TouchableOpacity onPress={showCountry} style={styles.emptyBtn} testID="explore-whole-country">
+                <Text style={styles.emptyBtnTxt}>{t("wholeCountry", lang)}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : (
           filtered.slice(0, 30).map((e) => (
@@ -536,11 +711,118 @@ export default function Explore() {
       <FilterSheet
         open={open}
         filters={filters}
-        onChange={setFilters}
+        onChange={onFilters}
         onClose={() => setOpen(false)}
         hasLocation={coords !== null}
         onRequestLocation={requestLocation}
       />
+
+      <Modal
+        animationType="slide"
+        transparent
+        visible={cantonOpen}
+        onRequestClose={() => setCantonOpen(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.spotBackdrop} onPress={() => setCantonOpen(false)} />
+        <View style={styles.spotSheet} testID="canton-sheet">
+          <View style={styles.spotHandle} />
+          <Text style={styles.spotTitle}>{t("browseByCanton", lang)}</Text>
+          <ScrollView style={styles.spotList} showsVerticalScrollIndicator={false}>
+            {[null, ...CANTONS].map((c) => (
+              <TouchableOpacity
+                key={c ?? "all"}
+                style={styles.spotRow}
+                onPress={() => {
+                  setCanton(c);
+                  // Also when none was set: "all" next to a list of one town
+                  // would be the old contradiction again.
+                  if (c === null) showCountry();
+                  setCantonOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: canton === c }}
+                testID={`explore-canton-${c ?? "all"}`}
+              >
+                <Text style={[styles.spotRowTitle, { flex: 1 }]}>{c ?? t("allCantons", lang)}</Text>
+                <Text style={styles.cantonCount}>{c ? cantonCounts[c] ?? 0 : allCantonsCount}</Text>
+                <Ionicons
+                  name={canton === c ? "checkmark-circle" : "ellipse-outline"}
+                  size={20}
+                  color={canton === c ? palette.primary : palette.border}
+                />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal
+        animationType="slide"
+        transparent
+        visible={groupsOpen}
+        onRequestClose={() => setGroupsOpen(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.spotBackdrop} onPress={() => setGroupsOpen(false)} />
+        <View style={styles.spotSheet} testID="group-sheet">
+          <View style={styles.spotHandle} />
+          <Text style={styles.spotTitle}>{t("activityKind", lang)}</Text>
+          <ScrollView style={styles.spotList} showsVerticalScrollIndicator={false}>
+            <TouchableOpacity
+              style={styles.spotRow}
+              onPress={() => setGroups([])}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: groups.length === 0 }}
+              testID="explore-group-all"
+            >
+              <Text style={[styles.spotRowTitle, { flex: 1 }]}>{t("allActivities", lang)}</Text>
+              <Text style={styles.cantonCount}>{inCanton.length}</Text>
+              <Ionicons
+                name={groups.length === 0 ? "checkmark-circle" : "ellipse-outline"}
+                size={22}
+                color={groups.length === 0 ? palette.primary : palette.border}
+              />
+            </TouchableOpacity>
+            {EVENT_GROUPS.map((g) => {
+              const on = groups.includes(g.id);
+              return (
+                <TouchableOpacity
+                  key={g.id}
+                  style={styles.spotRow}
+                  onPress={() =>
+                    setGroups((now) => (on ? now.filter((id) => id !== g.id) : [...now, g.id]))
+                  }
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  testID={`explore-group-${g.id}`}
+                >
+                  <View style={[styles.groupDot, { backgroundColor: g.colour }]}>
+                    <Text style={styles.groupSign}>{g.sign}</Text>
+                  </View>
+                  <Text style={[styles.spotRowTitle, { flex: 1 }]}>{groupLabel(g)}</Text>
+                  <Text style={styles.cantonCount}>
+                    {inCanton.filter((e) => inGroups(e.category, [g.id])).length}
+                  </Text>
+                  <Ionicons
+                    name={on ? "checkmark-circle" : "ellipse-outline"}
+                    size={22}
+                    color={on ? palette.primary : palette.border}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          <TouchableOpacity
+            onPress={() => setGroupsOpen(false)}
+            style={styles.sheetDone}
+            activeOpacity={0.85}
+            testID="explore-group-done"
+          >
+            <Text style={styles.sheetDoneTxt}>{t("showResults", lang)}</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
 
       {/* What used to be a ring of pins around a village. */}
       <Modal
@@ -585,41 +867,6 @@ export default function Explore() {
         </View>
       </Modal>
     </SafeAreaView>
-  );
-}
-
-// ------------------------------------------------------------------
-// Canton pill — mini component with a rounded emerald active state.
-// ------------------------------------------------------------------
-function CantonPill({
-  label,
-  count,
-  active,
-  onPress,
-}: {
-  label: string;
-  count: number;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const { palette, shadow, effective } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[styles.pill, active && styles.pillActive]}
-      activeOpacity={0.85}
-      testID={`explore-canton-${label}`}
-    >
-      <Text style={[styles.pillTxt, active && styles.pillTxtActive]}>{label}</Text>
-      {count > 0 ? (
-        <View style={[styles.pillBadge, active && styles.pillBadgeActive]}>
-          <Text style={[styles.pillBadgeTxt, active && styles.pillBadgeTxtActive]}>
-            {count}
-          </Text>
-        </View>
-      ) : null}
-    </TouchableOpacity>
   );
 }
 
@@ -743,41 +990,37 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   filterBadgeTxt: { color: onAccent(mode), fontSize: 11, fontWeight: "700" },
   list: { paddingBottom: 32 },
 
-  cantonRowOuter: { paddingTop: 14 },
-  cantonRow: { paddingHorizontal: 20, gap: 8, paddingBottom: 12 },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
+  cantonRow: { flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12 },
+  cantonBtn: {
+    flex: 1, flexDirection: "row", alignItems: "center", gap: 6,
+    minHeight: 48, paddingHorizontal: 14,
+    borderRadius: radii.md, borderWidth: 1,
+    borderColor: palette.border, backgroundColor: palette.surface,
   },
-  // The selected canton. Same decision as every other pill — see activeFill.
-  pillActive: {
-    backgroundColor: activeFill(palette, mode).backgroundColor,
-    borderColor: activeFill(palette, mode).borderColor,
+  cantonBtnOn: { borderColor: palette.primary, backgroundColor: palette.primaryLight },
+  cantonBtnTxt: { flex: 1, fontSize: 15, fontWeight: "700", color: palette.textPrimary },
+  cantonCount: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
+  groupDot: { width: 34, height: 34, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  groupSign: { fontSize: 17 },
+  sheetDone: {
+    minHeight: 48, marginTop: 14, borderRadius: 999,
+    alignItems: "center", justifyContent: "center", backgroundColor: palette.primary,
   },
-  pillTxt: { fontSize: 13, color: palette.textPrimary, fontWeight: "600" },
-  pillTxtActive: { color: activeFill(palette, mode).color },
-  pillBadge: {
-    backgroundColor: palette.primaryLight,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 999,
-    minWidth: 22,
-    alignItems: "center",
+  sheetDoneTxt: { fontSize: 15, fontWeight: "700", color: onAccent(mode) },
+  nearMe: {
+    position: "absolute", top: 10, right: 10,
+    flexDirection: "row", alignItems: "center", gap: 6,
+    minHeight: 44, paddingHorizontal: 14,
+    borderRadius: 999, borderWidth: 1,
+    borderColor: palette.border, backgroundColor: palette.surface,
   },
-  // A translucent white worked on a dark fill; on the dark-mode tint it is a
-  // pale smudge. Black at the same opacity does the job on the light fill.
-  pillBadgeActive: {
-    backgroundColor: mode === "dark" ? "rgba(0,0,0,0.30)" : "rgba(255,255,255,0.28)",
+  nearMeTxt: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
+  mapNote: { paddingHorizontal: 20, paddingTop: 8, fontSize: 13, color: palette.textSecondary },
+  emptyBtn: {
+    minHeight: 44, paddingHorizontal: 18, justifyContent: "center",
+    borderRadius: 999, borderWidth: 1, borderColor: palette.primary,
   },
-  pillBadgeTxt: { fontSize: 11, fontWeight: "700", color: palette.primaryDark },
-  pillBadgeTxtActive: { color: activeFill(palette, mode).color },
+  emptyBtnTxt: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
 
   mapCard: {
     marginHorizontal: 20,
