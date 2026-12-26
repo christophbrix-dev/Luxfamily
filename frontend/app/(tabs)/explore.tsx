@@ -23,10 +23,11 @@ import LeafletMap, {
   type MapEvent,
 } from "@/src/components/LeafletMap";
 import { useApp } from "@/src/contexts/AppContext";
-import { accentById, placeColourFor } from "@/src/accents";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
-import { EVENT_GROUPS, type EventGroup, inGroups } from "@/src/data/eventGroups";
+import {
+  EVENT_GROUPS, type EventGroup, PLACE_GROUPS, TRAILS, inGroups, lookOf, lookOfPlace, trailOf,
+} from "@/src/data/eventGroups";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { optionLabel } from "@/src/i18n/optionLabels";
@@ -45,7 +46,7 @@ export default function Explore() {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
-  const { lang, accent } = useApp();
+  const { lang } = useApp();
   // Never prompts on mount — it picks up a permission granted earlier, and the
   // prompt only ever follows the user pressing a radius chip or "near me".
   const { coords, status: locationStatus, request: requestLocation } = useUserLocation();
@@ -159,55 +160,39 @@ export default function Explore() {
     groups.length;
 
   // ---------------------------------------------------------------------
-  // What the map is showing.
+  // What the screen is showing: one thing at a time.
   //
-  // The map carries four different things now — events, places, hiking trails
-  // and cycle routes — and 4,772 of the places are nature and picnic spots.
-  // Somebody looking for a bike ride does not want the country's every bench
-  // drawn over it, and somebody planning a Saturday does not want 375 cycle
-  // routes across their events.
-  //
-  // Switches, not a filter sheet: this is about what is drawn, and the answer
-  // belongs one tap away from the drawing.
+  // It used to be four switches, all on. 628 events, 300 places and forty
+  // trails lay on top of each other, two of them drawn as the same green
+  // bubble, and the list underneath knew only about the events. Now the reader
+  // says what they are looking for, and map, list and filters all answer that.
   // ---------------------------------------------------------------------
-  type LayerKey = "events" | "places" | "hiking" | "cycling";
-  const ALL_LAYERS: LayerKey[] = ["events", "places", "hiking", "cycling"];
-  const LAYERS_KEY = "lux.map.layers";
-
-  const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
-    events: true, places: true, hiking: true, cycling: true,
-  });
-
-  // Stored as the names that are on, comma separated — the storage helper
-  // takes only a string, a number or a boolean, and a list of names survives
-  // a layer being added later without turning it off for everyone.
+  type Mode = "events" | "places" | "routes";
+  const MODE_KEY = "lux.map.mode";
+  const [mode, setMode] = useState<Mode>("events");
   useEffect(() => {
-    storage.getItem(LAYERS_KEY, "").then((saved) => {
-      if (!saved) return;
-      const on = new Set(String(saved).split(","));
-      setLayers((current) => {
-        const next = { ...current };
-        for (const key of ALL_LAYERS) if (on.has(key) !== next[key]) next[key] = on.has(key);
-        return next;
-      });
+    storage.getItem<string>(MODE_KEY, "").then((saved) => {
+      if (saved === "places" || saved === "routes") setMode(saved);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const chooseMode = useCallback((next: Mode) => {
+    setMode(next);
+    void storage.setItem(MODE_KEY, next);
   }, []);
 
-  const toggleLayer = useCallback((key: LayerKey) => {
-    setLayers((current) => {
-      const next = { ...current, [key]: !current[key] };
-      void storage.setItem(
-        LAYERS_KEY,
-        ALL_LAYERS.filter((k) => next[k]).join(","),
-      );
-      return next;
+  // Which trails to draw. At least one kind stays on: with both off the map
+  // would be empty and nothing on the screen would say why.
+  const [trails, setTrails] = useState({ hiking: true, cycling: true });
+  const toggleTrail = useCallback((key: "hiking" | "cycling") => {
+    setTrails((now) => {
+      const next = { ...now, [key]: !now[key] };
+      return next.hiking || next.cycling ? next : { hiking: key !== "hiking", cycling: key !== "cycling" };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Routes carry a shape; asking for shapes nobody draws is 70 KB wasted. */
-  const wantsRoutes = layers.hiking || layers.cycling;
+  /** One kind of place, or null for all of them. */
+  const [placeGroup, setPlaceGroup] = useState<string | null>(null);
+  const [kindsOpen, setKindsOpen] = useState(false);
 
   // ---------------------------------------------------------------------
   // Map: push filtered events as markers whenever they change.
@@ -232,7 +217,7 @@ export default function Explore() {
         title: pickLang(e.title, lang) ?? e.title.en ?? "",
         town: e.town,
         canton: e.canton,
-        category: e.category,
+        ...lookOf(e.category, groups),
         featured: e.featured,
         btnLabel: t("openDetails", lang),
         // 0 for an address or a street, a radius for a town or a commune.
@@ -253,13 +238,13 @@ export default function Explore() {
     // The key deliberately leaves the view out. When only the view moved it
     // is unchanged, nothing is reframed, and the map stays where the reader
     // put it — which is the whole point of letting the list follow it.
-    const fitKey = JSON.stringify([events?.length ?? 0, canton, groups, query, filters, layers.events]);
+    const fitKey = JSON.stringify([events?.length ?? 0, canton, groups, query, filters, mode]);
     const shouldFit = shouldFrame({
       changed: fitKey !== fitKeyRef.current, narrowed, centred: homeRef.current !== "no", view: viewRef.current,
     });
     fitKeyRef.current = fitKey;
-    mapRef.current?.setEvents(layers.events ? markers : [], shouldFit);
-  }, [filtered, mapReady, lang, layers.events, events, narrowed, canton, groups, query, filters]);
+    mapRef.current?.setEvents(mode === "events" ? markers : [], shouldFit);
+  }, [filtered, mapReady, lang, mode, events, narrowed, canton, groups, query, filters]);
 
   // ---------------------------------------------------------------------
   // Places on the map.
@@ -275,25 +260,41 @@ export default function Explore() {
   // would be a green smear, and it would cost a request that answers nothing.
   // ---------------------------------------------------------------------
   const PLACES_FROM_ZOOM = 11;
+  const MAX_PLACES = 300;
+  const placesSeq = useRef(0);
+  /** What the list shows for places and trails; null until there is an answer. */
+  const [placeRows, setPlaceRows] = useState<ApiPlace[] | null>(null);
+  /** There are more than we asked for, so an empty corner is not empty. */
+  const [placesCut, setPlacesCut] = useState(false);
+  const [placesError, setPlacesError] = useState(false);
 
   // The taxonomy's own translations, so a pin says "Spillplaz" rather than the
   // raw OpenStreetMap tag `playground`.
   const [placesMeta, setPlacesMeta] = useState<PlacesMeta | null>(null);
+  // Asked again with the next choice if it failed: without it the sheet of
+  // kinds is a column of signs with no words beside them.
+  const hasMeta = placesMeta !== null;
   useEffect(() => {
-    api.placesMeta().then(setPlacesMeta).catch(() => setPlacesMeta(null));
-  }, []);
+    if (!hasMeta) api.placesMeta().then(setPlacesMeta).catch(() => {});
+  }, [hasMeta, mode, kindsOpen]);
 
-  const kindLabel = useCallback(
-    (kind: string): string => {
-      const entry: PlaceLabels | undefined = placesMeta?.categories?.[kind];
+  const labelOf = useCallback(
+    (entry: PlaceLabels | undefined): string => {
       if (!entry) return "";   // no invented label for a tag we do not know
       if (lang === "lb") return entry.label_lb || entry.label_de;
       if (lang === "de") return entry.label_de;
       if (lang === "fr") return entry.label_fr;
       return entry.label_en;
     },
-    [placesMeta, lang],
+    [lang],
   );
+  const kindLabel = useCallback(
+    (kind: string) => labelOf(placesMeta?.categories?.[kind]), [labelOf, placesMeta],
+  );
+  // "Wanderen & Weeër" would promise the trails, which have their own view.
+  // What is left of that group here is its fitness trails.
+  const placeGroupLabel = (id: string) =>
+    id === "hike" ? kindLabel("fitness_trail") : labelOf(placesMeta?.groups?.[id]);
 
   const onViewChanged = useCallback(async (view: MapView) => {
     viewRef.current = view;
@@ -302,51 +303,58 @@ export default function Explore() {
       if (followsView(view)) homeRef.current = "there";
       else if (homeRef.current === "there") homeRef.current = "no";
     }
-    if (view.zoom < PLACES_FROM_ZOOM) {
+    const seq = ++placesSeq.current;
+    setPlacesError(false);
+    if (mode === "events" || view.zoom < PLACES_FROM_ZOOM) {
       mapRef.current?.setPlaces([]);
+      setPlaceRows(null);
       return;
     }
     try {
       const rows = await api.osmPlaces({
         near: { lat: view.lat, lng: view.lng },
-        // Only when a route layer is on. With both off the shapes are 70 KB
-        // nobody draws.
-        geometry: wantsRoutes,
+        // The trails are in the taxonomy's "hike". Asking for it alone keeps
+        // them from being crowded out of the answer by the nearest benches.
+        // Asked for the fitness trails, for the same reason, by kind.
+        group: mode === "routes" ? "hike" : placeGroup === "hike" ? undefined : placeGroup ?? undefined,
+        kind: mode === "places" && placeGroup === "hike" ? "fitness_trail" : undefined,
+        // Shapes are 70 KB, and only trails have one.
+        geometry: mode === "routes",
         // A little wider than the view, so a small drag does not blank the
         // edges before the next request lands.
         radiusKm: Math.min(Math.max(view.radiusKm * 1.3, 2), 100),
-        limit: 300,
+        limit: MAX_PLACES,
       });
-      // A slow answer for a view the user has already left must not overwrite
-      // the pins for the view they are actually looking at.
-      if (viewRef.current !== view) return;
-      // Sieved here rather than asked for per layer: one request answers every
-      // combination of switches, and flipping one redraws without a round trip.
-      const wanted = (p: ApiPlace) => {
-        if (p.kind === "hiking_route" || p.kind === "nature_trail") return layers.hiking;
-        if (p.kind === "cycle_route") return layers.cycling;
-        return layers.places;
-      };
-
-      const pins: MapPlace[] = rows
-        .filter(wanted)
+      // A slow answer for a view or a choice the user has already left must not
+      // overwrite the pins for what they are actually looking at.
+      if (seq !== placesSeq.current) return;
+      const shown = rows
+        .filter((p: ApiPlace) => {
+          const trail = trailOf(p.kind);
+          return mode === "routes" ? trail !== null && trails[trail] : trail === null;
+        })
         // A route has no coordinate at all; it is drawn from its shape.
-        .filter((p: ApiPlace) => (p.lat !== null && p.lng !== null) || p.path_parts?.length)
-        .map((p: ApiPlace) => ({
-          id: p.id,
-          lat: p.lat,
-          lng: p.lng,
-          name: p.name,
-          group: p.group,
-          kindLabel: kindLabel(p.kind),
-          btnLabel: t("openInMaps", lang),
-          pathParts: p.path_parts,
-        }));
+        .filter((p: ApiPlace) => (p.lat !== null && p.lng !== null) || p.path_parts?.length);
+      setPlaceRows(shown);
+      // Nearest first, so the answer is complete as far out as its last row.
+      const reach = rows[rows.length - 1]?.distance_km ?? 0;
+      setPlacesCut(rows.length >= MAX_PLACES && reach < view.radiusKm);
+      const pins: MapPlace[] = shown.map((p: ApiPlace) => ({
+        id: p.id,
+        lat: p.lat,
+        lng: p.lng,
+        name: p.name,
+        ...lookOfPlace(p.kind, p.group),
+        kindLabel: kindLabel(p.kind),
+        btnLabel: t("openInMaps", lang),
+        pathParts: p.path_parts,
+      }));
       mapRef.current?.setPlaces(pins);
     } catch {
       // Keep whatever is on the map; a failed request is not an empty country.
+      if (seq === placesSeq.current) setPlacesError(true);
     }
-  }, [lang, kindLabel, layers, wantsRoutes]);
+  }, [lang, kindLabel, mode, trails, placeGroup]);
 
   // Tapping a place opens it where the rest of the app opens places — there is
   // no detail screen for an OSM entry, and inventing one here would promise
@@ -355,11 +363,19 @@ export default function Explore() {
     openMaps(lat, lng);
   }, []);
 
+  // Playgrounds do not stay while the trails are being fetched, neither in the
+  // list nor on the map. With the network gone they would stand there under the
+  // wrong name. Moving the map is different: there the old pins are still true.
+  useEffect(() => {
+    setPlaceRows(null);
+    mapRef.current?.setPlaces([]);
+  }, [mode, placeGroup]);
+
   // A switch flipped is not a new view, so onViewChanged does not fire by
   // itself. Re-asking with the view we last saw redraws with the new choice.
   useEffect(() => {
     if (viewRef.current) void onViewChanged(viewRef.current);
-  }, [layers, onViewChanged]);
+  }, [onViewChanged]);
 
   const showCountry = useCallback(() => {
     homeRef.current = "no";
@@ -369,7 +385,7 @@ export default function Explore() {
   // A chosen canton is framed by its own markers, above; only one with nothing
   // to draw is flown to by name. Leaving a canton, a search or a radius shows
   // the country again, or the list would stay cut down to wherever it had led.
-  const nothingDrawn = !layers.events || !filtered.some((e) => e.lat && e.lng);
+  const nothingDrawn = mode !== "events" || !filtered.some((e) => e.lat && e.lng);
   const lastCanton = useRef<Canton | null>(null);
   const wasNarrowed = useRef(false);
   const goingHome = useRef(false);
@@ -495,28 +511,53 @@ export default function Explore() {
     if (!mapReady) return;
     mapRef.current?.setTheme(effective);
     // The map has its own stylesheet and cannot read the palette, so it is
-    // told — otherwise the event pins stay emerald on an app the reader has
+    // told — otherwise its buttons stay emerald on an app the reader has
     // turned blue.
-    // Places get a colour half a turn from the accent, so the two are as far
-    // apart as hues can be whatever the reader chose. Blue used to be fixed
-    // here, which made events and places identical for anyone choosing blue.
-    const [place, placeDark] = placeColourFor(accentById(accent).hue, effective);
-    mapRef.current?.setAccent(
-      palette.primary, palette.primaryDark, palette.primarySoft, place, placeDark,
-    );
-  }, [effective, mapReady, accent, palette.primary, palette.primaryDark, palette.primarySoft]);
+    mapRef.current?.setAccent(palette.primary, palette.primarySoft);
+  }, [effective, mapReady, palette.primary, palette.primarySoft]);
+
+  const scrollRef = useRef<ScrollView | null>(null);
+  const tooFar = view !== null && view.zoom < PLACES_FROM_ZOOM;
+  // The request reaches a little past the edge of the map; the list does not.
+  const visiblePlaces = useMemo(
+    () => placeRows && view
+      ? placeRows.filter((p) => p.distance_km === undefined || p.distance_km <= view.radiusKm)
+      : null,
+    [placeRows, view],
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.headerSticky}>
         <Text style={styles.h1}>{t("explore", lang)}</Text>
-        <View style={styles.searchRow}>
+        <View style={styles.modeRow} accessibilityRole="radiogroup">
+          {([
+            ["events", t("events", lang)],
+            ["places", t("places", lang)],
+            ["routes", t("trails", lang)],
+          ] as [Mode, string][]).map(([key, label]) => (
+            <TouchableOpacity
+              key={key}
+              onPress={() => chooseMode(key)}
+              style={[styles.modeBtn, mode === key && styles.modeBtnOn]}
+              activeOpacity={0.85}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: mode === key }}
+              testID={`explore-mode-${key}`}
+            >
+              <Text style={[styles.modeTxt, mode === key && styles.modeTxtOn]}>{label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {/* The search reads events, and so does everything in the filter
+            sheet. Offered beside places, both would find nothing. */}
+        {mode === "events" ? <View style={styles.searchRow}>
           <View style={styles.searchField}>
             <Ionicons name="search-outline" size={18} color={palette.textMuted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder={t("search", lang)}
+              placeholder={t("searchEvents", lang)}
               placeholderTextColor={palette.textMuted}
               style={styles.searchInput}
               testID="explore-search-input"
@@ -534,16 +575,66 @@ export default function Explore() {
               </View>
             ) : null}
           </TouchableOpacity>
-        </View>
+        </View> : null}
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
       >
+        {mode === "places" ? (
+          <View style={styles.cantonRow}>
+            <TouchableOpacity
+              onPress={() => setKindsOpen(true)}
+              style={[styles.cantonBtn, placeGroup !== null && styles.cantonBtnOn]}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              testID="explore-kind-btn"
+            >
+              <Text style={styles.cantonBtnTxt} numberOfLines={1}>
+                {placeGroup
+                  ? `${PLACE_GROUPS.find((g) => g.id === placeGroup)?.sign ?? ""} ${placeGroupLabel(placeGroup)}`
+                  : t("allPlaces", lang)}
+              </Text>
+              <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* Doubles as the legend: colour and dash are the ones on the map. */}
+        {mode === "routes" ? (
+          <View style={styles.cantonRow}>
+            {([
+              ["hiking", t("hikingTrails", lang)],
+              ["cycling", t("cycleRoutes", lang)],
+            ] as ["hiking" | "cycling", string][]).map(([key, label]) => (
+              <TouchableOpacity
+                key={key}
+                onPress={() => toggleTrail(key)}
+                style={[styles.cantonBtn, styles.trailBtn, trails[key] && styles.cantonBtnOn]}
+                activeOpacity={0.85}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: trails[key] }}
+                testID={`explore-trail-${key}`}
+              >
+                <View style={[styles.trailLine, {
+                  borderColor: TRAILS[key].colour, borderStyle: TRAILS[key].dash ? "dashed" : "solid",
+                }]} />
+                <Text style={[styles.cantonBtnTxt, styles.trailTxt]} numberOfLines={1}>{label}</Text>
+                <Ionicons
+                  name={trails[key] ? "checkmark-circle" : "ellipse-outline"}
+                  size={20}
+                  color={trails[key] ? palette.primary : palette.border}
+                />
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
+
         {/* One button instead of a row of twelve: the row ran off the screen
             with nothing to say so, and a mouse could not drag it. */}
-        <View style={styles.cantonRow}>
+        {mode === "events" ? <View style={styles.cantonRow}>
           <TouchableOpacity
             onPress={() => setCantonOpen(true)}
             style={[styles.cantonBtn, canton !== null && styles.cantonBtnOn]}
@@ -573,36 +664,7 @@ export default function Explore() {
             </Text>
             <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
           </TouchableOpacity>
-        </View>
-
-        {/* What the map draws. Above it, because it is about the drawing. */}
-        <View style={styles.layerRow}>
-          <Text style={styles.layerLabel}>{t("onTheMap", lang)}</Text>
-          <View style={styles.layerChips}>
-            {([
-              ["events", t("events", lang)],
-              ["places", t("places", lang)],
-              ["hiking", t("hikingTrails", lang)],
-              ["cycling", t("cycleRoutes", lang)],
-            ] as [LayerKey, string][]).map(([key, label]) => (
-              <TouchableOpacity
-                key={key}
-                onPress={() => toggleLayer(key)}
-                activeOpacity={0.8}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: layers[key] }}
-                accessibilityLabel={label}
-                style={[styles.layerChip, layers[key] && styles.layerChipOn]}
-                testID={`map-layer-${key}`}
-              >
-                <View style={[styles.layerDot, layers[key] && styles.layerDotOn]} />
-                <Text style={[styles.layerChipTxt, layers[key] && styles.layerChipTxtOn]}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+        </View> : null}
 
         {/* ------------------------------------------------------------ */}
         {/* Real interactive map — pinch/scroll to street-level zoom.    */}
@@ -635,7 +697,26 @@ export default function Explore() {
           <Text style={styles.mapNote} testID="explore-abroad">{t("abroad", lang)}</Text>
         ) : null}
 
+        {mode !== "events" ? (
+          <PlaceResults
+            rows={visiblePlaces}
+            tooFar={tooFar}
+            failed={placesError}
+            cut={placesCut}
+            mode={mode}
+            kindLabel={kindLabel}
+            onPick={(id) => {
+              mapRef.current?.showPlace(id);
+              scrollRef.current?.scrollTo({ y: 0, animated: true });
+            }}
+            onCloser={() => {
+              if (view) mapRef.current?.focus(view.lat, view.lng, PLACES_FROM_ZOOM);
+            }}
+          />
+        ) : null}
+
         {/* Result list underneath */}
+        {mode === "events" ? <>
         <Text style={styles.sectionTitle}>
           {loadError
             ? t("failedToLoad", lang)
@@ -679,12 +760,8 @@ export default function Explore() {
               activeOpacity={0.9}
               testID={`explore-result-${e.id}`}
             >
-              <View style={styles.resultIconWrap}>
-                <Ionicons
-                  name="location"
-                  size={18}
-                  color={palette.primaryDark}
-                />
+              <View style={[styles.resultIconWrap, { backgroundColor: lookOf(e.category, groups).colour }]}>
+                <Text style={styles.groupSign}>{lookOf(e.category, groups).sign}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.resultTitle} numberOfLines={1}>
@@ -698,6 +775,7 @@ export default function Explore() {
             </TouchableOpacity>
           ))
         )}
+        </> : null}
       </ScrollView>
 
       <FilterSheet
@@ -816,6 +894,52 @@ export default function Explore() {
         </View>
       </Modal>
 
+      <Modal
+        animationType="slide"
+        transparent
+        visible={kindsOpen}
+        onRequestClose={() => setKindsOpen(false)}
+        statusBarTranslucent
+      >
+        <Pressable style={styles.spotBackdrop} onPress={() => setKindsOpen(false)} />
+        <View style={styles.spotSheet} testID="kind-sheet">
+          <View style={styles.spotHandle} />
+          <Text style={styles.spotTitle}>{t("places", lang)}</Text>
+          <ScrollView style={styles.spotList} showsVerticalScrollIndicator={false}>
+            {[null, ...PLACE_GROUPS].map((g) => {
+              const id = g?.id ?? null;
+              return (
+                <TouchableOpacity
+                  key={id ?? "all"}
+                  style={styles.spotRow}
+                  onPress={() => {
+                    setPlaceGroup(id);
+                    setKindsOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: placeGroup === id }}
+                  testID={`explore-kind-${id ?? "all"}`}
+                >
+                  {g ? (
+                    <View style={[styles.groupDot, styles.square, { borderColor: g.colour }]}>
+                      <Text style={styles.groupSign}>{g.sign}</Text>
+                    </View>
+                  ) : null}
+                  <Text style={[styles.spotRowTitle, { flex: 1 }]}>
+                    {g ? placeGroupLabel(g.id) : t("allPlaces", lang)}
+                  </Text>
+                  <Ionicons
+                    name={placeGroup === id ? "checkmark-circle" : "ellipse-outline"}
+                    size={22}
+                    color={placeGroup === id ? palette.primary : palette.border}
+                  />
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </Modal>
+
       {/* What used to be a ring of pins around a village. */}
       <Modal
         animationType="slide"
@@ -862,29 +986,95 @@ export default function Explore() {
   );
 }
 
+/**
+ * The list under the map for places and trails: what the map shows, nearest to
+ * its middle first. A row points at the pin rather than leaving the app — we
+ * hold a name and a position, not a page.
+ */
+function PlaceResults({
+  rows, tooFar, failed, cut, mode, kindLabel, onPick, onCloser,
+}: {
+  rows: ApiPlace[] | null;
+  tooFar: boolean;
+  failed: boolean;
+  cut: boolean;
+  mode: "places" | "routes";
+  kindLabel: (kind: string) => string;
+  onPick: (id: string) => void;
+  onCloser: () => void;
+}) {
+  const { lang } = useApp();
+  const { palette, shadow, effective } = useAppPalette();
+  const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
+
+  if (tooFar) {
+    return (
+      <View style={styles.empty} testID="explore-too-far">
+        <TouchableOpacity onPress={onCloser} style={styles.emptyBtn} testID="explore-closer">
+          <Text style={styles.emptyBtnTxt}>
+            {t(mode === "routes" ? "zoomForTrails" : "zoomForPlaces", lang)}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+  return (
+    <>
+      <Text style={styles.sectionTitle}>
+        {failed
+          ? t("placesFailed", lang)
+          : rows === null
+            ? t("loading", lang)
+            : `${rows.length} ${rows.length === 1 ? t("result", lang) : t("results", lang)} · ${t("inThisView", lang)}`}
+      </Text>
+      {cut && !failed && rows !== null ? (
+        <Text style={styles.cutNote} testID="explore-places-cut">
+          {t(mode === "routes" ? "nearestTrails" : "nearestPlaces", lang)}
+        </Text>
+      ) : null}
+      {(rows ?? []).slice(0, 30).map((p) => {
+        const look = lookOfPlace(p.kind, p.group);
+        const kind = kindLabel(p.kind);
+        return (
+          <TouchableOpacity
+            key={p.id}
+            onPress={() => onPick(p.id)}
+            style={styles.resultCard}
+            activeOpacity={0.9}
+            accessibilityRole="button"
+            testID={`explore-place-${p.id}`}
+          >
+            <View style={[styles.resultIconWrap, styles.square, { borderColor: look.colour }]}>
+              <Text style={styles.groupSign}>{look.sign}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.resultTitle} numberOfLines={1}>{p.name || kind || t("places", lang)}</Text>
+              {p.name && kind ? <Text style={styles.resultSub} numberOfLines={1}>{kind}</Text> : null}
+            </View>
+            <Ionicons name="locate-outline" size={18} color={palette.textMuted} />
+          </TouchableOpacity>
+        );
+      })}
+    </>
+  );
+}
+
 const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
-  // The map's layer switches. A dot rather than a tick: it is the colour the
-  // layer draws with, so the row doubles as the map's legend.
-  layerRow: { paddingHorizontal: 20, paddingBottom: 10, gap: 8 },
-  layerLabel: {
-    fontSize: 12, fontWeight: "700", letterSpacing: 0.6,
-    textTransform: "uppercase", color: palette.textMuted,
+  // Events, places or trails: one of the three, so it looks like one control.
+  modeRow: {
+    flexDirection: "row", marginTop: 12, padding: 4, gap: 4,
+    borderRadius: 999, backgroundColor: palette.surfaceMuted,
   },
-  layerChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  layerChip: {
-    flexDirection: "row", alignItems: "center", gap: 7,
-    paddingVertical: 7, paddingHorizontal: 12,
-    borderRadius: 999, borderWidth: 1,
-    borderColor: palette.border, backgroundColor: palette.surface,
-  },
-  layerChipOn: { borderColor: palette.primary, backgroundColor: palette.primaryLight },
-  layerDot: {
-    width: 9, height: 9, borderRadius: 999,
-    backgroundColor: palette.border,
-  },
-  layerDotOn: { backgroundColor: palette.primary },
-  layerChipTxt: { fontSize: 13, color: palette.textSecondary },
-  layerChipTxtOn: { color: palette.primaryDark, fontWeight: "700" },
+  modeBtn: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  modeBtnOn: { backgroundColor: palette.primary },
+  modeTxt: { fontSize: 14, fontWeight: "600", color: palette.textSecondary },
+  modeTxtOn: { color: onAccent(mode), fontWeight: "700" },
+  trailBtn: { paddingHorizontal: 10 },
+  trailTxt: { fontSize: 13 },
+  trailLine: { width: 16, height: 0, borderTopWidth: 4 },
+  // As on the map: a white tile in a coloured frame.
+  square: { borderRadius: 9, borderWidth: 3, backgroundColor: "#FFFFFF" },
+  cutNote: { marginHorizontal: 20, marginBottom: 10, fontSize: 13, color: palette.textSecondary },
   // The sheet that replaced the ring of pins.
   spotBackdrop: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.45)" },
   spotSheet: {

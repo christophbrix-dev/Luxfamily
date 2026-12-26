@@ -21,11 +21,6 @@ export const STRINGS: Dict = {
   saved: { en: "Saved", de: "Favoriten", fr: "Favoris" },
   calendar: { en: "Calendar", de: "Kalender", fr: "Agenda" },
   profile: { en: "Profile", de: "Profil", fr: "Profil" },
-  search: {
-    en: "Search for places, events...",
-    de: "Suche Orte, Events...",
-    fr: "Chercher lieux, événements...",
-  },
   all: { en: "All", de: "Alle", fr: "Tout" },
   placesSub: {
     en: "Playgrounds, parks, pools and more",
@@ -122,9 +117,8 @@ export const STRINGS: Dict = {
   },
   runsUntil: { en: "Runs until", de: "Läuft bis", fr: "Jusqu'au" },
   startedOn: { en: "Started", de: "Begonnen am", fr: "Depuis le" },
-  // The map's own layer switches. Named after what the reader is looking for,
+  // What the map can show. Named after what the reader is looking for,
   // not after the data: "Wanderwege", not "hiking_route relations".
-  onTheMap: { en: "On the map", de: "Auf der Karte", fr: "Sur la carte" },
 
   // The accent picker. Named after things rather than after hues: "Meadow"
   // tells somebody what they are choosing, "138°" does not.
@@ -327,6 +321,30 @@ export const STRINGS: Dict = {
   allCantons:        { en: "All cantons",       de: "Alle Kantone",         fr: "Tous les cantons" },
   activityKind:      { en: "Activity",          de: "Aktivität",            fr: "Activité" },
   allActivities:     { en: "All activities",    de: "Alle Aktivitäten",     fr: "Toutes les activités" },
+  trails:            { en: "Trails",            de: "Wege",                 fr: "Chemins" },
+  allPlaces:         { en: "All places",        de: "Alle Orte",            fr: "Tous les lieux" },
+  searchEvents:      { en: "Search events...",  de: "Events suchen...",     fr: "Chercher des événements..." },
+  zoomForPlaces: {
+    en: "Zoom in to see places.",
+    de: "Zoome näher heran, um Orte zu sehen.",
+    fr: "Zoomez pour voir les lieux.",
+  },
+  zoomForTrails: {
+    en: "Zoom in to see trails.",
+    de: "Zoome näher heran, um Wege zu sehen.",
+    fr: "Zoomez pour voir les chemins.",
+  },
+  nearestPlaces: {
+    en: "Only the nearest ones are shown. Choose a kind or zoom in to see more.",
+    de: "Du siehst nur die nächsten. Wähle eine Art oder zoome näher für mehr.",
+    fr: "Seuls les plus proches sont affichés. Choisissez un type ou zoomez.",
+  },
+  nearestTrails: {
+    en: "Only the nearest ones are shown. Zoom in to see more.",
+    de: "Du siehst nur die nächsten. Zoome näher für mehr.",
+    fr: "Seuls les plus proches sont affichés. Zoomez pour en voir plus.",
+  },
+  placesFailed: { en: "Could not be loaded", de: "Konnte nicht geladen werden", fr: "Chargement impossible" },
   noMatch: {
     en: "Nothing found with these filters.",
     de: "Nichts gefunden mit diesen Filtern.",
@@ -718,7 +736,6 @@ const LB_OVERRIDES: Record<string, string> = {
   calendar:              "Kalenner",
   profile:               "Profil",
   events:                "Eventer",
-  onTheMap:              "Op der Kaart",
   accentQuestion:        "Wéi eng Faarf wëlls du?",
   accentHint:            "Du kanns dat spéider an den Astellunge änneren.",
   accentPreview:         "Virschau",
@@ -734,7 +751,6 @@ const LB_OVERRIDES: Record<string, string> = {
   hikingTrails:          "Wanderweeër",
   cycleRoutes:           "Vëloweeër",
   places:                "Plazen",
-  search:                "Sich Plazen, Eventer...",
   nearYou:               "An denger Géigend",
   seeAll:                "All uweisen",
   filter:                "Filter",
@@ -819,6 +835,14 @@ const LB_OVERRIDES: Record<string, string> = {
   allCantons:            "All Kantonen",
   activityKind:          "Aktivitéit",
   allActivities:         "All Aktivitéiten",
+  trails:                "Weeër",
+  allPlaces:             "All Plazen",
+  searchEvents:          "Sich Eventer...",
+  zoomForPlaces:         "Zoom méi no, fir Plazen ze gesinn.",
+  zoomForTrails:         "Zoom méi no, fir Weeër ze gesinn.",
+  nearestPlaces:         "Du gesäis nëmmen déi noosten. Wiel eng Zort oder zoom méi no fir méi.",
+  nearestTrails:         "Du gesäis nëmmen déi noosten. Zoom méi no fir méi.",
+  placesFailed:          "Konnt net geluede ginn",
   noMatch:               "Näischt fonnt mat dëse Filteren.",
   resetFilters:          "Filteren zerécksetzen",
   wholeCountry:          "Ganz Lëtzebuerg weisen",

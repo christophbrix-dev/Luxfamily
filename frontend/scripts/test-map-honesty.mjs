@@ -109,7 +109,7 @@ check("a place pin can be told from an event pin",
 // Places have real coordinates, so zooming genuinely separates them — unlike
 // events, where it cannot.
 check("a cluster of places still zooms apart",
-  /placeCluster[\s\S]{0,400}zoomToBoundsOnClick:\s*true/.test(html), true);
+  /placeCluster = L\.markerClusterGroup\(\{[\s\S]{0,700}zoomToBoundsOnClick:\s*true/.test(html), true);
 
 // The screen can only ask for the right places if it knows what is on screen.
 check("the map reports where it is looking", /type:\s*"viewChanged"/.test(html), true);
@@ -126,12 +126,12 @@ check("but not for the whole country at once",
 // A slow answer for a view the reader has already left must not replace the
 // pins for the one they are looking at.
 check("a stale answer is dropped",
-  /viewRef\.current !== view/.test(explore), true);
+  /if \(seq !== placesSeq\.current\) return;/.test(explore), true);
 
 // The taxonomy ships translated labels; the raw OSM tag ("playground") is not
 // a label, it is a key.
 check("a pin says Spillplaz, not playground",
-  /kindLabel\(p\.kind\)/.test(explore), true);
+  /kindLabel: kindLabel\(p\.kind\)/.test(explore), true);
 check("and says nothing at all for a tag we do not know",
   /if \(!entry\) return "";/.test(explore), true);
 
@@ -154,10 +154,6 @@ check("the bridge carries route shapes", /pathParts\?: number\[\]\[\]\[\]/.test(
 // before it ever reached the map.
 check("the screen keeps places that have a shape but no point",
   /p\.lat !== null && p\.lng !== null\) \|\| p\.path_parts\?\.length/.test(explore), true);
-// Was `geometry: true` until the layer switches arrived; now it is asked for
-// only when something draws it. The check below covers the rest.
-check("and asks the server for the shapes when they are drawn",
-  /geometry: wantsRoutes/.test(explore), true);
 
 // The button on a route opened directions to 0,0 — the Atlantic — for all 865.
 check("no place is given an invented position", /p\.lat \?\? 0/.test(explore), false);
@@ -193,41 +189,44 @@ const api = readFileSync("src/utils/api.ts", "utf8");
 check("geometry is off unless asked for",
   /if \(opts\.geometry\) q\.set\("geometry", "true"\)/.test(api), true);
 
-// --- what the map draws is the reader's choice ----------------------------
+// --- the map shows one thing at a time ------------------------------------
 //
-// The map carries four things now, and 4,772 of the 7,856 places are nature
-// and picnic spots. Somebody looking for a bike ride does not want the
-// country's every bench drawn over it.
-check("the screen has layer switches", /const \[layers, setLayers\]/.test(explore), true);
-check("all four are switchable",
-  /"events", "places", "hiking", "cycling"/.test(explore), true);
+// It used to carry four, all switched on: events and places were the same
+// green bubble, and the list underneath knew only about the events.
+check("the reader chooses events, places or trails",
+  /type Mode = "events" \| "places" \| "routes"/.test(explore), true);
+check("the events leave the map with their view",
+  /setEvents\(mode === "events" \? markers : \[\], shouldFit\)/.test(explore), true);
+check("and nothing is asked of the places while events are shown",
+  /if \(mode === "events" \|\| view\.zoom < PLACES_FROM_ZOOM\)/.test(explore), true);
+check("places without trails, trails without places",
+  /mode === "routes" \? trail !== null && trails\[trail\] : trail === null/.test(explore), true);
+check("the choice is kept", /storage\.setItem\(MODE_KEY, next\)/.test(explore), true);
 
-// Sieving happens in the screen, so flipping a switch redraws without a round
-// trip — and the request is made once for every combination.
-check("routes are sorted by kind, not by group",
-  /kind === "cycle_route"/.test(explore) && /kind === "hiking_route"/.test(explore), true);
+// Route shapes were 70 KB of a 331 KB answer.
+check("shapes are only asked for with the trails",
+  /geometry: mode === "routes"/.test(explore), true);
 
-// Route shapes were 70 KB of a 331 KB answer. With both route layers off,
-// nobody draws them.
-check("geometry is only asked for when a route layer is on",
-  /geometry: wantsRoutes/.test(explore), true);
-check("and wantsRoutes is exactly that",
-  /const wantsRoutes = layers\.hiking \|\| layers\.cycling/.test(explore), true);
-
-// A switch is not a new viewport, so the map's own moveend never fires.
-check("flipping a switch redraws",
+// A choice is not a new viewport, so the map's own moveend never fires.
+check("changing the choice redraws",
   /if \(viewRef\.current\) void onViewChanged\(viewRef\.current\)/.test(explore), true);
-check("and the event layer answers to its switch",
-  /setEvents\(layers\.events \? markers : \[\], shouldFit\)/.test(explore), true);
 
-// The choice is remembered per reader. Stored as the names that are on, so a
-// layer added later does not arrive switched off for everyone who was here.
-check("the choice is kept", /storage\.setItem\(\s*LAYERS_KEY/.test(explore), true);
-check("as names rather than a fixed shape",
-  /ALL_LAYERS\.filter\(\(k\) => next\[k\]\)\.join\(","\)/.test(explore), true);
+// Opened on places nothing moves the map, and it only reported when moved.
+check("the map says where it looks without being moved",
+  /type: "ready" \}\);[\s\S]{0,300}reportView\(\);/.test(html), true);
+check("the old pins go with the old choice",
+  /setPlaceRows\(null\);\s*mapRef\.current\?\.setPlaces\(\[\]\);\s*\}, \[mode, placeGroup\]/.test(explore), true);
+
+// The list is what the map shows, and says so when it is not all there is.
+check("places have a list", /<PlaceResults/.test(explore), true);
+check("zoomed out it says how to see them", /zoomForPlaces/.test(explore), true);
+check("and an answer that was cut short is not passed off as complete",
+  /setPlacesCut\(rows\.length >= MAX_PLACES && reach < view\.radiusKm\)/.test(explore) && /explore-places-cut/.test(explore), true);
+check("a row can point at its pin", /function showPlace\(id\)/.test(html), true);
 
 // Labels, in every language the app speaks.
-for (const key of ["onTheMap", "hikingTrails", "cycleRoutes"]) {
+for (const key of ["trails", "hikingTrails", "cycleRoutes", "allPlaces", "searchEvents",
+                   "zoomForPlaces", "zoomForTrails", "nearestPlaces", "nearestTrails", "placesFailed"]) {
   check(`${key} is defined`, new RegExp(`${key}:\\s*\\{`).test(strings), true);
   check(`${key} has Luxembourgish`, new RegExp(`${key}:\\s+"`).test(strings), true);
 }
