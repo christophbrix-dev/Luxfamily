@@ -27,7 +27,7 @@ frontend/         Expo-App
   src/
     components/       Geteilte UI-Komponenten
     contexts/         AppContext — Sprache, Nutzer, Favoriten, Theme, Profil
-    i18n/             Übersetzungen (en, de, fr; lb fällt auf de zurück)
+    i18n/             Übersetzungen (lb, de, fr, en; lb ist Pflicht)
     utils/api.ts      Typisierter API-Client
     theme.ts          Design-Tokens, Light- und Dark-Palette
 
