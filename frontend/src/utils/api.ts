@@ -366,6 +366,8 @@ export const api = {
    */
   osmPlaces: (opts: {
     group?: string;
+    /** One category, such as "fitness_trail". */
+    kind?: string;
     near?: { lat: number; lng: number };
     radiusKm?: number;
     /** Ask for route shapes too. Only the map draws them — they were 70 KB of
@@ -376,6 +378,7 @@ export const api = {
   } = {}) => {
     const q = new URLSearchParams();
     if (opts.group) q.set("group", opts.group);
+    if (opts.kind) q.set("kind", opts.kind);
     if (opts.near) {
       q.set("near_lat", String(opts.near.lat));
       q.set("near_lng", String(opts.near.lng));

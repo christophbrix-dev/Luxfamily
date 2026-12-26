@@ -52,6 +52,9 @@ check("a trail is a trail, whatever its group", lookOfPlace("cycle_route", "hike
 
 // The map knows no colours of its own, or the two would drift apart.
 const map = readFileSync("src/components/leafletHtml.ts", "utf8");
+// On the inverted dark tiles violet and slate nearly vanish by themselves.
+check("bubbles and trails are set off from the map in white",
+  /\.wat-ring \{[^}]*0 0 0 2px #FFFFFF/.test(map) && /color: "#FFFFFF", weight: 7/.test(map), true);
 check("events are round and places square", /\.wat-pin\.place \{[^}]*border-radius: 9px/.test(map), true);
 check("a mixed bubble takes no side", /every\(\(m\) => m\.options\.colour === first\) \? first : MIXED/.test(map), true);
 // The ring, run rather than read: two of three are music, so 240 degrees.

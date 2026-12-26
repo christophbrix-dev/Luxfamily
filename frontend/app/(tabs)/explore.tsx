@@ -271,9 +271,12 @@ export default function Explore() {
   // The taxonomy's own translations, so a pin says "Spillplaz" rather than the
   // raw OpenStreetMap tag `playground`.
   const [placesMeta, setPlacesMeta] = useState<PlacesMeta | null>(null);
+  // Asked again with the next choice if it failed: without it the sheet of
+  // kinds is a column of signs with no words beside them.
+  const hasMeta = placesMeta !== null;
   useEffect(() => {
-    api.placesMeta().then(setPlacesMeta).catch(() => setPlacesMeta(null));
-  }, []);
+    if (!hasMeta) api.placesMeta().then(setPlacesMeta).catch(() => {});
+  }, [hasMeta, mode, kindsOpen]);
 
   const labelOf = useCallback(
     (entry: PlaceLabels | undefined): string => {
@@ -312,7 +315,9 @@ export default function Explore() {
         near: { lat: view.lat, lng: view.lng },
         // The trails are in the taxonomy's "hike". Asking for it alone keeps
         // them from being crowded out of the answer by the nearest benches.
-        group: mode === "routes" ? "hike" : placeGroup ?? undefined,
+        // Asked for the fitness trails, for the same reason, by kind.
+        group: mode === "routes" ? "hike" : placeGroup === "hike" ? undefined : placeGroup ?? undefined,
+        kind: mode === "places" && placeGroup === "hike" ? "fitness_trail" : undefined,
         // Shapes are 70 KB, and only trails have one.
         geometry: mode === "routes",
         // A little wider than the view, so a small drag does not blank the
@@ -331,7 +336,9 @@ export default function Explore() {
         // A route has no coordinate at all; it is drawn from its shape.
         .filter((p: ApiPlace) => (p.lat !== null && p.lng !== null) || p.path_parts?.length);
       setPlaceRows(shown);
-      setPlacesCut(rows.length >= MAX_PLACES);
+      // Nearest first, so the answer is complete as far out as its last row.
+      const reach = rows[rows.length - 1]?.distance_km ?? 0;
+      setPlacesCut(rows.length >= MAX_PLACES && reach < view.radiusKm);
       const pins: MapPlace[] = shown.map((p: ApiPlace) => ({
         id: p.id,
         lat: p.lat,
@@ -356,9 +363,12 @@ export default function Explore() {
     openMaps(lat, lng);
   }, []);
 
-  // Playgrounds do not stay in the list while the trails are being fetched.
+  // Playgrounds do not stay while the trails are being fetched, neither in the
+  // list nor on the map. With the network gone they would stand there under the
+  // wrong name. Moving the map is different: there the old pins are still true.
   useEffect(() => {
     setPlaceRows(null);
+    mapRef.current?.setPlaces([]);
   }, [mode, placeGroup]);
 
   // A switch flipped is not a new view, so onViewChanged does not fire by
@@ -503,8 +513,8 @@ export default function Explore() {
     // The map has its own stylesheet and cannot read the palette, so it is
     // told — otherwise its buttons stay emerald on an app the reader has
     // turned blue.
-    mapRef.current?.setAccent(palette.primary, palette.primaryDark, palette.primarySoft);
-  }, [effective, mapReady, palette.primary, palette.primaryDark, palette.primarySoft]);
+    mapRef.current?.setAccent(palette.primary, palette.primarySoft);
+  }, [effective, mapReady, palette.primary, palette.primarySoft]);
 
   const scrollRef = useRef<ScrollView | null>(null);
   const tooFar = view !== null && view.zoom < PLACES_FROM_ZOOM;
@@ -1038,7 +1048,7 @@ function PlaceResults({
               <Text style={styles.groupSign}>{look.sign}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.resultTitle} numberOfLines={1}>{p.name || kind}</Text>
+              <Text style={styles.resultTitle} numberOfLines={1}>{p.name || kind || t("places", lang)}</Text>
               {p.name && kind ? <Text style={styles.resultSub} numberOfLines={1}>{kind}</Text> : null}
             </View>
             <Ionicons name="locate-outline" size={18} color={palette.textMuted} />

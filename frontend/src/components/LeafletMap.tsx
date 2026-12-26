@@ -85,7 +85,7 @@ export type LeafletMapHandle = {
   flyToCountry: () => void;
   setTheme: (theme: "light" | "dark") => void;
   /** The accent, for the map's buttons and background. It has its own stylesheet. */
-  setAccent: (accent: string, accentDark: string, soft: string) => void;
+  setAccent: (accent: string, soft: string) => void;
   /** Open the popup of a place that is on the map, and bring it into view. */
   showPlace: (id: string) => void;
 };
@@ -149,7 +149,7 @@ const LeafletMap = forwardRef<LeafletMapHandle, Props>(function LeafletMap(
     flyToCountry: () => send({ type: "flyToCountry" }),
     setPlaces: (places) => send({ type: "setPlaces", places }),
     setTheme: (theme) => send({ type: "setTheme", theme }),
-    setAccent: (accent, accentDark, soft) => send({ type: "setAccent", accent, accentDark, soft }),
+    setAccent: (accent, soft) => send({ type: "setAccent", accent, soft }),
     showPlace: (id) => send({ type: "showPlace", id }),
   }));
 

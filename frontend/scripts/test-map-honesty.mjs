@@ -154,8 +154,6 @@ check("the bridge carries route shapes", /pathParts\?: number\[\]\[\]\[\]/.test(
 // before it ever reached the map.
 check("the screen keeps places that have a shape but no point",
   /p\.lat !== null && p\.lng !== null\) \|\| p\.path_parts\?\.length/.test(explore), true);
-// Was `geometry: true` until the layer switches arrived; now it is asked for
-// only when something draws it. The check below covers the rest.
 
 // The button on a route opened directions to 0,0 — the Atlantic — for all 865.
 check("no place is given an invented position", /p\.lat \?\? 0/.test(explore), false);
@@ -213,11 +211,17 @@ check("shapes are only asked for with the trails",
 check("changing the choice redraws",
   /if \(viewRef\.current\) void onViewChanged\(viewRef\.current\)/.test(explore), true);
 
+// Opened on places nothing moves the map, and it only reported when moved.
+check("the map says where it looks without being moved",
+  /type: "ready" \}\);[\s\S]{0,300}reportView\(\);/.test(html), true);
+check("the old pins go with the old choice",
+  /setPlaceRows\(null\);\s*mapRef\.current\?\.setPlaces\(\[\]\);\s*\}, \[mode, placeGroup\]/.test(explore), true);
+
 // The list is what the map shows, and says so when it is not all there is.
 check("places have a list", /<PlaceResults/.test(explore), true);
 check("zoomed out it says how to see them", /zoomForPlaces/.test(explore), true);
 check("and an answer that was cut short is not passed off as complete",
-  /setPlacesCut\(rows\.length >= MAX_PLACES\)/.test(explore) && /explore-places-cut/.test(explore), true);
+  /setPlacesCut\(rows\.length >= MAX_PLACES && reach < view\.radiusKm\)/.test(explore) && /explore-places-cut/.test(explore), true);
 check("a row can point at its pin", /function showPlace\(id\)/.test(html), true);
 
 // Labels, in every language the app speaks.

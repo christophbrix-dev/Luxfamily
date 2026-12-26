@@ -117,7 +117,7 @@ export const STRINGS: Dict = {
   },
   runsUntil: { en: "Runs until", de: "Läuft bis", fr: "Jusqu'au" },
   startedOn: { en: "Started", de: "Begonnen am", fr: "Depuis le" },
-  // The map's own layer switches. Named after what the reader is looking for,
+  // What the map can show. Named after what the reader is looking for,
   // not after the data: "Wanderwege", not "hiking_route relations".
 
   // The accent picker. Named after things rather than after hues: "Meadow"
@@ -840,8 +840,8 @@ const LB_OVERRIDES: Record<string, string> = {
   searchEvents:          "Sich Eventer...",
   zoomForPlaces:         "Zoom méi no, fir Plazen ze gesinn.",
   zoomForTrails:         "Zoom méi no, fir Weeër ze gesinn.",
-  nearestPlaces:         "Du gesäis nëmmen déi nooste. Wiel eng Zort oder zoom méi no fir méi.",
-  nearestTrails:         "Du gesäis nëmmen déi nooste. Zoom méi no fir méi.",
+  nearestPlaces:         "Du gesäis nëmmen déi noosten. Wiel eng Zort oder zoom méi no fir méi.",
+  nearestTrails:         "Du gesäis nëmmen déi noosten. Zoom méi no fir méi.",
   placesFailed:          "Konnt net geluede ginn",
   noMatch:               "Näischt fonnt mat dëse Filteren.",
   resetFilters:          "Filteren zerécksetzen",

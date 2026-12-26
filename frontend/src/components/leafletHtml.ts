@@ -71,7 +71,6 @@ export const LEAFLET_HTML = `<!doctype html>
       font-style: italic;
       opacity: 0.85;
     }
-    /* Featured / sponsored variant */
     /* Places are square and events are round. They share their colours — a
        playground and a football match are both "active" — so the shape is what
        tells them apart. */
@@ -87,6 +86,7 @@ export const LEAFLET_HTML = `<!doctype html>
       font-size: 16px;
     }
 
+    /* Featured / sponsored variant */
     .wat-pin.featured {
       box-shadow: 0 0 0 3px #F59E0B;
     }
@@ -103,7 +103,9 @@ export const LEAFLET_HTML = `<!doctype html>
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      /* The white edge keeps it apart from the map in both modes: on the dark
+         tiles some of these colours are close to the ground by themselves. */
+      box-shadow: 0 0 0 2px #FFFFFF, 0 2px 6px rgba(15, 23, 42, 0.35);
     }
     .marker-cluster div { position: relative; }
     .marker-cluster-small div,
@@ -177,8 +179,8 @@ export const LEAFLET_HTML = `<!doctype html>
 
        Pulled down to a quarter, the tiles keep their structure — roads,
        rivers, the shape of a town — and lose the colour coding we have no use
-       for. What stays coloured is then only what we draw ourselves: the
-       accent for events, slate for places. That is the whole point of the
+       for. What stays coloured is then only what we draw ourselves, in
+       the colours of the activities. That is the whole point of the
        map, and before this it was competing with a nature reserve near Trier. */
     body.dark .leaflet-tile-pane {
       filter: invert(1) hue-rotate(180deg) saturate(0.25) brightness(0.86) contrast(0.85);
@@ -232,11 +234,10 @@ export const LEAFLET_HTML = `<!doctype html>
     });
     tiles.addTo(map);
 
-    function setAccent(accent, accentDark, soft) {
+    function setAccent(accent, soft) {
       const root = document.documentElement.style;
-      if (accent)     root.setProperty("--wat-accent", accent);
-      if (accentDark) root.setProperty("--wat-accent-dark", accentDark);
-      if (soft)       root.setProperty("--wat-soft", soft);
+      if (accent) root.setProperty("--wat-accent", accent);
+      if (soft)   root.setProperty("--wat-soft", soft);
     }
 
     function applyTheme(theme) {
@@ -624,11 +625,15 @@ export const LEAFLET_HTML = `<!doctype html>
         if (!Array.isArray(parts) || parts.length === 0) return;
         const lines = parts.filter((p) => Array.isArray(p) && p.length >= 2);
         if (!lines.length) return;
+        // A white bed under the line, for the same reason as around the pins.
+        routeLayer.addLayer(L.polyline(lines, {
+          color: "#FFFFFF", weight: 7, opacity: 0.75, interactive: false,
+        }));
         const line = L.polyline(lines, {
           color: place.colour,
           dashArray: place.dash || null,
           weight: 4,
-          opacity: 0.8,
+          opacity: 1,
           // A trail is wider than four pixels to tap, and a line is hard to hit.
           bubblingMouseEvents: false,
         });
@@ -763,9 +768,9 @@ export const LEAFLET_HTML = `<!doctype html>
         } else if (data.type === "setAccent") {
           // The map is its own document with its own stylesheet, so it cannot
           // read the app's palette. It is told, the same way it is told about
-          // light and dark — and the event pins follow the reader's colour
+          // light and dark — and its buttons follow the reader's colour
           // instead of staying emerald on a blue app.
-          setAccent(data.accent, data.accentDark, data.soft);
+          setAccent(data.accent, data.soft);
         } else if (data.type === "setTheme") {
           applyTheme(data.theme);
         }
@@ -780,6 +785,10 @@ export const LEAFLET_HTML = `<!doctype html>
 
     // Tell the host we're ready.
     postToHost({ type: "ready" });
+    // And where we are looking. It was only ever sent when the map moved, and
+    // opened on places nothing moves it: the screen waited for a view that
+    // never came, and said "loading" for good.
+    reportView();
   </script>
 </body>
 </html>
