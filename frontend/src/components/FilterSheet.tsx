@@ -12,15 +12,16 @@ import { onAccent, type Palette, radii, shadowFor, spacing } from "@/src/theme";
 // No indoor/outdoor here. In December 2026 all 807 upcoming events were stored
 // as plain "Event", so "Dobannen" answered with nothing, always. The
 // server still understands the question, for the day we know the answer.
+//
+// Nor wheelchair, sensory friendly or free parking, for the same reason: not
+// one event says so. "Rollstull" then answers "0", and a family reads that as
+// "nothing here is for us" when the truth is that nobody has told us.
 export type Filters = {
   age: string;
   category: string[];
   date: string;
   /** One of DISTANCE_OPTIONS. "Anywhere" by default — see below. */
   distance: string;
-  wheelchair: boolean;
-  sensoryFriendly: boolean;
-  freeParking: boolean;
 };
 
 export const DEFAULT_FILTERS: Filters = {
@@ -31,9 +32,6 @@ export const DEFAULT_FILTERS: Filters = {
   // raises a location prompt nobody asked for on first launch, or silently
   // shows an unfiltered list while a chip claims otherwise.
   distance: "Anywhere",
-  wheelchair: false,
-  sensoryFriendly: false,
-  freeParking: false,
 };
 
 type Props = {
@@ -174,26 +172,6 @@ export function FilterSheet({
             </View>
           ) : null}
 
-          <Section label={t("familyNeeds", lang)}>
-            <Chip
-              label={`♿ ${t("wheelchair", lang)}`}
-              active={filters.wheelchair}
-              onPress={() => onChange({ ...filters, wheelchair: !filters.wheelchair })}
-              testID="filter-wheelchair"
-            />
-            <Chip
-              label={`🧠 ${t("sensoryFriendly", lang)}`}
-              active={filters.sensoryFriendly}
-              onPress={() => onChange({ ...filters, sensoryFriendly: !filters.sensoryFriendly })}
-              testID="filter-sensory"
-            />
-            <Chip
-              label={`🅿️ ${t("freeParking", lang)}`}
-              active={filters.freeParking}
-              onPress={() => onChange({ ...filters, freeParking: !filters.freeParking })}
-              testID="filter-parking"
-            />
-          </Section>
         </ScrollView>
 
         <TouchableOpacity

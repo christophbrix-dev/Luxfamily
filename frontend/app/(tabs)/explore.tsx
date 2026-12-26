@@ -95,9 +95,6 @@ export default function Explore() {
     try {
       const rows = await api.publicEvents({
         category: filters.category,
-        wheelchair: filters.wheelchair,
-        sensory: filters.sensoryFriendly,
-        freeParking: filters.freeParking,
         ...ageWindow(filters.age),
         ...dateWindow(filters.date),
         ...radiusWindow(filters.distance, radiusFrom),
@@ -158,9 +155,6 @@ export default function Explore() {
     // cannot apply would put a number on the badge for a filter that narrows
     // nothing — which is precisely what the date chip used to do.
     (filters.distance !== "Anywhere" && coords ? 1 : 0) +
-    (filters.wheelchair ? 1 : 0) +
-    (filters.sensoryFriendly ? 1 : 0) +
-    (filters.freeParking ? 1 : 0) +
     (canton ? 1 : 0) +
     groups.length;
 

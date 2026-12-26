@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -25,7 +25,7 @@ import { activeFill, onAccent, radii, type Palette, shadowFor } from "@/src/them
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, ApiEventSummary } from "@/src/utils/api";
-import { needsToFilters, rankForProfile } from "@/src/utils/personalization";
+import { rankForProfile } from "@/src/utils/personalization";
 
 type EventGroup = { label: string; items: ApiEventSummary[]; kind?: "venue" | "dated" };
 
@@ -128,11 +128,6 @@ export default function EventsTab() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Family-needs filters (mirrors the Explore tab).
-  const [fWheelchair, setFWheelchair] = useState(false);
-  const [fSensory, setFSensory] = useState(false);
-  const [fFreeParking, setFFreeParking] = useState(false);
-
   // How far the list may reach. "Anywhere" by default: an agenda that silently
   // hides everything outside a radius nobody chose is worse than a long one.
   const [distance, setDistance] = useState<string>("Anywhere");
@@ -143,34 +138,14 @@ export default function EventsTab() {
   // user can flip it off with the "Show all" toggle at the top.
   const [personalizationOn, setPersonalizationOn] = useState(true);
 
-  // Auto-preselect chips from the onboarding profile — but only ONCE per
-  // profile change, and only on first mount after hydration. Using a ref
-  // guard so returning to the tab after the user manually cleared a chip
-  // does not re-check it against their will.
-  const appliedFor = useRef<string>("");
-  useEffect(() => {
-    if (!userProfile.persona || userProfile.persona === "skipped") return;
-    if (!personalizationOn) return;
-    const key = `${userProfile.persona}:${userProfile.needs.join("|")}`;
-    if (appliedFor.current === key) return;
-    appliedFor.current = key;
-    const preset = needsToFilters(userProfile);
-    setFWheelchair(preset.wheelchair);
-    setFSensory(preset.sensory);
-    setFFreeParking(preset.freeParking);
-  }, [userProfile, personalizationOn]);
-
-  // The three family-needs switches go to the server now. Personalisation
-  // still ranks here, and it ranks better for it: it used to order the first
-  // 200 events of a calendar that holds twice that, so "for you" meant "for
-  // you, out of whichever half arrived first".
+  // No wheelchair, sensory or parking switch: not one event carries that
+  // information, so each of them emptied the list. Worse, they were switched
+  // on by what a reader had said during onboarding — a family that ticked
+  // "wheelchair" there opened this tab on nothing, without touching a filter.
   const load = useCallback(async () => {
     try {
       setError(null);
       setEvents(await api.publicEvents({
-        wheelchair: fWheelchair,
-        sensory: fSensory,
-        freeParking: fFreeParking,
         // Narrows only. The server keeps the date in charge, so a concert in
         // three months two streets away does not climb over tomorrow's fete.
         ...radiusWindow(distance, coords),
@@ -179,7 +154,7 @@ export default function EventsTab() {
       setError(e instanceof Error ? e.message : "Failed to load events");
       setEvents([]);
     }
-  }, [fWheelchair, fSensory, fFreeParking, distance, coords]);
+  }, [distance, coords]);
 
   useEffect(() => {
     load();
@@ -191,8 +166,6 @@ export default function EventsTab() {
     setRefreshing(false);
   }, [load]);
 
-  // The server already applied the three switches, to the whole calendar.
-  //
   // Wrapped, because `events ?? []` is a new array on every render while
   // events is null, and the useMemo below lists it as a dependency — so the
   // ranking ran again on every render of a screen that had nothing to rank.
@@ -213,8 +186,7 @@ export default function EventsTab() {
   // it narrows nothing, and a badge that counts it would be claiming otherwise.
   const radiusApplies = distance !== "Anywhere" && coords !== null;
   const radiusIdle = needsLocation(distance, coords);
-  const activeFilterCount =
-    [fWheelchair, fSensory, fFreeParking, radiusApplies].filter(Boolean).length;
+  const activeFilterCount = radiusApplies ? 1 : 0;
   const hasProfile = !!userProfile.persona && userProfile.persona !== "skipped";
 
   return (
@@ -254,31 +226,10 @@ export default function EventsTab() {
               }}
             />
           ))}
-          <FilterChip
-            label={t("wheelchair", lang)}
-            icon="accessibility-outline"
-            active={fWheelchair}
-            onPress={() => setFWheelchair((v) => !v)}
-          />
-          <FilterChip
-            label={t("sensoryFriendly", lang)}
-            icon="ear-outline"
-            active={fSensory}
-            onPress={() => setFSensory((v) => !v)}
-          />
-          <FilterChip
-            label={t("freeParking", lang)}
-            icon="car-outline"
-            active={fFreeParking}
-            onPress={() => setFFreeParking((v) => !v)}
-          />
           {activeFilterCount > 0 && (
             <TouchableOpacity
               style={styles.clearChip}
               onPress={() => {
-                setFWheelchair(false);
-                setFSensory(false);
-                setFFreeParking(false);
                 setDistance("Anywhere");
               }}
               testID="events-clear-filters"
