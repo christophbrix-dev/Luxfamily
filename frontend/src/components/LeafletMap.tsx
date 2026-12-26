@@ -59,6 +59,8 @@ export type MapView = {
   zoom: number;
   /** Half the diagonal of the visible area. */
   radiusKm: number;
+  /** The app framed its markers; the reader has not touched the map since. */
+  framed?: boolean;
 };
 
 export type LeafletMapHandle = {
@@ -175,6 +177,7 @@ const LeafletMap = forwardRef<LeafletMapHandle, Props>(function LeafletMap(
       } else if (data.type === "viewChanged" && typeof data.zoom === "number") {
         handlers.current.onViewChanged?.({
           lat: data.lat, lng: data.lng, zoom: data.zoom, radiusKm: data.radiusKm,
+          framed: data.framed === true,
         });
       }
     } catch {

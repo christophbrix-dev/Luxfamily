@@ -20,6 +20,8 @@ export type View = {
   zoom: number;
   /** Half the diagonal of the visible area. */
   radiusKm: number;
+  /** The app framed its markers; the reader has not touched the map since. */
+  framed?: boolean;
 };
 
 /**
@@ -29,12 +31,13 @@ export type View = {
  * Luxembourg — the country is about 82 km tall and half a diagonal is less
  * than that. Filtering there would quietly drop Clervaux and Esch from a list
  * the reader has not narrowed in any way, which is the opposite of helpful.
- * From 10 upwards the reader has chosen a region, and the list follows.
+ * From 10 upwards the reader has chosen a region, and the list follows —
+ * unless it was the app that zoomed there to frame its own markers.
  */
 export const FOLLOW_FROM_ZOOM = 10;
 
 export function followsView(view: View | null): view is View {
-  return view !== null && view.zoom >= FOLLOW_FROM_ZOOM;
+  return view !== null && !view.framed && view.zoom >= FOLLOW_FROM_ZOOM;
 }
 
 /** Close enough to see one town and its neighbours, too far to see a street. */

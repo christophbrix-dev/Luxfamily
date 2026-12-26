@@ -281,7 +281,7 @@ for (const accent of ACCENTS) {
 // And the decision lives in one place, not in each screen that draws a pill.
 check("the active fill is a named decision", /export function activeFill\(/.test(theme), true);
 // Only the chip is left: the map screen lost its filled canton pills to a
-// picker, which marks its choice with primaryDark on primaryLight, measured above.
+// picker, which keeps the ordinary text colour and marks its choice with a tint.
 for (const file of ["src/components/Chip.tsx"]) {
   const text = readFileSync(file, "utf8");
   check(`${file} uses it`, /activeFill\(palette, /.test(text), true);

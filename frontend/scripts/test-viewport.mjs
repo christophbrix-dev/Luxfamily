@@ -129,7 +129,7 @@ check("the view is deliberately absent from that key",
 // "Clervaux 16" opened on "0 results": the map flew to the town, and the list
 // then dropped every event in the canton that was not beside it.
 check("a canton or a search is not cut down to the view",
-  /if \(!narrowed && followsView\(view\)/.test(screen), true);
+  /if \(by\.canton && !narrowed && followsView\(view\)/.test(screen), true);
 const town = { ...ESCH, zoom: TOWN_ZOOM, radiusKm: 8 };
 const country = { ...CITY, zoom: 9, radiusKm: 40 };
 const frame = (s) => shouldFrame({ changed: true, narrowed: false, centred: false, view: null, ...s });
@@ -140,6 +140,15 @@ check("events that finish loading do not pull the map off the reader's town",
   frame({ centred: true }), false);
 check("nor off a place they zoomed to", frame({ view: town }), false);
 check("and nothing moves when nothing changed", frame({ changed: false, narrowed: true }), false);
+
+// The app framing one match in Esch is not the reader choosing Esch. "Musek"
+// tapped after "Sport" was cut down to Esch, and never framed again.
+const byApp = { ...town, framed: true };
+check("the list does not follow a view the app chose", followsView(byApp), false);
+check("and the next choice is framed anew", frame({ view: byApp }), true);
+check("a touch on the map makes the view the reader's",
+  /addEventListener\(kind, \(\) => \{ framed = false; \}/.test(html), true);
+check("the bridge passes it on", /framed: data\.framed === true/.test(map), true);
 
 // A slow first answer must not overwrite a fast second one.
 check("only the newest request may write the list",

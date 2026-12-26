@@ -115,37 +115,18 @@ export default function Explore() {
     load();
   }, [load]);
 
-  // Count events per canton for the picker.
-  const cantonCounts = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const e of events ?? []) {
-      if (e.canton && inGroups(e.category, groups)) out[e.canton] = (out[e.canton] ?? 0) + 1;
-    }
-    return out;
-  }, [events, groups]);
-  const allCantonsCount = useMemo(
-    () => (events ?? []).filter((e) => inGroups(e.category, groups)).length,
-    [events, groups],
-  );
-
-  // And the other way round: each group counted within the chosen canton, so
-  // the number beside a choice is the number of events it leads to.
-  const inCanton = useMemo(
-    () => (events ?? []).filter((e) => !canton || e.canton === canton),
-    [events, canton],
-  );
-
-  // Filter by canton / query / filter-sheet selections.
-  const filtered = useMemo<ApiEventSummary[]>(() => {
-    if (!events) return [];
+  // Everything the server was not asked for: canton, group, search and view.
+  // The rest has already been applied to the whole calendar rather than to a
+  // page of it — including the date chip, which used to be drawn, counted in
+  // the badge, and then never applied to anything at all.
+  //
+  // One function for the list and for the numbers in both pickers, so a number
+  // beside a choice is the number of events that choice leads to.
+  const select = useCallback((by: { canton: boolean; groups: boolean }): ApiEventSummary[] => {
     const q = query.trim().toLowerCase();
-    return events.filter((e) => {
-      // Only the two the server was not asked for. Everything else has
-      // already been applied to the whole calendar rather than to a page of
-      // it — including the date chip, which used to be drawn, counted in the
-      // badge, and then never applied to anything at all.
-      if (canton && e.canton !== canton) return false;
-      if (!inGroups(e.category, groups)) return false;
+    return (events ?? []).filter((e) => {
+      if (by.canton && canton && e.canton !== canton) return false;
+      if (by.groups && !inGroups(e.category, groups)) return false;
       // What the map is showing. Zooming to Esch-sur-Alzette used to leave
       // Vianden at the top of the list — sixty kilometres away and nowhere on
       // the screen. Below FOLLOW_FROM_ZOOM nothing is dropped; see viewport.ts
@@ -153,8 +134,9 @@ export default function Explore() {
       //
       // Not with a canton or a search: "Clervaux 16" used to open on "0
       // results", because the map flew to the town and the list then dropped
-      // everything in the canton that was not beside it.
-      if (!narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
+      // everything in the canton that was not beside it. And not when counting
+      // the cantons, because choosing one leaves the view.
+      if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
       if (q) {
         const hay = `${pickLang(e.title, lang) ?? ""} ${pickLang(e.short, lang) ?? ""} ${e.town ?? ""} ${e.canton ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -162,6 +144,12 @@ export default function Explore() {
       return true;
     });
   }, [events, narrowed, canton, groups, query, lang, view]);
+
+  const filtered = useMemo(() => select({ canton: true, groups: true }), [select]);
+  const perCanton = useMemo(() => select({ canton: false, groups: true }), [select]);
+  const perGroup = useMemo(() => select({ canton: true, groups: false }), [select]);
+  /** Before the events are here a count is unknown, not zero. */
+  const count = (rows: ApiEventSummary[]) => (events === null ? "" : rows.length);
 
   const activeFilterCount =
     (filters.age !== "All" ? 1 : 0) +
@@ -420,9 +408,18 @@ export default function Explore() {
     mapRef.current?.focus(here.lat, here.lng, TOWN_ZOOM);
   }, [showCountry]);
 
+  // Home, and out of whatever was chosen before.
+  const leaveFor = useCallback((here: { lat: number; lng: number }) => {
+    goingHome.current = canton !== null || query !== "";
+    setCanton(null);
+    setQuery("");
+    goHome(here);
+  }, [canton, query, goHome]);
+
   // "Near me" was pressed and the device has not answered yet.
   const awaitingHome = useRef(false);
   const [answers, setAnswers] = useState(0);
+  const lastAnswer = useRef(0);
   const wentTo = useRef<{ lat: number; lng: number } | null>(null);
 
   // By itself, once, with a permission given earlier. The position can take a
@@ -442,22 +439,25 @@ export default function Explore() {
   }, [canton, query]);
 
   useEffect(() => {
-    if (answers === 0 || !awaitingHome.current) return;
+    // Once per answer. This also runs when a canton is cleared, and the answer
+    // to a second press must not be spent on that.
+    if (answers === lastAnswer.current) return;
+    lastAnswer.current = answers;
+    if (!awaitingHome.current) return;
     awaitingHome.current = false;
+    // Refused: nothing is taken away, the chosen canton stays.
+    if (!coords) return;
     // Already sent there from the last known position, unless they have moved.
-    if (coords && !(wentTo.current && distanceKm(wentTo.current, coords) < 2)) goHome(coords);
-  }, [answers, coords, goHome]);
+    if (!(wentTo.current && distanceKm(wentTo.current, coords) < 2)) leaveFor(coords);
+  }, [answers, coords, leaveFor]);
 
   const onNearMe = useCallback(async () => {
-    goingHome.current = canton !== null || query !== "";
-    setCanton(null);
-    setQuery("");
     awaitingHome.current = true;
     wentTo.current = coords;
-    if (coords) goHome(coords);
+    if (coords) leaveFor(coords);
     await requestLocation();
     setAnswers((n) => n + 1);
-  }, [canton, query, coords, goHome, requestLocation]);
+  }, [coords, leaveFor, requestLocation]);
 
   const onFilters = useCallback((next: Filters) => {
     setFilters(next);
@@ -639,7 +639,7 @@ export default function Explore() {
         {answers > 0 && locationStatus === "denied" ? (
           <Text style={styles.mapNote} testID="explore-no-position">{t("noPosition", lang)}</Text>
         ) : null}
-        {answers > 0 && coords && !nearLuxembourg(coords) ? (
+        {answers > 0 && !narrowed && coords && !nearLuxembourg(coords) ? (
           <Text style={styles.mapNote} testID="explore-abroad">{t("abroad", lang)}</Text>
         ) : null}
 
@@ -745,7 +745,7 @@ export default function Explore() {
                 testID={`explore-canton-${c ?? "all"}`}
               >
                 <Text style={[styles.spotRowTitle, { flex: 1 }]}>{c ?? t("allCantons", lang)}</Text>
-                <Text style={styles.cantonCount}>{c ? cantonCounts[c] ?? 0 : allCantonsCount}</Text>
+                <Text style={styles.cantonCount}>{count(c ? perCanton.filter((e) => e.canton === c) : perCanton)}</Text>
                 <Ionicons
                   name={canton === c ? "checkmark-circle" : "ellipse-outline"}
                   size={20}
@@ -777,7 +777,7 @@ export default function Explore() {
               testID="explore-group-all"
             >
               <Text style={[styles.spotRowTitle, { flex: 1 }]}>{t("allActivities", lang)}</Text>
-              <Text style={styles.cantonCount}>{inCanton.length}</Text>
+              <Text style={styles.cantonCount}>{count(perGroup)}</Text>
               <Ionicons
                 name={groups.length === 0 ? "checkmark-circle" : "ellipse-outline"}
                 size={22}
@@ -802,7 +802,7 @@ export default function Explore() {
                   </View>
                   <Text style={[styles.spotRowTitle, { flex: 1 }]}>{groupLabel(g)}</Text>
                   <Text style={styles.cantonCount}>
-                    {inCanton.filter((e) => inGroups(e.category, [g.id])).length}
+                    {count(perGroup.filter((e) => inGroups(e.category, [g.id])))}
                   </Text>
                   <Ionicons
                     name={on ? "checkmark-circle" : "ellipse-outline"}
@@ -1000,7 +1000,9 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   cantonBtnOn: { borderColor: palette.primary, backgroundColor: palette.primaryLight },
   cantonBtnTxt: { flex: 1, fontSize: 15, fontWeight: "700", color: palette.textPrimary },
   cantonCount: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
-  groupDot: { width: 34, height: 34, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  groupDot: { width: 34, height: 34, borderRadius: 999, alignItems: "center", justifyContent: "center",
+    // Four of the six are too dark to stand out from a dark sheet by themselves.
+    borderWidth: mode === "dark" ? 1.5 : 0, borderColor: palette.textSecondary },
   groupSign: { fontSize: 17 },
   sheetDone: {
     minHeight: 48, marginTop: 14, borderRadius: 999,

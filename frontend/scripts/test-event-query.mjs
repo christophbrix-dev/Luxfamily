@@ -136,7 +136,7 @@ check("and starts with a single question mark", full.startsWith("?") && !full.sl
 // counting is not filtering. Checking the file as a whole confused the two.
 const explore = readFileSync("app/(tabs)/explore.tsx", "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-const start = explore.indexOf("const filtered = useMemo");
+const start = explore.indexOf("const select = useCallback");
 const predicate = explore.slice(start, explore.indexOf("}, [", start));
 check("the predicate was found at all", start > 0 && predicate.length > 40, true);
 
