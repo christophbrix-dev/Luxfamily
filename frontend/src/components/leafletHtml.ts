@@ -449,6 +449,17 @@ export const LEAFLET_HTML = `<!doctype html>
 
     map.on("popupclose", clearApproxCircle);
 
+    // Who chose the view: the app by framing its markers, or the reader?
+    //
+    // The list follows a view the reader zoomed to. It must not follow one the
+    // app chose: "Sport" framed the one match in Esch, and "Musek" tapped next
+    // was then cut down to Esch and never framed again. Any touch on the map
+    // makes the view the reader's.
+    let framed = false;
+    for (const kind of ["pointerdown", "touchstart", "mousedown", "wheel", "keydown"]) {
+      map.getContainer().addEventListener(kind, () => { framed = false; }, { capture: true, passive: true });
+    }
+
     function setEvents(events, fit) {
       cluster.clearLayers();
       currentMarkers = [];
@@ -477,6 +488,7 @@ export const LEAFLET_HTML = `<!doctype html>
       });
       if (fit && valid.length > 0) {
         const bounds = L.latLngBounds(valid.map((e) => [e.lat, e.lng]));
+        framed = true;
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
       }
     }
@@ -589,6 +601,7 @@ export const LEAFLET_HTML = `<!doctype html>
           lat: c.lat,
           lng: c.lng,
           zoom: map.getZoom(),
+          framed: framed,
           // Half the diagonal, in kilometres — the radius that covers the view.
           radiusKm: b.getNorthWest().distanceTo(b.getSouthEast()) / 2000,
         });
@@ -624,11 +637,14 @@ export const LEAFLET_HTML = `<!doctype html>
         } else if (data.type === "setPlaces") {
           setPlaces(data.places || []);
         } else if (data.type === "focus") {
+          framed = false;   // the reader's own town: the list follows it
           map.flyTo([data.lat, data.lng], data.zoom ?? 15, { duration: 0.8 });
         } else if (data.type === "flyToCanton") {
           const c = CANTON_COORDS[data.canton];
+          framed = true;
           if (c) map.flyTo(c, 12, { duration: 0.8 });
         } else if (data.type === "flyToCountry") {
+          framed = true;
           map.flyTo([49.7867, 6.0938], 9, { duration: 0.6 });
         } else if (data.type === "setAccent") {
           // The map is its own document with its own stylesheet, so it cannot

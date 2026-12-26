@@ -17,7 +17,9 @@
 
 import { readFileSync } from "node:fs";
 
-import { FOLLOW_FROM_ZOOM, distanceKm, followsView, withinView } from "../src/utils/viewport.ts";
+import {
+  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, nearLuxembourg, shouldFrame, withinView,
+} from "../src/utils/viewport.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -79,7 +81,7 @@ check("the view is state, not only a ref",
   /const \[view, setView\] = useState<MapView \| null>\(null\)/.test(screen), true);
 check("and it is set when the map moves", /setView\(view\);/.test(screen), true);
 check("the filter recomputes when the view changes",
-  /\[events, canton, query, lang, view\]/.test(screen), true);
+  /\[events, narrowed, canton, groups, query, lang, view\]/.test(screen), true);
 check("the count says when it is following the map", /t\("inThisView", lang\)/.test(screen), true);
 
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
@@ -117,10 +119,55 @@ check("the handle defaults to not framing",
   /setEvents: \(events, fit = false\)/.test(map), true);
 
 check("the screen decides from what changed, and the view is not in the key",
-  /const fitKey = JSON\.stringify\(\[events\?\.length \?\? 0, canton, query, filters, layers\.events\]\)/
+  /const fitKey = JSON\.stringify\(\[events\?\.length \?\? 0, canton, groups, query, filters, layers\.events\]\)/
     .test(screen), true);
 check("the view is deliberately absent from that key",
   /const fitKey = JSON\.stringify\(\[[^\]]*view[^\]]*\]\)/.test(screen), false);
+
+// --- number, map and list say the same --------------------------------------
+//
+// "Clervaux 16" opened on "0 results": the map flew to the town, and the list
+// then dropped every event in the canton that was not beside it.
+check("a canton or a search is not cut down to the view",
+  /if \(by\.canton && !narrowed && followsView\(view\)/.test(screen), true);
+const town = { ...ESCH, zoom: TOWN_ZOOM, radiusKm: 8 };
+const country = { ...CITY, zoom: 9, radiusKm: 40 };
+const frame = (s) => shouldFrame({ changed: true, narrowed: false, centred: false, view: null, ...s });
+check("the first load is framed", frame({}), true);
+check("so is a filter changed at country zoom", frame({ view: country }), true);
+check("a canton is framed even from inside a town", frame({ narrowed: true, view: town, centred: true }), true);
+check("events that finish loading do not pull the map off the reader's town",
+  frame({ centred: true }), false);
+check("nor off a place they zoomed to", frame({ view: town }), false);
+check("and nothing moves when nothing changed", frame({ changed: false, narrowed: true }), false);
+
+// The app framing one match in Esch is not the reader choosing Esch. "Musek"
+// tapped after "Sport" was cut down to Esch, and never framed again.
+const byApp = { ...town, framed: true };
+check("the list does not follow a view the app chose", followsView(byApp), false);
+check("and the next choice is framed anew", frame({ view: byApp }), true);
+check("a touch on the map makes the view the reader's",
+  /addEventListener\(kind, \(\) => \{ framed = false; \}/.test(html), true);
+check("the bridge passes it on", /framed: data\.framed === true/.test(map), true);
+
+// A slow first answer must not overwrite a fast second one.
+check("only the newest request may write the list",
+  /if \(seq === loadSeq\.current\) setEvents\(rows\)/.test(screen), true);
+
+// --- opening on the reader's town -------------------------------------------
+check("a town view makes the list follow", followsView(town), true);
+check("Clervaux is home", nearLuxembourg(CLERVAUX), true);
+check("Trier, just over the border, still counts", nearLuxembourg({ lat: 49.7596, lng: 6.6439 }), true);
+check("Paris does not", nearLuxembourg({ lat: 48.8566, lng: 2.3522 }), false);
+// Asking happens in one place, behind the button. The filter sheet gets the
+// function handed over and calls it from its own button.
+check("the position is asked for in exactly one place",
+  (screen.match(/requestLocation\(\)/g) ?? []).length, 1);
+check("and that place is the near-me button",
+  /const onNearMe = useCallback\(async \(\) => \{(?:(?!\n {2}\},)[\s\S])*requestLocation\(\)/.test(screen), true);
+check("a radius is not cut down to the view either",
+  /const narrowed = [^;]*radiusFrom !== null;/.test(screen), true);
+check("a known town does not reload the calendar", /\}, \[filters, radiusFrom\]\);/.test(screen), true);
 
 console.log(failures === 0
   ? "  test-viewport: all checks passed"

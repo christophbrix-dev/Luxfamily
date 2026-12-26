@@ -20,6 +20,8 @@ export type View = {
   zoom: number;
   /** Half the diagonal of the visible area. */
   radiusKm: number;
+  /** The app framed its markers; the reader has not touched the map since. */
+  framed?: boolean;
 };
 
 /**
@@ -29,12 +31,41 @@ export type View = {
  * Luxembourg — the country is about 82 km tall and half a diagonal is less
  * than that. Filtering there would quietly drop Clervaux and Esch from a list
  * the reader has not narrowed in any way, which is the opposite of helpful.
- * From 10 upwards the reader has chosen a region, and the list follows.
+ * From 10 upwards the reader has chosen a region, and the list follows —
+ * unless it was the app that zoomed there to frame its own markers.
  */
 export const FOLLOW_FROM_ZOOM = 10;
 
 export function followsView(view: View | null): view is View {
-  return view !== null && view.zoom >= FOLLOW_FROM_ZOOM;
+  return view !== null && !view.framed && view.zoom >= FOLLOW_FROM_ZOOM;
+}
+
+/** Close enough to see one town and its neighbours, too far to see a street. */
+export const TOWN_ZOOM = 12;
+
+/**
+ * Is this position in or right beside Luxembourg?
+ *
+ * A box, not the border: somebody in Trier or Arlon is served better by the
+ * map around them than by nothing. Somebody on holiday in Spain is not — there
+ * is no event there, so the map stays on the country.
+ */
+export function nearLuxembourg(c: Coords): boolean {
+  return c.lat >= 49.4 && c.lat <= 50.25 && c.lng >= 5.65 && c.lng <= 6.7;
+}
+
+/**
+ * Should the map move to show all the markers it was just given?
+ *
+ * `narrowed` means a canton or a search is set. That is a question about the
+ * whole country, so its answer is always brought into the picture. Otherwise
+ * the reader's own view wins: a map they zoomed, or one that opened on their
+ * town, must not jump away because the events finished loading.
+ */
+export function shouldFrame(s: {
+  changed: boolean; narrowed: boolean; centred: boolean; view: View | null;
+}): boolean {
+  return s.changed && (s.narrowed || (!s.centred && !followsView(s.view)));
 }
 
 /**

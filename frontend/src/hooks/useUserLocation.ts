@@ -62,8 +62,20 @@ async function locate(interactive: boolean): Promise<void> {
     }
 
     publish({ coords: cache.coords, status: "loading" });
-    const pos = await Location.getLastKnownPositionAsync()
-      ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    // On a button press, where they are now: the last known position is still
+    // the town they left this morning. On its own the app takes the cheap one.
+    //
+    // `maximumAge` is for the browser alone, where expo would otherwise accept
+    // a position of any age.
+    const options = { accuracy: Location.Accuracy.Balanced, maximumAge: 60_000 };
+    const now = () => Location.getCurrentPositionAsync(options);
+    const last = () => Location.getLastKnownPositionAsync();
+    // Indoors a fix can take very long. After ten seconds the last known
+    // position is a better answer than a button that seems to do nothing.
+    const tooLong = () => new Promise<null>((done) => setTimeout(() => done(null), 10_000));
+    const pos = interactive
+      ? await Promise.race([now(), tooLong()]).catch(() => null) ?? await last()
+      : await last() ?? await now();
 
     publish({
       coords: pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null,

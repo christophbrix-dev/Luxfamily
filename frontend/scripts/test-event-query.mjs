@@ -136,7 +136,7 @@ check("and starts with a single question mark", full.startsWith("?") && !full.sl
 // counting is not filtering. Checking the file as a whole confused the two.
 const explore = readFileSync("app/(tabs)/explore.tsx", "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-const start = explore.indexOf("const filtered = useMemo");
+const start = explore.indexOf("const select = useCallback");
 const predicate = explore.slice(start, explore.indexOf("}, [", start));
 check("the predicate was found at all", start > 0 && predicate.length > 40, true);
 
@@ -167,7 +167,10 @@ for (const [screen, file] of [
   const src = readFileSync(file, "utf8");
 
   check(`${screen} hands the position to radiusWindow`,
-    /radiusWindow\(\s*(filters\.)?distance\s*,\s*coords\s*\)/.test(src), true);
+    /radiusWindow\(\s*(filters\.)?distance\s*,\s*coords\s*\)/.test(src)
+      // Explore passes it under a name that is null while no radius is set.
+      || (/const radiusFrom = filters\.distance !== "Anywhere" \? coords : null;/.test(src)
+        && /radiusWindow\(filters\.distance, radiusFrom\)/.test(src)), true);
 
   // A badge counting a radius that narrows nothing is the date-chip bug again.
   check(`${screen} counts a radius only when a position exists`,

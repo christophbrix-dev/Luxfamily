@@ -103,6 +103,11 @@ jobs:
       - name: Viewport
         run: yarn test-viewport
 
+      # A category in no activity group would make its events vanish as soon
+      # as a reader chooses any group.
+      - name: Event groups
+        run: yarn test-event-groups
+
       # Tapping an event has to open that event. Every way out of the explore
       # screen pushed /detail/{uuid}, which looks the id up with Number() in
       # eight hard-coded demo records — so it answered "Not found" for every
