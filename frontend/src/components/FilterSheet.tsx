@@ -9,8 +9,8 @@ import { t } from "@/src/i18n/strings";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor, spacing } from "@/src/theme";
 
-// No indoor/outdoor here. The sources do not say it: every event we hold is
-// stored as plain "Event", so "Dobannen" answered with nothing, always. The
+// No indoor/outdoor here. In December 2026 all 807 upcoming events were stored
+// as plain "Event", so "Dobannen" answered with nothing, always. The
 // server still understands the question, for the day we know the answer.
 export type Filters = {
   age: string;

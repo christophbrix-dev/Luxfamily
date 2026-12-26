@@ -153,7 +153,7 @@ check("but it still applies the canton, because the pill counts need it",
 check("and the search box, which would cost a request per keystroke",
   /hay\.includes\(q\)/.test(predicate), true);
 
-// No event says whether it is indoors, so a chip for it can only empty the list.
+// No upcoming event said whether it is indoors (December 2026), so a chip for it can only empty the list.
 check("the sheet does not offer indoor/outdoor",
   /filter-type|TYPE_OPTIONS/.test(readFileSync("src/components/FilterSheet.tsx", "utf8")), false);
 
