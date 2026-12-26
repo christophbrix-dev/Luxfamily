@@ -153,6 +153,17 @@ check("but it still applies the canton, because the pill counts need it",
 check("and the search box, which would cost a request per keystroke",
   /hay\.includes\(q\)/.test(predicate), true);
 
+// No upcoming event said whether it is indoors (December 2026), so a chip for it can only empty the list.
+check("the sheet does not offer indoor/outdoor",
+  /filter-type|TYPE_OPTIONS/.test(readFileSync("src/components/FilterSheet.tsx", "utf8")), false);
+// The same goes for these three, on both list screens. Onboarding even switched
+// them on by itself, and the events tab opened empty.
+for (const file of ["src/components/FilterSheet.tsx", "app/(tabs)/explore.tsx", "app/(tabs)/events.tsx"]) {
+  check(`${file} asks nothing the events cannot answer`,
+    /wheelchair[:,}]|sensory[:,}]|freeParking[:,}]|needsToFilters/i
+      .test(readFileSync(file, "utf8").replace(/^\s*\/\/.*$/gm, "")), false);
+}
+
 // --- the screens must not light a filter they cannot apply ---------------
 //
 // This is the lesson the date chip taught, written down. Both list screens now

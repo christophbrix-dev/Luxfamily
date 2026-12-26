@@ -189,6 +189,9 @@ export const LEAFLET_HTML = `<!doctype html>
       zoomControl: true,
       attributionControl: true,
       preferCanvas: true,
+      // Lines are four pixels wide and a thumb is not: ten more on either side
+      // still count as a hit.
+      renderer: L.canvas({ tolerance: 10 }),
     }).setView([49.7867, 6.0938], 9);
 
     // OpenStreetMap's own tiles, which need no key.
@@ -449,6 +452,36 @@ export const LEAFLET_HTML = `<!doctype html>
 
     map.on("popupclose", clearApproxCircle);
 
+    // Clear of the zoom buttons and of "near me", which lie over the top edge.
+    const POPUP = { autoPan: true, autoPanPaddingTopLeft: [10, 80] };
+
+    // The popup that is open, kept through a redraw.
+    //
+    // Opening one near the edge pans the map a little, a new view makes the
+    // host send new markers, and redrawing threw away the marker together with
+    // the popup it had just opened. To the reader the tap did nothing.
+    let openKey = null, openAt = null;
+    map.on("popupopen", (e) => { openKey = e.popup.watKey || null; openAt = e.popup.getLatLng(); });
+    map.on("popupclose", () => { openKey = null; });
+
+    // The marker whose popup is open stands by itself, outside the bubbles.
+    // Which markers share one depends on the order they arrive in, and that
+    // changes with every pan: inside a bubble a popup cannot stay open.
+    const openEvent = L.layerGroup().addTo(map);
+    const openPlace = L.layerGroup().addTo(map);
+
+    /** Run a redraw, then open the same popup again if its layer is still there. */
+    function keepingPopup(redraw) {
+      const key = openKey, at = openAt;
+      const drawn = redraw(key);
+      const layer = key && drawn.get(key);
+      if (!layer) return;                           // filtered out, or out of reach
+      const popup = layer.getPopup();
+      popup.options.autoPan = false;                // or it would start over
+      layer.openPopup(at);
+      popup.options.autoPan = true;
+    }
+
     // Who chose the view: the app by framing its markers, or the reader?
     //
     // The list follows a view the reader zoomed to. It must not follow one the
@@ -461,7 +494,13 @@ export const LEAFLET_HTML = `<!doctype html>
     }
 
     function setEvents(events, fit) {
+      keepingPopup((key) => drawEvents(events, fit, key));
+    }
+
+    function drawEvents(events, fit, key) {
+      const drawn = new Map();
       cluster.clearLayers();
+      openEvent.clearLayers();
       currentMarkers = [];
       clearApproxCircle();
       const valid = events.filter(
@@ -474,7 +513,9 @@ export const LEAFLET_HTML = `<!doctype html>
         // The cluster handler reads this back to tell the app which events
         // share the spot it was asked about.
         m.__watEventId = event.id;
-        m.bindPopup(makePopup(event), { autoPan: true });
+        m.bindPopup(makePopup(event), POPUP);
+        m.getPopup().watKey = "event:" + event.id;
+        drawn.set("event:" + event.id, m);
         m.on("popupopen", (e) => {
           const btn = e.popup._contentNode.querySelector(".popup-btn");
           if (btn) {
@@ -483,7 +524,7 @@ export const LEAFLET_HTML = `<!doctype html>
             });
           }
         });
-        cluster.addLayer(m);
+        (key === "event:" + event.id ? openEvent : cluster).addLayer(m);
         currentMarkers.push({ m, event });
       });
       if (fit && valid.length > 0) {
@@ -491,6 +532,7 @@ export const LEAFLET_HTML = `<!doctype html>
         framed = true;
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
       }
+      return drawn;
     }
 
     const PLACE_ICONS = {
@@ -537,7 +579,37 @@ export const LEAFLET_HTML = `<!doctype html>
     let routeColour = "#0284C7";
     let lastPlaces = null;
 
-    function setRoutes(places) {
+    /**
+     * The point of a trail nearest to where the reader tapped it.
+     *
+     * A route has no position of its own, and the button used to send 0,0 for
+     * all 865 of them: directions to the Atlantic. This one is really on the
+     * trail, and it is the part they were looking at.
+     *
+     * Measured against the line, not against its stored corners: the shapes are
+     * simplified, and on a straight stretch the next corner can be kilometres off.
+     */
+    function nearestOnRoute(lines, at) {
+      // A degree of longitude is shorter than one of latitude up here.
+      const k = Math.cos(at.lat * Math.PI / 180);
+      let best = null, bestDistance = Infinity;
+      lines.forEach((line) => {
+        for (let i = 1; i < line.length; i++) {
+          const a = line[i - 1], b = line[i];
+          const dy = b[0] - a[0], dx = (b[1] - a[1]) * k;
+          const length2 = dx * dx + dy * dy;
+          const along = length2 === 0 ? 0
+            : ((at.lat - a[0]) * dy + (at.lng - a[1]) * k * dx) / length2;
+          const s = Math.max(0, Math.min(1, along));
+          const point = [a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])];
+          const d = Math.hypot(at.lat - point[0], (at.lng - point[1]) * k);
+          if (d < bestDistance) { best = point; bestDistance = d; }
+        }
+      });
+      return best;
+    }
+
+    function setRoutes(places, drawn) {
       routeLayer.clearLayers();
       (places || []).forEach((place) => {
         const parts = place.pathParts;
@@ -551,12 +623,15 @@ export const LEAFLET_HTML = `<!doctype html>
           // A trail is wider than four pixels to tap, and a line is hard to hit.
           bubblingMouseEvents: false,
         });
-        line.bindPopup(placePopup(place), { autoPan: true });
+        line.bindPopup(placePopup(place), POPUP);
+        line.getPopup().watKey = "place:" + place.id;
+        drawn.set("place:" + place.id, line);
         line.on("popupopen", (e) => {
           const btn = e.popup._contentNode.querySelector(".popup-btn");
-          if (btn) {
+          const start = nearestOnRoute(lines, e.popup.getLatLng());
+          if (btn && start) {
             btn.addEventListener("click", () => {
-              postToHost({ type: "placeTap", id: place.id, lat: place.lat, lng: place.lng });
+              postToHost({ type: "placeTap", id: place.id, lat: start[0], lng: start[1] });
             });
           }
         });
@@ -565,9 +640,15 @@ export const LEAFLET_HTML = `<!doctype html>
     }
 
     function setPlaces(places) {
+      keepingPopup((key) => drawPlaces(places, key));
+    }
+
+    function drawPlaces(places, key) {
+      const drawn = new Map();
       lastPlaces = places;
       placeCluster.clearLayers();
-      setRoutes((places || []).filter((p) => Array.isArray(p.pathParts) && p.pathParts.length));
+      openPlace.clearLayers();
+      setRoutes((places || []).filter((p) => Array.isArray(p.pathParts) && p.pathParts.length), drawn);
       (places || []).forEach((place) => {
         // A route is a line and was drawn above; a pin for it would be the
         // invented point this whole change exists to avoid.
@@ -575,7 +656,9 @@ export const LEAFLET_HTML = `<!doctype html>
         if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
         if (place.lat === 0 && place.lng === 0) return;
         const m = L.marker([place.lat, place.lng], { icon: placeIcon(place) });
-        m.bindPopup(placePopup(place), { autoPan: true });
+        m.bindPopup(placePopup(place), POPUP);
+        m.getPopup().watKey = "place:" + place.id;
+        drawn.set("place:" + place.id, m);
         m.on("popupopen", (e) => {
           const btn = e.popup._contentNode.querySelector(".popup-btn");
           if (btn) {
@@ -584,8 +667,9 @@ export const LEAFLET_HTML = `<!doctype html>
             });
           }
         });
-        placeCluster.addLayer(m);
+        (key === "place:" + place.id ? openPlace : placeCluster).addLayer(m);
       });
+      return drawn;
     }
 
     // The host decides which places to ask for, so it needs to know what is on

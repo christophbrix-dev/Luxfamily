@@ -1,6 +1,6 @@
 /**
- * Personalization helpers — translate an onboarding UserProfile into
- * Events-tab filters and a per-event relevance score.
+ * Personalization helpers — translate an onboarding UserProfile into a
+ * per-event relevance score. It ranks, and never hides an event.
  *
  * Keep this file pure and side-effect free so it's easy to unit-test.
  */
@@ -34,32 +34,6 @@ export const INTEREST_TO_CATEGORY: Record<string, string[]> = {
   wellness:     ["Wellness"],
   shopping:     ["Shopping"],
 };
-
-/**
- * Which family-need filter chip IDs should be auto-activated for a given
- * onboarding profile? Mirrors the state fields on the Events tab.
- */
-export type FilterState = {
-  wheelchair: boolean;
-  sensory: boolean;
-  freeParking: boolean;
-};
-
-const NEED_TO_FILTER: Record<string, keyof FilterState> = {
-  wheelchair:    "wheelchair",
-  sensory:       "sensory",
-  free_parking:  "freeParking",
-};
-
-export function needsToFilters(profile: UserProfile): FilterState {
-  const out: FilterState = { wheelchair: false, sensory: false, freeParking: false };
-  if (!profile.persona || profile.persona === "skipped") return out;
-  for (const n of profile.needs) {
-    const key = NEED_TO_FILTER[n];
-    if (key) out[key] = true;
-  }
-  return out;
-}
 
 /**
  * How well does one event match the user's stated interests? Returns 0 when

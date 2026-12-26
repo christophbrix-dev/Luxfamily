@@ -159,6 +159,34 @@ check("the screen keeps places that have a shape but no point",
 check("and asks the server for the shapes when they are drawn",
   /geometry: wantsRoutes/.test(explore), true);
 
+// The button on a route opened directions to 0,0 — the Atlantic — for all 865.
+check("no place is given an invented position", /p\.lat \?\? 0/.test(explore), false);
+check("a route opens at a point that is on it",
+  /const start = nearestOnRoute\(lines, e\.popup\.getLatLng\(\)\)/.test(html)
+  && /lat: start\[0\], lng: start\[1\]/.test(html), true);
+check("and the bridge refuses a tap without a position",
+  /"placeTap" && data\.id\s*&& typeof data\.lat === "number"/.test(bridge), true);
+
+// Opening a popup pans the map, the pan fetches new places, and drawing those
+// removed the popup again: a tap on a trail near the edge did nothing at all.
+check("a redraw keeps the open popup",
+  /keepingPopup\(\(key\) => drawPlaces\(places, key\)\)/.test(html)
+  && /keepingPopup\(\(key\) => drawEvents\(events, fit, key\)\)/.test(html), true);
+
+check("and its marker is kept out of the bubbles, where it could not stay open",
+  /\? openPlace : placeCluster\)\.addLayer/.test(html) && /\? openEvent : cluster\)\.addLayer/.test(html), true);
+
+// The function itself, run rather than read.
+const source = html.slice(html.indexOf("function nearestOnRoute"), html.indexOf("function setRoutes"));
+const nearest = new Function(`${source}; return nearestOnRoute;`)();
+const trail = [[[49.6, 6.1], [49.7, 6.2]], [[49.8, 6.4], [49.9, 6.5]]];
+check("the nearest point is found on any part of the trail",
+  nearest(trail, { lat: 49.79, lng: 6.39 }).join(), "49.8,6.4");
+// Tapped in the middle of a straight stretch, the corners are 2 km away.
+check("and between two corners, not only at them",
+  nearest([[[49.6, 6.07], [49.6, 6.13]]], { lat: 49.601, lng: 6.1 }).map((n) => n.toFixed(4)).join(),
+  "49.6000,6.1000");
+
 // Route shapes were 70 KB of a 331 KB answer for 39 rows out of 300. Only the
 // map draws them, so only the map should pay for them.
 const api = readFileSync("src/utils/api.ts", "utf8");

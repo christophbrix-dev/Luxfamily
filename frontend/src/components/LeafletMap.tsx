@@ -36,8 +36,9 @@ export type MapEvent = {
 /** One OpenStreetMap place as the map needs it. */
 export type MapPlace = {
   id: string;
-  lat: number;
-  lng: number;
+  /** Null for a route, which has a shape and no position. */
+  lat: number | null;
+  lng: number | null;
   name: string;
   group?: string;
   kindLabel?: string;
@@ -172,7 +173,8 @@ const LeafletMap = forwardRef<LeafletMapHandle, Props>(function LeafletMap(
       } else if (data.type === "clusterTap" && Array.isArray(data.ids)) {
         const ids = data.ids.filter((id: unknown): id is string => typeof id === "string");
         if (ids.length > 0) handlers.current.onClusterTap?.(ids);
-      } else if (data.type === "placeTap" && data.id) {
+      } else if (data.type === "placeTap" && data.id
+        && typeof data.lat === "number" && typeof data.lng === "number") {
         handlers.current.onPlaceTap?.(data.id, data.lat, data.lng);
       } else if (data.type === "viewChanged" && typeof data.zoom === "number") {
         handlers.current.onViewChanged?.({
