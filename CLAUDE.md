@@ -66,5 +66,8 @@ Zustand von Crawler und Daten, nur lesend: `healthcheck.py`.
 
 - `code-pruefer`: vor dem Push über die Änderungen des Branches schauen lassen.
 - `daten-pruefer`: vor jedem `--write` Stichproben gegen die Originalseiten prüfen lassen.
+- `eltern-designer`: schaut als Elternpaar auf die Bedienung und schlägt Verbesserungen
+  vor. Seine Befunde und Ideen dem Besitzer **jedes Mal vollständig zeigen** und dann
+  warten. Nichts davon bauen, bevor er zu genau diesem Vorschlag Ja gesagt hat.
 
-Beide berichten nur. Ihre Funde selbst nachprüfen, bevor etwas geändert wird.
+Alle berichten nur. Ihre Funde selbst nachprüfen, bevor etwas geändert wird.
