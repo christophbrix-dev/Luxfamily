@@ -4,8 +4,9 @@
 
 import { readFileSync } from "node:fs";
 
+import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
 import { whenLabel } from "../src/utils/eventDates.ts";
-import { HOME_CHIPS, homePicks, isForKids, weekend } from "../src/utils/homePicks.ts";
+import { agesText, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -19,7 +20,7 @@ function check(name, actual, expected) {
 const TODAY = "2026-12-22"; // a Tuesday
 const same = (v) => ({ de: v, fr: v, en: v });
 const event = (title, startDate, over = {}) => ({
-  title: same(title), short: same(""), startDate, category: ["Culture"], ageStated: false, ageMax: 99, ...over,
+  title: same(title), short: same(""), startDate, category: ["Culture"], ageStated: false, ageMin: 0, ageMax: 99, ...over,
 });
 const photo = (url) => Boolean(url);
 const picks = (all, chip = "All", count) => homePicks(all, chip, TODAY, photo, count).map((p) => p.title.de);
@@ -38,6 +39,40 @@ check("nothing that was called off",
   picks([event("Kannertheater", TODAY, { status: "cancelled" })]), []);
 check("not next month", picks([event("Kannertheater", "2027-01-20")]), []);
 check("an entry without a day is no suggestion", picks([event("Kannertheater", undefined)]), []);
+
+// --- the answers from the onboarding ----------------------------------------
+const forAges = (all, ages, count) => homePicks(all, "All", TODAY, photo, count, ages).map((p) => p.title.de);
+const baby = kidsAges("family", ["0-3"]), none = kidsAges("couple", []);
+check("a family's ages", kidsAges("family", ["9-14", "0-3"]), [[0, 3], [9, 14]]);
+check("teenagers", kidsAges("family", ["15+"]), [[15, 18]]);
+check("no children", none, []);
+check("skipped is not the same as none", [kidsAges("skipped", []), kidsAges(null, []), kidsAges("family", [])], [null, null, null]);
+for (const [groups, text] of [[["0-3"], "0-3"], [["0-3", "4-8"], "0-8"], [["0-3", "9-14"], "0-3, 9-14"], [["15+", "9-14"], "9+"], [["0-3", "4-8", "9-14", "15+"], "0-18"]]) {
+  check(`${groups} in words`, agesText(kidsAges("family", groups)), text);
+}
+const fromFour = event("Kannertheater", TODAY, { ageStated: true, ageMin: 4, ageMax: 99 });
+check("from 4 is nothing for a baby", forAges([fromFour], baby), []);
+check("but it is for a brother of five", forAges([fromFour], kidsAges("family", ["0-3", "4-8"])), ["Kannertheater"]);
+check("nobody asked, nothing dropped", forAges([fromFour], null), ["Kannertheater"]);
+check("a house's standing rule only moves it back",
+  forAges([event("Kannerconcert", TODAY, { ageMin: 6 }), event("Kannertheater", "2026-12-23")], baby, 1), ["Kannertheater"]);
+check("and does not drop it", forAges([event("Kannerconcert", TODAY, { ageMin: 6 })], baby), ["Kannerconcert"]);
+const both = [event("Concert", TODAY), event("Kannertheater", "2026-12-23")];
+check("without children the sooner one wins", forAges(both, none, 1), ["Concert"]);
+check("with a teenager too", forAges(both, kidsAges("family", ["15+"]), 1), ["Concert"]);
+check("with a small child it does not", forAges(both, baby, 1), ["Kannertheater"]);
+check("from 9 on", [["9-14", "15+"], ["0-3", "15+"], ["0-3"]].map((g) => openFrom(kidsAges("family", g))), [9, null, null]);
+check("a tourist was not asked", [kidsAges("tourist", []), kidsAges("senior", [])], [null, null]);
+check("nearby goes by the same rule", [notRuledOut(fromFour, baby), notRuledOut(fromFour, null)], [false, true]);
+
+const preset = (id) => PERSONAS.find((p) => p.id === id).defaultInterests;
+check("interests ticked in advance change with the persona",
+  interestsFor("couple", "family", [...preset("family")].reverse()), preset("couple"));
+check("interests somebody chose stay", interestsFor("couple", "family", ["animals"]), ["animals"]);
+check("the first choice fills them in", interestsFor("family", null, []), preset("family"));
+const code = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+check("changing the answers does not clear them first",
+  /resetOnboarding/.test(code("app/(tabs)/profile.tsx") + code("app/(tabs)/home.tsx") + code("src/contexts/AppContext.tsx")), false);
 
 // --- every chip can find something -------------------------------------------
 const list = [

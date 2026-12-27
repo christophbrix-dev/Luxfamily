@@ -49,7 +49,7 @@ export const PERSONAS: Persona[] = [
       en: "Family with kids",
       de: "Familie mit Kindern",
       fr: "Famille avec enfants",
-      lb: "Familie mit Kindern",
+      lb: "Famill mat Kanner",
       pt: "Família com crianças",
     },
     descriptions: {
@@ -68,7 +68,7 @@ export const PERSONAS: Persona[] = [
       en: "Young adult",
       de: "Junger Erwachsener",
       fr: "Jeune adulte",
-      lb: "Junger Erwachsener",
+      lb: "Jonken Erwuessenen",
       pt: "Jovem adulto",
     },
     descriptions: {
@@ -87,7 +87,7 @@ export const PERSONAS: Persona[] = [
       en: "Couple / Date nights",
       de: "Paar / Date-Nights",
       fr: "En couple / Soirées",
-      lb: "Paar / Date-Nights",
+      lb: "Koppel / Owend zu zwee",
       pt: "Casal / Saídas a dois",
     },
     descriptions: {
@@ -106,7 +106,7 @@ export const PERSONAS: Persona[] = [
       en: "Senior / Quiet-seeker",
       de: "Senior / Ruhesucher",
       fr: "Senior / Amateur de calme",
-      lb: "Senior / Ruhesucher",
+      lb: "Senior / Gär roueg",
       pt: "Sénior / Quem procura sossego",
     },
     descriptions: {
@@ -125,7 +125,7 @@ export const PERSONAS: Persona[] = [
       en: "Tourist / Short visit",
       de: "Tourist / Kurzbesuch",
       fr: "Touriste / Court séjour",
-      lb: "Tourist / Kurzbesuch",
+      lb: "Tourist / Kuerze Besuch",
       pt: "Turista / Visita curta",
     },
     descriptions: {
@@ -491,3 +491,13 @@ export const ONBOARDING_COPY = {
       pt: "Ver eventos",
     },
 } as const satisfies Record<string, LocalizedString>;
+
+/**
+ * The interests after switching from one persona to another. Those ticked in
+ * advance go with the persona; those somebody chose themselves stay.
+ */
+export function interestsFor(next: PersonaId, before: PersonaId | null, now: string[]): string[] {
+  const preset = (id: PersonaId | null) => PERSONAS.find((p) => p.id === id)?.defaultInterests ?? [];
+  const untouched = [...now].sort().join() === [...preset(before)].sort().join();
+  return untouched || now.length === 0 ? preset(next) : now;
+}

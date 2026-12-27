@@ -29,7 +29,7 @@ const LANGS: { code: Lang; label: string; flag: string }[] = [
 
 export default function Profile() {
   const router = useRouter();
-  const { lang, setLang, user, signOutUser, forgetEverything, bookings, saved, theme, setTheme, userProfile, resetOnboarding } = useApp();
+  const { lang, setLang, user, signOutUser, forgetEverything, bookings, saved, theme, setTheme, userProfile } = useApp();
   // Without an account there is nothing to sign out of and none to delete, only
   // what is stored on this phone. The words say which of the two it is.
   const guest = !user || user.guest === true;
@@ -134,10 +134,7 @@ export default function Profile() {
         <View style={styles.settingsCard}>
           <TouchableOpacity
             style={styles.settingsRow}
-            onPress={() => {
-              resetOnboarding();
-              router.push("/onboarding");
-            }}
+            onPress={() => router.push({ pathname: "/onboarding", params: { edit: "persona" } })}
             testID="profile-row-personalization"
           >
             <View style={styles.settingsIcon}>

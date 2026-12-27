@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   Pressable,
@@ -19,6 +19,7 @@ import {
   INTEREST_TAGS,
   NEED_TAGS,
   ONBOARDING_COPY,
+  interestsFor,
   PERSONAS,
   type PersonaId,
 } from "@/src/data/onboarding";
@@ -31,19 +32,36 @@ import { onAccent, type Palette, shadowFor } from "@/src/theme";
 
 type Step = "welcome" | "persona" | "ages" | "interests" | "needs" | "cantons" | "budget" | "colour" | "done";
 
+/**
+ * `?edit=persona` or `?edit=ages` opens it to change answers already given:
+ * they are filled in, and no answer is written until "Save" (the colour is not
+ * an answer: it changes the app at once, wherever it is picked). It used to clear
+ * them on the way in, so looking and turning back cost the reader everything.
+ */
 export default function OnboardingScreen() {
+  const { ready, userProfile } = useApp();
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  // Opened directly, the stored answers arrive a moment later. Started without
+  // them, the form would be empty and "Save" would write that.
+  if (!ready) return null;
+  const from = userProfile.persona && userProfile.persona !== "skipped" ? userProfile : null;
+  const start = edit === "ages" && from?.persona === "family" ? "ages" : edit ? "persona" : "welcome";
+  return <Wizard editing={!!edit} start={start} from={edit ? from : null} />;
+}
+
+function Wizard({ editing, start, from }: { editing: boolean; start: Step; from: UserProfile | null }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { lang, setUserProfile, markOnboarded } = useApp();
 
-  const [step, setStep] = useState<Step>("welcome");
-  const [persona, setPersona] = useState<PersonaId | null>(null);
-  const [childAges, setChildAges] = useState<string[]>([]);
-  const [interests, setInterests] = useState<string[]>([]);
-  const [needs, setNeeds] = useState<string[]>([]);
-  const [preferredCantons, setPreferredCantons] = useState<string[]>([]);
-  const [budget, setBudget] = useState<string>("");
+  const [step, setStep] = useState<Step>(start);
+  const [persona, setPersona] = useState<PersonaId | null>(from?.persona ?? null);
+  const [childAges, setChildAges] = useState<string[]>(from?.childAgeGroups ?? []);
+  const [interests, setInterests] = useState<string[]>(from?.interests ?? []);
+  const [needs, setNeeds] = useState<string[]>(from?.needs ?? []);
+  const [preferredCantons, setPreferredCantons] = useState<string[]>(from?.preferredCantons ?? []);
+  const [budget, setBudget] = useState<string>(from?.budget ?? "");
 
   const selectedPersona = PERSONAS.find((p) => p.id === persona);
 
@@ -61,32 +79,39 @@ export default function OnboardingScreen() {
     if (next) setStep(next);
   }, [stepOrder, currentStepIdx]);
 
+  const leave = useCallback(() => {
+    if (editing && router.canGoBack()) router.back();
+    else router.replace("/");
+  }, [editing, router]);
+
   const goBack = useCallback(() => {
+    // The greeting is not part of changing an answer: from here it is "never mind".
+    if (editing && step === "persona") return leave();
     const prev = stepOrder[currentStepIdx - 1];
     if (prev) setStep(prev);
-  }, [stepOrder, currentStepIdx]);
+  }, [stepOrder, currentStepIdx, editing, step, leave]);
 
   const persistAndExit = useCallback(
     (profile: UserProfile) => {
       setUserProfile(profile);
       markOnboarded();
-      router.replace("/");
+      leave();
     },
-    [setUserProfile, markOnboarded, router],
+    [setUserProfile, markOnboarded, leave],
   );
 
   const finish = useCallback(() => {
     if (!persona) return;
     persistAndExit({
       persona,
-      childAgeGroups: childAges,
+      childAgeGroups: selectedPersona?.askChildAges ? childAges : [],
       interests,
       needs,
       preferredCantons,
       budget,
       completedAt: Date.now(),
     });
-  }, [persona, childAges, interests, needs, preferredCantons, budget, persistAndExit]);
+  }, [persona, selectedPersona, childAges, interests, needs, preferredCantons, budget, persistAndExit]);
 
   // An in-app dialog, not Alert.alert and not the browser's confirm(). The
   // first opened nothing on the web (react-native-web ships Alert as an empty
@@ -110,12 +135,13 @@ export default function OnboardingScreen() {
 
   // Prefill interests when persona changes (nice UX).
   const onPickPersona = useCallback((id: PersonaId) => {
+    if (id === persona) return;
     setPersona(id);
-    const preset = PERSONAS.find((p) => p.id === id);
-    setInterests(preset?.defaultInterests ?? []);
-    // clear ages if not a family
-    if (!preset?.askChildAges) setChildAges([]);
-  }, []);
+    setInterests((now) => interestsFor(id, persona, now));
+  }, [persona]);
+
+  // Enough to be worth keeping; the later questions may stay as they are.
+  const canSave = !!persona && (!selectedPersona?.askChildAges || childAges.length > 0);
 
   const toggle = (arr: string[], id: string): string[] =>
     arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id];
@@ -154,8 +180,14 @@ export default function OnboardingScreen() {
       {/* Top bar */}
       <View style={styles.topBar}>
         {step !== "welcome" && step !== "done" ? (
-          <TouchableOpacity onPress={goBack} hitSlop={12} testID="onb-back">
-            <Ionicons name="chevron-back" size={22} color={palette.textPrimary} />
+          <TouchableOpacity
+            onPress={goBack}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={editing && step === "persona" ? t("cancel", lang) : t("back", lang)}
+            testID="onb-back"
+          >
+            <Ionicons name={editing && step === "persona" ? "close" : "chevron-back"} size={22} color={palette.textPrimary} />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 22 }} />
@@ -178,7 +210,18 @@ export default function OnboardingScreen() {
           <View />
         )}
 
-        {step !== "done" ? (
+        {editing && step !== "done" ? (
+          <TouchableOpacity
+            onPress={finish}
+            disabled={!canSave}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave }}
+            testID="onb-save"
+          >
+            <Text style={[styles.saveTxt, !canSave && { color: palette.textMuted }]}>{t("save", lang)}</Text>
+          </TouchableOpacity>
+        ) : step !== "done" ? (
           <TouchableOpacity onPress={() => setAskingToSkip(true)} hitSlop={12} testID="onb-skip">
             <Text style={styles.skipTxt}>{pickLang(ONBOARDING_COPY.skip, lang)}</Text>
           </TouchableOpacity>
@@ -422,7 +465,7 @@ export default function OnboardingScreen() {
                 icon={selectedPersona?.icon ?? "person-outline"}
                 label={pickLang(selectedPersona?.labels, lang) ?? ""}
               />
-              {childAges.length > 0 && (
+              {selectedPersona?.askChildAges && childAges.length > 0 && (
                 <SummaryRow
                   icon="happy-outline"
                   label={childAges.join(" · ")}
@@ -521,6 +564,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     paddingVertical: 8,
     minHeight: 44,
   },
+  saveTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   skipTxt: { fontSize: 14, fontWeight: "600", color: palette.textSecondary },
   dots: { flexDirection: "row", gap: 6 },
   dot: {
