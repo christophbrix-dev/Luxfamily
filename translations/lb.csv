@@ -66,8 +66,6 @@ fertig,1 Oberfläche,events,"Knöpfe, Titel, Menüs",Events,Events,Événements,
 fertig,1 Oberfläche,itineraries,"Knöpfe, Titel, Menüs",Itineraries,Routen,Itinéraires,Wanderungen
 fertig,1 Oberfläche,thisWeekend,"Knöpfe, Titel, Menüs",This weekend,Dieses Wochenende,Ce week-end,Dëst Weekend
 fertig,1 Oberfläche,next7Days,"Knöpfe, Titel, Menüs",Next 7 days,Nächste 7 Tage,7 prochains jours,Nächst 7 Deeg
-fertig,1 Oberfläche,myAccount,"Knöpfe, Titel, Menüs",My account,Mein Konto,Mon compte,Mäi Kont
-fertig,1 Oberfläche,familyInLuxembourg,"Knöpfe, Titel, Menüs",Family in Luxembourg,Familie in Luxemburg,Famille au Luxembourg,Famill zu Lëtzebuerg
 fertig,1 Oberfläche,preferencesFilters,"Knöpfe, Titel, Menüs",Preferences & filters,Einstellungen & Filter,Préférences & filtres,Astellungen & Filter
 fertig,1 Oberfläche,savedInterests,"Knöpfe, Titel, Menüs",Saved interests,Gespeicherte Interessen,Centres d'intérêt,Gespäichert Interessen
 fertig,1 Oberfläche,language,"Knöpfe, Titel, Menüs",Language,Sprache,Langue,Sprooch
@@ -91,11 +89,6 @@ fertig,1 Oberfläche,bookingConfirmed,"Knöpfe, Titel, Menüs",Booking confirmed
 fertig,1 Oberfläche,bookingConfirmedSub,"Knöpfe, Titel, Menüs",We have sent the details to your email.,Wir haben die Details an deine E-Mail gesendet.,Nous avons envoyé les détails par email.,Mir hu d'Detailer un deng E-Mail geschéckt.
 fertig,1 Oberfläche,backToHome,"Knöpfe, Titel, Menüs",Back to home,Zurück zum Start,Retour à l'accueil,Zréck op de Start
 fertig,1 Oberfläche,signIn,"Knöpfe, Titel, Menüs",Sign in,Anmelden,Se connecter,Aloggen
-fertig,1 Oberfläche,createAccount,"Knöpfe, Titel, Menüs",Create account,Konto erstellen,Créer un compte,Kont uleeën
-fertig,1 Oberfläche,password,"Knöpfe, Titel, Menüs",Password,Passwort,Mot de passe,Passwuert
-fertig,1 Oberfläche,yourName,"Knöpfe, Titel, Menüs",Your name,Dein Name,Votre nom,Däin Numm
-fertig,1 Oberfläche,continueWithEmail,"Knöpfe, Titel, Menüs",Continue with email,Mit E-Mail fortfahren,Continuer avec email,Mat E-Mail weider
-fertig,1 Oberfläche,skip,"Knöpfe, Titel, Menüs",Continue as guest,Als Gast fortfahren,Continuer en invité,Als Gaascht weider
 fertig,1 Oberfläche,welcomeTitle,"Knöpfe, Titel, Menüs",What to do in Luxembourg?,Was in Luxemburg unternehmen?,Quoi faire au Luxembourg ?,Wat maachen zu Lëtzebuerg?
 fertig,1 Oberfläche,welcomeSub,"Knöpfe, Titel, Menüs","Discover places, events and workshops — matched to who you are.","Entdecke Orte, Events und Workshops — abgestimmt auf dich.",Découvrez lieux et événements adaptés à vos envies.,"Entdeck Plazen, Eventer a Workshops — op dech ofgestëmmt."
 fertig,1 Oberfläche,noResults,"Knöpfe, Titel, Menüs",No results,Keine Ergebnisse,Aucun résultat,Keng Resultater

@@ -17,6 +17,7 @@ import {
   readWebCallbackSessionId,
   cleanWebCallbackUrl,
   finalizeGoogleLogin,
+  sessionStorage as googleSession,
   startGoogleLogin,
 } from "@/src/utils/googleAuth";
 
@@ -30,6 +31,16 @@ const THEME_KEY = "lux.theme";
 const ACCENT_KEY = "lux.accent";
 const PROFILE_KEY = "lux.profile";
 const ONBOARDED_KEY = "lux.onboarded";
+
+/**
+ * What belongs to the person and goes with them. scripts/test-forget.mjs reads
+ * every "lux." key in the app and fails if one is neither here nor excused.
+ */
+const PERSONAL_KEYS = [
+  SAVED_KEY, USER_KEY, BOOKINGS_KEY, PREFS_KEY, THEME_KEY, ACCENT_KEY, PROFILE_KEY, ONBOARDED_KEY,
+  "lux.map.mode", "lux.location.asked",
+  "lux.map.layers",   // no longer written, still on phones that had it
+];
 
 export type Preferences = {
   ageRange: [number, number];
@@ -88,7 +99,8 @@ type Ctx = {
   lang: Lang;
   setLang: (l: Lang) => void;
   user: User;
-  signIn: (email: string, name?: string) => void;
+  /** Everything the app has stored about this person on this device. */
+  forgetEverything: () => Promise<void>;
   signOutUser: () => void;
   signInGuest: () => void;
   /** Ids of saved entries. Real event ids for API records. */
@@ -219,6 +231,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
         setUser(gUser);
         storage.setItem(USER_KEY, JSON.stringify(gUser));
+      } else if (!(await googleSession.get())) {
+        // A name without a session is not an account: either the session ran
+        // out, or it dates from the e-mail form that never checked anything.
+        // Offline the session is still there, and the name stays.
+        setUser((prev) => {
+          if (!prev || prev.guest) return prev;
+          const next: User = { email: "", name: "", guest: true };
+          storage.setItem(USER_KEY, JSON.stringify(next));
+          return next;
+        });
       }
 
       setReady(true);
@@ -268,14 +290,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storage.setItem(LANG_PICKED_KEY, "true");
   }, []);
 
-  const signIn = useCallback((email: string, name?: string) => {
-    const next: User = { email, name: name || email.split("@")[0], guest: false };
-    setUser(next);
-    storage.setItem(USER_KEY, JSON.stringify(next));
-  }, []);
-
+  // No sign-in with an e-mail address. There was one, with a password field,
+  // and nothing ever looked at the password: any address let anybody in, and
+  // the "account" was a line on the phone.
   const signInGuest = useCallback(() => {
-    const next: User = { email: "guest@local", name: "Guest", guest: true };
+    const next: User = { email: "", name: "", guest: true };
     setUser(next);
     storage.setItem(USER_KEY, JSON.stringify(next));
   }, []);
@@ -285,6 +304,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storage.removeItem(USER_KEY);
     // Also clear the Emergent Google session (idempotent).
     googleLogout().catch(() => {});
+  }, []);
+
+  // "Delete all data" used to leave the favourites and the bookings behind, for
+  // whoever picked up the phone next. Only the language stays: without it the
+  // next screen would be in English for somebody who chose Lëtzebuergesch.
+  const forgetEverything = useCallback(async () => {
+    setUser(null);
+    setSaved([]);
+    setBookings([]);
+    setPreferencesState(DEFAULT_PREFS);
+    setUserProfileState(DEFAULT_PROFILE);
+    setHasOnboarded(false);
+    setAccentState(DEFAULT_ACCENT);
+    setThemeState("light");
+    await Promise.all(PERSONAL_KEYS.map((key) => storage.removeItem(key)));
+    await googleLogout().catch(() => {});
   }, []);
 
   /**
@@ -342,7 +377,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lang,
       setLang,
       user,
-      signIn,
+      forgetEverything,
       signInGuest,
       signOutUser,
       saved,
@@ -364,7 +399,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       langPicked,
       markLangPicked,
     }),
-    [ready, lang, setLang, user, signIn, signInGuest, signOutUser, saved, toggleSave, bookings, addBooking, preferences, setPreferences, theme, setTheme, accent, setAccent, userProfile, setUserProfile, hasOnboarded, markOnboarded, resetOnboarding, signInWithGoogle, langPicked, markLangPicked],
+    [ready, lang, setLang, user, forgetEverything, signInGuest, signOutUser, saved, toggleSave, bookings, addBooking, preferences, setPreferences, theme, setTheme, accent, setAccent, userProfile, setUserProfile, hasOnboarded, markOnboarded, resetOnboarding, signInWithGoogle, langPicked, markLangPicked],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
