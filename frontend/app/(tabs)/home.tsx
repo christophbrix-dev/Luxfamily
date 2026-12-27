@@ -12,9 +12,10 @@ import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { todayIso } from "@/src/utils/eventDates";
-import { agesText, HOME_CHIPS, type HomeChip, homePicks, kidsAges } from "@/src/utils/homePicks";
+import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom } from "@/src/utils/homePicks";
 import { hasOwnPhoto } from "@/src/utils/photo";
 import { detailHref } from "@/src/utils/toPlace";
+import type { Lang } from "@/src/data/places";
 import { PERSONAS } from "@/src/data/onboarding";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
@@ -30,8 +31,11 @@ function greetingKey(): "goodMorning" | "goodAfternoon" | "goodEvening" {
 }
 
 /** "vu véier", but "vun null" and "vun néng": the n stays before those two. */
-function kidsLine(text: string, ages: string, lang: string): string {
-  const line = text.replace("{ages}", ages);
+function kidsLine(kids: NonNullable<KidsAges>, lang: Lang): string {
+  const from = openFrom(kids);
+  if (from !== null) return t("forKidsFrom", lang).replace("{age}", String(from));
+  const ages = agesText(kids);
+  const line = t("forKidsAged", lang).replace("{ages}", ages);
   return lang === "lb" && /^[09]/.test(ages) ? line.replace(" vu ", " vun ") : line;
 }
 
@@ -55,7 +59,7 @@ export default function Home() {
   );
   // What the suggestions go by, in words: whoever sees it can correct it.
   const audience = !ages ? null
-    : ages.length ? kidsLine(t("forKidsAged", lang), agesText(ages), lang)
+    : ages.length ? kidsLine(ages, lang)
     : pickLang(PERSONAS.find((p) => p.id === userProfile.persona)?.labels, lang);
 
   /**
@@ -68,10 +72,10 @@ export default function Home() {
   const nearYou = useMemo(() => {
     if (!hasLocation) return [];
     return (places ?? [])
-      .filter((p) => p.distanceKm !== undefined)
+      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages))
       .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
       .slice(0, 3);
-  }, [places, hasLocation]);
+  }, [places, hasLocation, ages]);
   const initial = (user?.name?.[0] ?? "U").toUpperCase();
 
   return (

@@ -19,6 +19,7 @@ import {
   INTEREST_TAGS,
   NEED_TAGS,
   ONBOARDING_COPY,
+  interestsFor,
   PERSONAS,
   type PersonaId,
 } from "@/src/data/onboarding";
@@ -33,7 +34,8 @@ type Step = "welcome" | "persona" | "ages" | "interests" | "needs" | "cantons" |
 
 /**
  * `?edit=persona` or `?edit=ages` opens it to change answers already given:
- * they are filled in, and nothing is written until "Save". It used to clear
+ * they are filled in, and no answer is written until "Save" (the colour is not
+ * an answer: it changes the app at once, wherever it is picked). It used to clear
  * them on the way in, so looking and turning back cost the reader everything.
  */
 export default function OnboardingScreen() {
@@ -133,10 +135,10 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
 
   // Prefill interests when persona changes (nice UX).
   const onPickPersona = useCallback((id: PersonaId) => {
+    if (id === persona) return;
     setPersona(id);
-    // Not over interests somebody chose themselves.
-    if (!from) setInterests(PERSONAS.find((p) => p.id === id)?.defaultInterests ?? []);
-  }, [from]);
+    setInterests((now) => interestsFor(id, persona, now));
+  }, [persona]);
 
   // Enough to be worth keeping; the later questions may stay as they are.
   const canSave = !!persona && (!selectedPersona?.askChildAges || childAges.length > 0);

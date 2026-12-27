@@ -4,8 +4,9 @@
 
 import { readFileSync } from "node:fs";
 
+import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
 import { whenLabel } from "../src/utils/eventDates.ts";
-import { agesText, HOME_CHIPS, homePicks, isForKids, kidsAges, weekend } from "../src/utils/homePicks.ts";
+import { agesText, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -46,7 +47,7 @@ check("a family's ages", kidsAges("family", ["9-14", "0-3"]), [[0, 3], [9, 14]])
 check("teenagers", kidsAges("family", ["15+"]), [[15, 18]]);
 check("no children", none, []);
 check("skipped is not the same as none", [kidsAges("skipped", []), kidsAges(null, []), kidsAges("family", [])], [null, null, null]);
-for (const [groups, text] of [[["0-3"], "0-3"], [["0-3", "4-8"], "0-8"], [["0-3", "9-14"], "0-3, 9-14"], [["15+", "9-14"], "9+"]]) {
+for (const [groups, text] of [[["0-3"], "0-3"], [["0-3", "4-8"], "0-8"], [["0-3", "9-14"], "0-3, 9-14"], [["15+", "9-14"], "9+"], [["0-3", "4-8", "9-14", "15+"], "0-18"]]) {
   check(`${groups} in words`, agesText(kidsAges("family", groups)), text);
 }
 const fromFour = event("Kannertheater", TODAY, { ageStated: true, ageMin: 4, ageMax: 99 });
@@ -60,6 +61,15 @@ const both = [event("Concert", TODAY), event("Kannertheater", "2026-12-23")];
 check("without children the sooner one wins", forAges(both, none, 1), ["Concert"]);
 check("with a teenager too", forAges(both, kidsAges("family", ["15+"]), 1), ["Concert"]);
 check("with a small child it does not", forAges(both, baby, 1), ["Kannertheater"]);
+check("from 9 on", [["9-14", "15+"], ["0-3", "15+"], ["0-3"]].map((g) => openFrom(kidsAges("family", g))), [9, null, null]);
+check("a tourist was not asked", [kidsAges("tourist", []), kidsAges("senior", [])], [null, null]);
+check("nearby goes by the same rule", [notRuledOut(fromFour, baby), notRuledOut(fromFour, null)], [false, true]);
+
+const preset = (id) => PERSONAS.find((p) => p.id === id).defaultInterests;
+check("interests ticked in advance change with the persona",
+  interestsFor("couple", "family", [...preset("family")].reverse()), preset("couple"));
+check("interests somebody chose stay", interestsFor("couple", "family", ["animals"]), ["animals"]);
+check("the first choice fills them in", interestsFor("family", null, []), preset("family"));
 const code = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 check("changing the answers does not clear them first",
   /resetOnboarding/.test(code("app/(tabs)/profile.tsx") + code("app/(tabs)/home.tsx") + code("src/contexts/AppContext.tsx")), false);

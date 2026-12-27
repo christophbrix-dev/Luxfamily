@@ -345,6 +345,11 @@ export const STRINGS: Dict = {
     de: "Für Kinder von {ages}",
     fr: "Pour les enfants de {ages} ans",
   },
+  forKidsFrom: {
+    en: "For children aged {age} and over",
+    de: "Für Kinder ab {age}",
+    fr: "Pour les enfants à partir de {age} ans",
+  },
   change:            { en: "Change",            de: "Ändern",               fr: "Modifier" },
   homeNeed: {
     en: "What do you need today?",
@@ -890,6 +895,7 @@ const LB_OVERRIDES: Record<string, string> = {
   dataDeleted:           "Deng Donnéeën op dësem Handy si geläscht.",
   deleteFailed:          "Mir wëssen net sécher, ob däi Kont geläscht ass. Op dësem Handy ass nach alles do. Probéier et nach eemol oder mell dech virdrun of an nei un.",
   forKidsAged:           "Fir Kanner vu {ages}",
+  forKidsFrom:           "Fir Kanner ab {age}",
   change:                "Änneren",
   homeNeed:              "Wat brauch Dir haut?",
   pickRain:              "Bei Reen",
