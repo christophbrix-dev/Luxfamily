@@ -339,6 +339,13 @@ export const STRINGS: Dict = {
     de: "Wir wissen nicht sicher, ob dein Konto gelöscht ist. Auf diesem Handy ist noch alles da. Versuche es noch einmal oder melde dich vorher ab und neu an.",
     fr: "Nous ne savons pas avec certitude si votre compte est supprimé. Tout est encore sur ce téléphone. Réessayez, ou déconnectez-vous puis reconnectez-vous d'abord.",
   },
+  // {ages} is "0-3", "0-8" or "0-3, 9-14".
+  forKidsAged: {
+    en: "For children aged {ages}",
+    de: "Für Kinder von {ages}",
+    fr: "Pour les enfants de {ages} ans",
+  },
+  change:            { en: "Change",            de: "Ändern",               fr: "Modifier" },
   homeNeed: {
     en: "What do you need today?",
     de: "Was braucht ihr heute?",
@@ -882,6 +889,8 @@ const LB_OVERRIDES: Record<string, string> = {
   confirmDeleteData:     "All Favoritten, Buchungen an Äntwerten op dësem Handy läschen? Dat kann een net réckgängeg maachen.",
   dataDeleted:           "Deng Donnéeën op dësem Handy si geläscht.",
   deleteFailed:          "Mir wëssen net sécher, ob däi Kont geläscht ass. Op dësem Handy ass nach alles do. Probéier et nach eemol oder mell dech virdrun of an nei un.",
+  forKidsAged:           "Fir Kanner vu {ages}",
+  change:                "Änneren",
   homeNeed:              "Wat brauch Dir haut?",
   pickRain:              "Bei Reen",
   pickSun:               "Bei Sonn",

@@ -19,8 +19,43 @@ export type Pickable = {
   short: { de: string; fr: string; en: string };
   category: string[];
   ageStated?: boolean;
+  ageMin: number;
   ageMax: number;
 };
+
+/**
+ * The children the reader told us about, as [from, to] in years. An empty list
+ * is "no children"; null is "did not say", and then nothing is adapted.
+ */
+export type KidsAges = readonly (readonly [number, number])[] | null;
+
+const TEEN = 15;
+
+/** The answers from the onboarding: "0-3", "4-8", "9-14", "15+". */
+export function kidsAges(persona: string | null, groups: readonly string[]): KidsAges {
+  if (!persona || persona === "skipped") return null;
+  if (persona !== "family") return [];
+  const ages = groups.map((g): [number, number] => {
+    const [from, to] = g.split("-");
+    return [parseInt(from, 10), to ? parseInt(to, 10) : 18];
+  }).filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to));
+  return ages.length ? ages.sort((a, b) => a[0] - b[0]) : null;
+}
+
+/** "0-3", "0-8" for two groups that touch, "0-3, 9-14" for two that do not. */
+export function agesText(ages: readonly (readonly [number, number])[]): string {
+  const spans: [number, number][] = [];
+  for (const [from, to] of ages) {
+    const last = spans[spans.length - 1];
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
+    else spans.push([from, to]);
+  }
+  return spans.map(([from, to]) => (to >= 18 ? `${from}+` : `${from}-${to}`)).join(", ");
+}
+
+function suits(p: Pickable, ages: KidsAges): boolean {
+  return !ages?.length || ages.some(([from, to]) => p.ageMin <= to && p.ageMax >= from);
+}
 
 export type HomeChip = "All" | "Today" | "This weekend" | "Kids" | "Nature" | "Workshops";
 export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "This weekend", "Kids", "Nature", "Workshops"];
@@ -58,18 +93,29 @@ function within(p: Pickable, from: string, to: string): boolean {
   return p.startDate <= to && (p.endDate || p.startDate) >= from;
 }
 
-function score(p: Pickable, today: string, photo: (url?: string) => boolean): number {
+function kidsBonus(p: Pickable, ages: KidsAges): number {
+  if (!isForKids(p)) return 0;
+  // Nobody to take along, or only somebody who would refuse to come.
+  if (ages && ages.every(([from]) => from >= TEEN)) return 0;
+  // Two instead of five, not nothing: an age that belongs to the whole house
+  // says "from 6" about its concert for babies as well.
+  return suits(p, ages) ? 5 : 2;
+}
+
+function score(p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges): number {
   const days = Math.max(0, (at(p.startDate as string) - at(today)) / DAY);
   const text = `${p.title.de} ${p.short.de}`;
   // An exhibition open until January can wait; tonight's nativity play cannot.
   const running = (p.startDate as string) < today ? 1.5 : 0;
-  return (isForKids(p) ? 5 : 0) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
-    - (GROWN_UP.test(text) ? 4 : 0) - days * 0.6 - running;
+  const wrongCrowd = ages?.length !== 0 && GROWN_UP.test(text);
+  return kidsBonus(p, ages) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
+    - (wrongCrowd ? 4 : 0) - days * 0.6 - running;
 }
 
 /** The best few for this chip, soonest first. */
 export function homePicks<T extends Pickable>(
   all: readonly T[], chip: HomeChip, today: string, photo: (url?: string) => boolean, count = 4,
+  ages: KidsAges = null,
 ): T[] {
   const [saturday, sunday] = weekend(today);
   const span: [string, string] =
@@ -89,8 +135,10 @@ export function homePicks<T extends Pickable>(
   };
   return all
     .filter((p) => !p.status && within(p, ...span))
+    // Only an age the event states itself rules it out. Estimates do not.
+    .filter((p) => !p.ageStated || suits(p, ages))
     .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
-    .map((p) => ({ p, s: score(p, today, photo) }))
+    .map((p) => ({ p, s: score(p, today, photo, ages) }))
     .sort((a, b) => b.s - a.s)
     .filter(({ p }) => isNew(p))
     .slice(0, count)

@@ -12,10 +12,12 @@ import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { todayIso } from "@/src/utils/eventDates";
-import { HOME_CHIPS, type HomeChip, homePicks } from "@/src/utils/homePicks";
+import { agesText, HOME_CHIPS, type HomeChip, homePicks, kidsAges } from "@/src/utils/homePicks";
 import { hasOwnPhoto } from "@/src/utils/photo";
 import { detailHref } from "@/src/utils/toPlace";
+import { PERSONAS } from "@/src/data/onboarding";
 import { optionLabel } from "@/src/i18n/optionLabels";
+import { pickLang } from "@/src/i18n/pickLang";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -27,19 +29,34 @@ function greetingKey(): "goodMorning" | "goodAfternoon" | "goodEvening" {
   return "goodEvening";
 }
 
+/** "vu véier", but "vun null" and "vun néng": the n stays before those two. */
+function kidsLine(text: string, ages: string, lang: string): string {
+  const line = text.replace("{ages}", ages);
+  return lang === "lb" && /^[09]/.test(ages) ? line.replace(" vu ", " vun ") : line;
+}
+
 export default function Home() {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
-  const { lang, user } = useApp();
+  const { lang, user, userProfile } = useApp();
   const [chip, setChip] = useState<HomeChip>("All");
   const { places, loading, error, hasLocation } = usePlaces();
   const { status: locationStatus, request: requestLocation } = useUserLocation();
 
-  const featured = useMemo(
-    () => homePicks(places ?? [], chip, todayIso(), hasOwnPhoto),
-    [chip, places],
+  const ages = useMemo(
+    () => kidsAges(userProfile.persona, userProfile.childAgeGroups),
+    [userProfile.persona, userProfile.childAgeGroups],
   );
+
+  const featured = useMemo(
+    () => homePicks(places ?? [], chip, todayIso(), hasOwnPhoto, 4, ages),
+    [chip, places, ages],
+  );
+  // What the suggestions go by, in words: whoever sees it can correct it.
+  const audience = !ages ? null
+    : ages.length ? kidsLine(t("forKidsAged", lang), agesText(ages), lang)
+    : pickLang(PERSONAS.find((p) => p.id === userProfile.persona)?.labels, lang);
 
   /**
    * The three closest entries, once we know where the user is.
@@ -100,6 +117,19 @@ export default function Home() {
             />
           ))}
         </ScrollView>
+
+        {audience ? (
+          <TouchableOpacity
+            style={styles.audience}
+            onPress={() => router.push({ pathname: "/onboarding", params: { edit: ages?.length ? "ages" : "persona" } })}
+            accessibilityRole="button"
+            testID="home-audience"
+          >
+            <Text style={styles.audienceTxt}>{audience}</Text>
+            <Text style={styles.audienceTxt}>·</Text>
+            <Text style={styles.audienceChange}>{t("change", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
 
         {loading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
@@ -205,6 +235,9 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   avatarTxt: { color: palette.primaryDark, fontWeight: "800", fontSize: 16 },
   chipRowOuter: { marginTop: 18, marginBottom: 8, maxHeight: 56 },
   chipRow: { gap: 8, paddingHorizontal: 20, alignItems: "center", height: 56 },
+  audience: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingHorizontal: 20, minHeight: 44 },
+  audienceTxt: { fontSize: 14, color: palette.textSecondary },
+  audienceChange: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
   feed: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
   placesEntry: {
     flexDirection: "row",

@@ -120,7 +120,6 @@ type Ctx = {
   setUserProfile: (p: UserProfile) => void;
   hasOnboarded: boolean;
   markOnboarded: () => void;
-  resetOnboarding: () => void;
   signInWithGoogle: () => Promise<{ isNewUser: boolean } | null>;
   langPicked: boolean;
   markLangPicked: () => void;
@@ -261,13 +260,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storage.setItem(ONBOARDED_KEY, "1");
   }, []);
 
-  const resetOnboarding = useCallback(() => {
-    setHasOnboarded(false);
-    setUserProfileState(DEFAULT_PROFILE);
-    storage.removeItem(ONBOARDED_KEY);
-    storage.removeItem(PROFILE_KEY);
-  }, []);
-
   const setPreferences = useCallback((p: Preferences) => {
     setPreferencesState(p);
     storage.setItem(PREFS_KEY, JSON.stringify(p));
@@ -399,12 +391,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setUserProfile,
       hasOnboarded,
       markOnboarded,
-      resetOnboarding,
       signInWithGoogle,
       langPicked,
       markLangPicked,
     }),
-    [ready, lang, setLang, user, forgetEverything, signInGuest, signOutUser, saved, toggleSave, bookings, addBooking, preferences, setPreferences, theme, setTheme, accent, setAccent, userProfile, setUserProfile, hasOnboarded, markOnboarded, resetOnboarding, signInWithGoogle, langPicked, markLangPicked],
+    [ready, lang, setLang, user, forgetEverything, signInGuest, signOutUser, saved, toggleSave, bookings, addBooking, preferences, setPreferences, theme, setTheme, accent, setAccent, userProfile, setUserProfile, hasOnboarded, markOnboarded, signInWithGoogle, langPicked, markLangPicked],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
