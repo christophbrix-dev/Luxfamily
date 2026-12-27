@@ -15,7 +15,7 @@ import os
 import re
 import uuid
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
@@ -1142,20 +1142,6 @@ def today_here() -> str:
     return datetime.now(LOCAL_TZ).date().isoformat()
 
 
-# How far back the list reaches for an event whose end nobody stated.
-#
-# Three days, and only for those. 299 of the 1,435 events carry a start date
-# and nothing else, so for them "is it over?" cannot be answered, only guessed;
-# three days is a short guess that keeps a street party visible through the
-# weekend it probably still runs in.
-#
-# It deliberately does not extend to events that state an end. There the answer
-# is known, and granting them the same three days put 106 finished events back
-# into the list — one in seven rows would have been something a parent cannot
-# go to any more. A window for uncertainty is not a window for the past.
-GRACE_DAYS = 3
-
-
 def _still_current(today: str) -> Dict[str, Any]:
     """The filter for "this has not finished yet".
 
@@ -1170,22 +1156,23 @@ def _still_current(today: str) -> Dict[str, Any]:
     So the question is not when an event started but whether it has ended:
 
       * it states an end, and that end has not passed, or
-      * it states no end, and it began within the last GRACE_DAYS.
+      * it states no end, and it begins today or later.
 
-    The second clause is the honest half, and the grace belongs to it alone.
-    299 events carry a start and nothing else, and for those "still running?"
-    has no answer in the data — the window is a guess, and it is marked as one
-    by being a separate clause rather than hidden inside a single comparison.
-    An event that states an end needs no guess, so it gets none.
+    The second clause had three days of grace until December 2026: a guess that
+    kept a street party visible through the weekend it probably still ran in.
+    What it mostly kept were evenings that were over. On 27 December fourteen of
+    the first thirty rows had finished, and the app dated them "27 DEZ", because
+    something that started earlier is shown under today. A family could have
+    stood at a locked door. So now it errs the other way, on purpose: a festival
+    that never says it lasts three days leaves the list after its first.
 
     `end_date: None` also matches documents where the field is absent, which is
     what Mongo does with a null equality and what we want here.
     """
-    grace = (date.fromisoformat(today) - timedelta(days=GRACE_DAYS)).isoformat()
     return {
         "$or": [
             {"end_date": {"$gte": today}},
-            {"end_date": None, "start_date": {"$gte": grace}},
+            {"end_date": None, "start_date": {"$gte": today}},
         ]
     }
 

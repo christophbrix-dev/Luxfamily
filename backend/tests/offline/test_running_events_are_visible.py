@@ -13,10 +13,10 @@ It was named once, in a docstring, in a file about other filters. These are
 that missing coverage, written against the rule rather than the implementation:
 a reader should be able to check each case against a calendar.
 
-The second rule here is the honest one. 299 of 1,435 events carry a start date
-and nothing else, so for those "has it finished?" cannot be answered from the
-data — only guessed. Three days is the guess, and it is a separate clause
-rather than a fudge inside the comparison, so it can be found and changed.
+The second rule is about the events that carry a start date and nothing else.
+They had three days of grace, as a guess that they might still be running. In
+December 2026 that filled the top of the list with evenings that were over, all
+dated today. Now they count for the day they state, and no longer.
 """
 from datetime import date, timedelta
 
@@ -80,16 +80,9 @@ class TestSomethingWithAStatedEnd:
     def test_the_last_day_is_the_last_day_it_shows(self):
         assert _matches({"start_date": _d(-9), "end_date": _d(0)})
 
-    def test_the_grace_does_not_reach_a_stated_end(self):
-        """Granting these the same three days put 106 finished events back in
-        the list — one row in seven. The window is for uncertainty, not for
-        the past."""
-        assert not _matches({"start_date": _d(-9), "end_date": _d(-1)})
-        assert not _matches({"start_date": _d(-9), "end_date": _d(-server.GRACE_DAYS)})
-
 
 class TestSomethingWithNoStatedEnd:
-    """299 events are in this shape. Nothing here can be known, only assumed."""
+    """They count for the day they state."""
 
     def test_a_future_event_is_shown(self):
         assert _matches({"start_date": _d(3), "end_date": None})
@@ -97,33 +90,17 @@ class TestSomethingWithNoStatedEnd:
     def test_todays_event_is_shown(self):
         assert _matches({"start_date": _d(0), "end_date": None})
 
-    def test_one_from_two_days_ago_is_shown(self):
-        """What was asked for: on day 3 you can still see it started on day 1."""
-        assert _matches({"start_date": _d(-2), "end_date": None})
-
-    def test_the_grace_boundary_is_included(self):
-        assert _matches({"start_date": _d(-server.GRACE_DAYS), "end_date": None})
-
-    def test_one_day_past_the_boundary_is_not(self):
-        assert not _matches({"start_date": _d(-server.GRACE_DAYS - 1), "end_date": None})
+    def test_yesterdays_is_gone(self):
+        """"Krëppespill, 17:30" on Christmas Eve was still offered on the 27th,
+        and under the date of the 27th."""
+        assert not _matches({"start_date": _d(-1), "end_date": None})
 
     def test_a_missing_field_counts_as_no_end(self):
         """Mongo treats a null equality as matching an absent field, and so
         must this — otherwise an older document falls out of the list for a
         reason that has nothing to do with its dates."""
-        assert _matches({"start_date": _d(-1)})
-
-
-class TestTheGraceIsNamedAndShort:
-    def test_it_is_three_days(self):
-        assert server.GRACE_DAYS == 3
-
-    def test_it_is_a_separate_clause_not_a_fudge_in_the_comparison(self):
-        """So that it can be found, read and changed — the end-date rule is
-        knowledge, this one is an assumption, and they should not look alike."""
-        alternatives = server._still_current(TODAY.isoformat())["$or"]
-        assert len(alternatives) == 2
-        assert sum("end_date" in a and a["end_date"] is None for a in alternatives) == 1
+        assert _matches({"start_date": _d(0)})
+        assert not _matches({"start_date": _d(-1)})
 
 
 class TestThroughTheEndpoint:
@@ -149,6 +126,7 @@ class TestThroughTheEndpoint:
             ev("running",     _d(-20), _d(10)),
             ev("just_ended",  _d(-6),  _d(-1)),
             ev("long_over",   _d(-30), _d(-20)),
+            ev("no_end_today", _d(0),  None),
             ev("no_end_new",  _d(-1),  None),
             ev("no_end_old",  _d(-9),  None),
         ]))
@@ -160,7 +138,7 @@ class TestThroughTheEndpoint:
         return {e["id"] for e in r.json()}
 
     def test_the_default_list_shows_what_has_not_finished(self, seeded, client, run):
-        assert run(self._ids(client)) == {"future", "running", "no_end_new"}
+        assert run(self._ids(client)) == {"future", "running", "no_end_today"}
 
     def test_one_whose_stated_end_has_passed_is_not_there(self, seeded, client, run):
         """`just_ended` finished yesterday and says so."""
@@ -180,7 +158,7 @@ class TestThroughTheEndpoint:
         assert ids == {"long_over"}
 
     def test_upcoming_false_still_shows_everything(self, seeded, client, run):
-        assert len(run(self._ids(client, "?upcoming=false"))) == 6
+        assert len(run(self._ids(client, "?upcoming=false"))) == 7
 
     def test_the_total_count_agrees_with_the_rows(self, seeded, client, run):
         """X-Total-Count is counted with the same query, not estimated."""
