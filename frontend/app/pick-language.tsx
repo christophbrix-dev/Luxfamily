@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp } from "@/src/contexts/AppContext";
@@ -38,6 +38,9 @@ export default function PickLanguage() {
   const { palette, shadow, gradient, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
+  // On a short phone the greeting makes room: the list used to end exactly
+  // below the fourth language, with nothing to say there was a fifth.
+  const short = useWindowDimensions().height < 740;
   const { setLang, markLangPicked } = useApp();
   // Luxembourgish, as originally intended. This said "de" with a note that it
   // was temporary until the dictionary carried lb entries; that condition was
@@ -56,11 +59,11 @@ export default function PickLanguage() {
         // Was three emerald literals; now the chosen accent, so the very first
         // screen of the app is already in the reader's colour.
         colors={gradient}
-        style={styles.hero}
+        style={[styles.hero, short && styles.heroShort]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
-        <Text style={styles.wave}>👋</Text>
+        {short ? null : <Text style={styles.wave}>👋</Text>}
         <Text style={styles.brand}>Wat Elo?</Text>
         <Text style={styles.tagline}>
           Family Luxembourg
@@ -73,7 +76,10 @@ export default function PickLanguage() {
           Wielt är Sprooch · Wähle deine Sprache · Choisissez votre langue · Escolha o seu idioma
         </Text>
 
-        <View style={styles.list}>
+        {/* The list scrolls and the button does not. Five languages are taller
+            than a small phone, and nobody gets into the app past a button that
+            is below the edge of the screen. */}
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.list}>
           {LANGS.map((opt) => {
             const isActive = selected === opt.code;
             return (
@@ -103,7 +109,7 @@ export default function PickLanguage() {
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
 
         <TouchableOpacity onPress={onConfirm} style={styles.cta} testID="lang-continue">
           <Text style={styles.ctaTxt}>Continue</Text>
@@ -129,6 +135,7 @@ const makeStyles = (
       borderBottomLeftRadius: 32,
       borderBottomRightRadius: 32,
     },
+    heroShort: { paddingTop: 12, paddingBottom: 32 },
     wave: { fontSize: 44, marginBottom: 8 },
     brand: {
       fontSize: 34,
@@ -167,12 +174,13 @@ const makeStyles = (
       marginBottom: 20,
       lineHeight: 18,
     },
-    list: { gap: 10 },
+    scroll: { flexGrow: 0, flexShrink: 1 },
+    list: { gap: 8 },
     row: {
       flexDirection: "row",
       alignItems: "center",
       gap: 14,
-      paddingVertical: 14,
+      paddingVertical: 10,
       paddingHorizontal: 14,
       borderRadius: radii.md,
       backgroundColor: palette.surfaceMuted,

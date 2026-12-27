@@ -252,7 +252,7 @@ export const NEED_TAGS: NeedTag[] = [
   { id: "sensory",        icon: "ear-outline",
     labels: { en: "Sensory friendly", de: "Reizarm / sensor-freundlich", fr: "Sensoriellement adapté",
       lb: "Reizarm / sensor-freundlich",
-      pt: "Ambiente calmo",
+      pt: "Poucos estímulos",
     } },
   { id: "free_parking",   icon: "car-outline",
     labels: { en: "Free parking", de: "Kostenlos parken", fr: "Parking gratuit",
@@ -453,7 +453,7 @@ export const ONBOARDING_COPY = {
                     de: "Pro Erwachsenen-Ticket. Günstigere Optionen werden bevorzugt.",
                     fr: "Par billet adulte. Les moins chers seront priorisés.",
                     lb: "Pro Erwuessenen-Ticket. Méi bëlleg Optiounen ginn bevirzugt.",
-                    pt: "Por bilhete de adulto. As opções mais baratas aparecem primeiro.", },
+                    pt: "Por bilhete de adulto. As opções mais baratas têm prioridade.", },
   doneTitle:     { en: "You're all set!",       de: "Fertig!",                    fr: "C'est parti !",              lb: "Fäerdeg!", pt: "Tudo pronto!", },
   doneSub:       { en: "You can change any of this later in your Profile.",
                     de: "Du kannst das jederzeit in deinem Profil ändern.",
@@ -490,4 +490,4 @@ export const ONBOARDING_COPY = {
       lb: "Los geht's",
       pt: "Ver eventos",
     },
-} as const;
+} as const satisfies Record<string, LocalizedString>;

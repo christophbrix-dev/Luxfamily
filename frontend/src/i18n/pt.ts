@@ -1,5 +1,5 @@
 // Portuguese, for the largest foreign community in the country: 12.8 % of the
-// people living in Luxembourg at the start of 2026.
+// people living in Luxembourg on 1 January 2026, according to STATEC.
 //
 // European Portuguese, not Brazilian: "ecrã", "partilhar", "telemóvel", and the
 // polite imperative ("Escolha") without a pronoun, as Portuguese apps do it.
@@ -62,7 +62,7 @@ export const PT: Record<string, string> = {
   accentViolet: "Violeta",
   accentPink: "Rosa",
   accentOrange: "Laranja",
-  hikingTrails: "Caminhadas",
+  hikingTrails: "Trilhos",
   cycleRoutes: "Ciclovias",
   thisWeekend: "Este fim de semana",
   next7Days: "Próximos 7 dias",
@@ -111,7 +111,7 @@ export const PT: Record<string, string> = {
   turnPersonalizationBackOn: "Voltar a ativar a personalização",
   personalization: "Personalização",
   wheelchair: "Cadeira de rodas",
-  sensoryFriendly: "Ambiente calmo",
+  sensoryFriendly: "Poucos estímulos",
   clear: "Limpar",
   tryAgain: "Tentar novamente",
   noEventsYet: "Ainda não há eventos",
@@ -120,7 +120,7 @@ export const PT: Record<string, string> = {
   tryRemovingFilter: "Experimente retirar um filtro acima.",
   activity: "atividade",
   activities: "atividades",
-  filtered: "filtrado",
+  filtered: "filtrados",
   sponsored: "Patrocinado",
   failedToLoad: "Não foi possível carregar os eventos",
   browseByCanton: "Procurar por cantão",

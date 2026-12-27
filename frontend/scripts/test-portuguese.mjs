@@ -37,16 +37,28 @@ const same = entries.filter(([key, body]) => {
 check("no sentence is simply the French or English one", same, []);
 
 // European Portuguese. These are the Brazilian words for things this app names.
-const brazilian = /\b(tela|celular|compartilhar|salvar|senha|usuário|banheiro|esporte|cadastro|você)\b/i;
-const sources = ["src/i18n/pt.ts", "src/i18n/optionLabels.ts", "src/data/onboarding.ts", "src/data/places.ts"];
+// Not \b: to a regular expression "ê" is no letter, and "você" ended in none.
+const brazilian = /(?<!\p{L})(telas?|celular(es)?|compartilh\p{L}*|salv(ar|e|o)|senhas?|usuári\p{L}*|banheiros?|esport\p{L}*|cadastr\p{L}*|vocês?)(?!\p{L})/iu;
+for (const word of ["você pode", "Para você", "usuários", "esportes", "Compartilhe"]) {
+  check(`"${word}" would be noticed`, brazilian.test(word), true);
+}
+const sources = ["src/i18n/pt.ts", "src/i18n/optionLabels.ts", "src/data/onboarding.ts", "src/data/places.ts",
+                 "src/utils/weather.ts", "src/utils/openingHours.ts", "../backend/osm_taxonomy.py"];
 for (const file of sources) {
   const texts = file.endsWith("pt.ts") ? Object.values(PT)
-    : [...readFileSync(file, "utf8").matchAll(/\bpt:\s*"([^"]*)"/g)].map((m) => m[1]);
+    : [...readFileSync(file, "utf8").matchAll(/(?:\bpt|"label_pt"):\s*"([^"]*)"/g)].map((m) => m[1]);
+  check(`${file} was read`, texts.length > 0, true);
   check(`${file}: European, not Brazilian`, texts.filter((text) => brazilian.test(text)), []);
 }
 
 check("a category", optionLabel("Playgrounds", "pt"), "Parques infantis");
 check("seven weekdays, Sunday first", [WEEKDAYS.pt.length, WEEKDAYS.pt[0]], [7, "Dom"]);
+
+// The way into the app: on a small phone the button must not leave the screen.
+check("the list of languages scrolls and the button does not",
+  /<\/ScrollView>\s*<TouchableOpacity onPress=\{onConfirm\}/.test(readFileSync("app/pick-language.tsx", "utf8")), true);
+check("onboarding copy is held to the type",
+  /\} as const satisfies Record<string, LocalizedString>;/.test(readFileSync("src/data/onboarding.ts", "utf8")), true);
 
 // It can be chosen everywhere a language can, and survives a restart.
 for (const file of ["app/pick-language.tsx", "app/login.tsx", "app/(tabs)/profile.tsx"]) {

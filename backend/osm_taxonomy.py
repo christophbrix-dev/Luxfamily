@@ -209,7 +209,7 @@ CATEGORIES = {
     "bbq": {
         "label_de": "Grillplatz / Feuerstelle", "label_fr": "Barbecue / Foyer",
         "label_lb": "Grillplaz",                 "label_en": "BBQ / Firepit",
-        "label_pt": "Churrasco / Fogueira",
+        "label_pt": "Zona de churrascos",
         "group": "picnic", "base_score": 78,
         "filters": [
             '["amenity"="bbq"]',
