@@ -159,13 +159,17 @@ check("only the newest request may write the list",
 // Within five kilometres of Clervaux, Wiltz, Troisvierges and Echternach there
 // was not one event in December 2026.
 const around = (c, km, n) => Array.from({ length: n }, () => ({ lat: c.lat + km / 111, lng: c.lng }));
-check("a town with something on is seen as a town", homeZoom(ESCH, around(ESCH, 2, 5), 6.4), TOWN_ZOOM);
-check("Clervaux is seen from a step further out", homeZoom(CLERVAUX, around(CLERVAUX, 8, 14), 6.4), 10.5);
-check("half a step where that is enough", homeZoom(CLERVAUX, around(CLERVAUX, 5, 14), 6.4), 11.5);
-check("and from two, if it has to be", homeZoom(CLERVAUX, around(CLERVAUX, 15, 14), 6.4), 10);
+check("a town with something on is seen as a town", homeZoom(ESCH, around(ESCH, 2, 5), 4.2), TOWN_ZOOM);
+check("Clervaux is seen from a step further out", homeZoom(CLERVAUX, around(CLERVAUX, 8, 14), 4.2), 10.5);
+check("half a step where that is enough", homeZoom(CLERVAUX, around(CLERVAUX, 5, 14), 4.2), 11.5);
+check("and from two, if it has to be", homeZoom(CLERVAUX, around(CLERVAUX, 15, 14), 4.2), 10);
 check("but never so far that the list lets go of the map",
-  homeZoom(CLERVAUX, [], 6.4) >= FOLLOW_FROM_ZOOM, true);
-check("a single event next door is not enough", homeZoom(ESCH, around(ESCH, 1, 1), 6.4) < TOWN_ZOOM, true);
+  homeZoom(CLERVAUX, [], 4.2) >= FOLLOW_FROM_ZOOM, true);
+check("a single event next door is not enough", homeZoom(ESCH, around(ESCH, 1, 1), 4.2) < TOWN_ZOOM, true);
+check("what lies beyond the upper edge of a wide map does not count",
+  homeZoom(CLERVAUX, around(CLERVAUX, 6, 3), 4.7) < TOWN_ZOOM, true);
+check("near me pressed too early is looked at again",
+  /if \(here && homeEvents\.length > 0 && homeRef\.current !== "no"\) goHome\(here\);/.test(screen), true);
 check("the home view waits for the calendar", /!settled \|\| opened\.current/.test(screen), true);
 
 // --- opening on the reader's town -------------------------------------------

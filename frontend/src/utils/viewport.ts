@@ -56,13 +56,14 @@ const ENOUGH_NEARBY = 3;
  *
  * Never further than the zoom at which the list stops following the map.
  *
- * `radiusAtTown` is what the map shows at TOWN_ZOOM; it depends on the screen.
+ * `reachAtTown` is how far it is to the nearest edge at TOWN_ZOOM. Not the
+ * radius: on a tablet the map is wide and low, and that reaches far beyond the
+ * upper edge.
  */
-export function homeZoom(here: Coords, events: readonly Coords[], radiusAtTown: number): number {
+export function homeZoom(here: Coords, events: readonly Coords[], reachAtTown: number): number {
   for (let zoom = TOWN_ZOOM; zoom > FOLLOW_FROM_ZOOM; zoom -= 0.5) {
-    // The radius reaches into the corners. The sides are nearer, and a bubble
-    // cut in half by the edge does not count as shown.
-    const visible = radiusAtTown * 2 ** (TOWN_ZOOM - zoom) * 0.6;
+    // A bubble cut in half by the edge does not count as shown.
+    const visible = reachAtTown * 2 ** (TOWN_ZOOM - zoom) * 0.9;
     if (events.filter((e) => distanceKm(here, e) <= visible).length >= ENOUGH_NEARBY) return zoom;
   }
   return FOLLOW_FROM_ZOOM;

@@ -40,7 +40,7 @@ import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventWhen } from "@/src/utils/eventWhen";
 import { eventHref } from "@/src/utils/toPlace";
 import {
-  TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
+  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "@/src/utils/viewport";
 
 export default function Explore() {
@@ -417,6 +417,7 @@ export default function Explore() {
     () => (events ?? []).filter((e) => e.lat && e.lng && inGroups(e.category, groups)),
     [events, groups],
   );
+  const guessedHome = useRef<{ lat: number; lng: number } | null>(null);
   const goHome = useCallback((here: { lat: number; lng: number }) => {
     if (!nearLuxembourg(here)) {
       showCountry();
@@ -424,11 +425,19 @@ export default function Explore() {
     }
     homeRef.current = "going";
     const seen = viewRef.current;
-    const radiusAtTown = seen ? seen.radiusKm * 2 ** (seen.zoom - TOWN_ZOOM) : 6;
+    const reachAtTown = seen ? seen.reachKm * 2 ** (seen.zoom - TOWN_ZOOM) : 4;
+    // Places are everywhere, and before the events are here we know nothing.
+    const known = mode !== "events" || homeEvents.length > 0;
+    guessedHome.current = known ? null : here;
     mapRef.current?.focus(here.lat, here.lng,
-      // Places are everywhere, and before the events are here we know nothing.
-      mode === "events" && homeEvents.length > 0 ? homeZoom(here, homeEvents, radiusAtTown) : TOWN_ZOOM);
+      mode === "events" && known ? homeZoom(here, homeEvents, reachAtTown) : TOWN_ZOOM);
   }, [showCountry, mode, homeEvents]);
+  // "Near me" pressed while the calendar was still loading: look again once it
+  // is here, or Clervaux would open on "0 results" after all.
+  useEffect(() => {
+    const here = guessedHome.current;
+    if (here && homeEvents.length > 0 && homeRef.current !== "no") goHome(here);
+  }, [homeEvents, goHome]);
 
   // Home, and out of whatever was chosen before.
   const leaveFor = useCallback((here: { lat: number; lng: number }) => {
@@ -448,10 +457,10 @@ export default function Explore() {
   // moment: somebody who has searched or zoomed in the meantime is looking at
   // something, and is not pulled away from it.
   //
-  // Waits for the first answer of the calendar, because how close to look
-  // depends on what is on there.
+  // With events it waits for the first answer of the calendar, because how
+  // close to look depends on what is on there.
   const opened = useRef(false);
-  const settled = events !== null || loadError;
+  const settled = mode !== "events" || events !== null || loadError;
   useEffect(() => {
     if (!mapReady || !coords || !settled || opened.current) return;
     opened.current = true;
@@ -512,9 +521,11 @@ export default function Explore() {
   // of our events carry only a town name. Now the map says how many it holds
   // and the list says which, without inventing positions for any of them.
   const [atOneSpot, setAtOneSpot] = useState<ApiEventSummary[] | null>(null);
-  // Two concerts at the Philharmonie share an address and need no excuse; only
-  // where one of them is a guess does the sheet speak of an area.
-  const spotIsArea = (atOneSpot ?? []).some((e) => uncertaintyMetres(e.geocode_precision) > 0);
+  // Two concerts at the Philharmonie share an address and need no excuse; the
+  // sheet speaks of an area where all of them are guesses. A single guess among
+  // real addresses says so in its own row.
+  const isGuess = (e: ApiEventSummary) => uncertaintyMetres(e.geocode_precision) > 0;
+  const spotIsArea = (atOneSpot ?? []).every(isGuess);
 
   const onClusterTap = useCallback(
     (ids: string[]) => {
@@ -559,7 +570,15 @@ export default function Explore() {
           ] as [Mode, string][]).map(([key, label]) => (
             <TouchableOpacity
               key={key}
-              onPress={() => chooseMode(key)}
+              onPress={() => {
+                chooseMode(key);
+                // Seen from half a step too far away for places: take the half
+                // step, rather than asking for it.
+                if (key !== "events" && view && !view.framed
+                  && view.zoom >= FOLLOW_FROM_ZOOM && view.zoom < PLACES_FROM_ZOOM) {
+                  mapRef.current?.focus(view.lat, view.lng, PLACES_FROM_ZOOM);
+                }
+              }}
               style={[styles.modeBtn, mode === key && styles.modeBtnOn]}
               activeOpacity={0.85}
               accessibilityRole="radio"
@@ -995,6 +1014,9 @@ export default function Explore() {
                   <Text style={styles.spotRowMeta}>
                     {[eventWhen(e, lang), e.town].filter(Boolean).join(" · ")}
                   </Text>
+                  {!spotIsArea && isGuess(e) ? (
+                    <Text style={styles.spotRowMeta}>{t("approxLocation", lang)}</Text>
+                  ) : null}
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
               </TouchableOpacity>

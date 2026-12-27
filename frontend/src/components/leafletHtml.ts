@@ -742,6 +742,9 @@ export const LEAFLET_HTML = `<!doctype html>
     function reportView() {
       clearTimeout(viewTimer);
       viewTimer = setTimeout(() => {
+        // Not laid out yet: whatever we said now would be nonsense, and the
+        // resize that follows reports again.
+        if (!map.getSize().x || !map.getSize().y) return;
         const c = map.getCenter();
         const b = map.getBounds();
         postToHost({
@@ -752,6 +755,11 @@ export const LEAFLET_HTML = `<!doctype html>
           framed: framed,
           // Half the diagonal, in kilometres — the radius that covers the view.
           radiusKm: b.getNorthWest().distanceTo(b.getSouthEast()) / 2000,
+          // And from the middle to the nearest edge.
+          reachKm: Math.min(
+            b.getNorthWest().distanceTo(b.getNorthEast()),
+            b.getNorthWest().distanceTo(b.getSouthWest()),
+          ) / 2000,
         });
       }, 350);
     }
@@ -798,7 +806,7 @@ export const LEAFLET_HTML = `<!doctype html>
         } else if (data.type === "flyToCountry") {
           framed = true;
           onCountry = true;
-          map.flyToBounds(COUNTRY, Object.assign({ duration: 0.6 }, COUNTRY_FIT));
+          if (map.getSize().x && map.getSize().y) map.flyToBounds(COUNTRY, Object.assign({ duration: 0.6 }, COUNTRY_FIT));
         } else if (data.type === "setAccent") {
           // The map is its own document with its own stylesheet, so it cannot
           // read the app's palette. It is told, the same way it is told about
