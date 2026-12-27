@@ -329,10 +329,15 @@ export const STRINGS: Dict = {
     de: "Alle Favoriten, Buchungen und Antworten auf diesem Handy löschen? Das lässt sich nicht rückgängig machen.",
     fr: "Supprimer tous les favoris, réservations et réponses sur ce téléphone ? C'est irréversible.",
   },
+  dataDeleted: {
+    en: "Your data on this phone has been deleted.",
+    de: "Deine Daten auf diesem Handy sind gelöscht.",
+    fr: "Vos données sur ce téléphone ont été supprimées.",
+  },
   deleteFailed: {
-    en: "Your account could not be deleted. Nothing was deleted. Try again later, or sign in again first.",
-    de: "Dein Konto konnte nicht gelöscht werden. Es wurde nichts gelöscht. Versuche es später noch einmal oder melde dich vorher neu an.",
-    fr: "Votre compte n'a pas pu être supprimé. Rien n'a été supprimé. Réessayez plus tard ou reconnectez-vous d'abord.",
+    en: "We could not confirm that your account was deleted. Everything on this phone is still there. Try again, or sign out and in again first.",
+    de: "Wir wissen nicht sicher, ob dein Konto gelöscht ist. Auf diesem Handy ist noch alles da. Versuche es noch einmal oder melde dich vorher ab und neu an.",
+    fr: "Nous ne savons pas avec certitude si votre compte est supprimé. Tout est encore sur ce téléphone. Réessayez, ou déconnectez-vous puis reconnectez-vous d'abord.",
   },
   homeNeed: {
     en: "What do you need today?",
@@ -875,7 +880,8 @@ const LB_OVERRIDES: Record<string, string> = {
   noAccount:             "Ouni Kont",
   deleteMyData:          "Meng Donnéeë läschen",
   confirmDeleteData:     "All Favoritten, Buchungen an Äntwerten op dësem Handy läschen? Dat kann een net réckgängeg maachen.",
-  deleteFailed:          "Däi Kont konnt net geläscht ginn. Et gouf näischt geläscht. Probéier et méi spéit nach eemol oder mell dech virdrun nei un.",
+  dataDeleted:           "Deng Donnéeën op dësem Handy si geläscht.",
+  deleteFailed:          "Mir wëssen net sécher, ob däi Kont geläscht ass. Op dësem Handy ass nach alles do. Probéier et nach eemol oder mell dech virdrun of an nei un.",
   homeNeed:              "Wat brauch Dir haut?",
   pickRain:              "Bei Reen",
   pickSun:               "Bei Sonn",

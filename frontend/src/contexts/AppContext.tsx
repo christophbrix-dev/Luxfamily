@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -129,6 +130,7 @@ const AppCtx = createContext<Ctx | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
+  const forgotten = useRef(false);
   const [lang, setLangState] = useState<Lang>("en");
   const [user, setUser] = useState<User>(null);
   const [saved, setSaved] = useState<string[]>([]);
@@ -223,7 +225,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       // 2. Restore session from stored token (if any).
       const g = await fetchCurrentUser();
-      if (g) {
+      if (forgotten.current) {
+        // Deleted while the answer was on its way: do not write the name back.
+      } else if (g) {
         const gUser: User = {
           email: g.email,
           name: g.name || g.email.split("@")[0],
@@ -310,6 +314,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // whoever picked up the phone next. Only the language stays: without it the
   // next screen would be in English for somebody who chose Lëtzebuergesch.
   const forgetEverything = useCallback(async () => {
+    forgotten.current = true;
     setUser(null);
     setSaved([]);
     setBookings([]);

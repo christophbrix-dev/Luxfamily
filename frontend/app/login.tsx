@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState, useMemo } from "react";
 import {
   Image,
@@ -31,6 +31,8 @@ export default function Login() {
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
   const { lang, setLang, signInGuest, signInWithGoogle } = useApp();
+  // Straight after deleting, "your favourites stay" would be the wrong thing to read.
+  const { deleted } = useLocalSearchParams<{ deleted?: string }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -131,7 +133,7 @@ export default function Login() {
               <Text style={styles.googleTxt}>{t("continueWithGoogle", lang)}</Text>
             </TouchableOpacity>
             {failed ? <Text style={styles.failed} testID="google-failed">{t("googleFailed", lang)}</Text> : null}
-            <Text style={styles.stays}>{t("favouritesStay", lang)}</Text>
+            <Text style={styles.stays}>{t(deleted ? "dataDeleted" : "favouritesStay", lang)}</Text>
           </View>
         </ScrollView>
     </SafeAreaView>

@@ -241,7 +241,11 @@ export async function fetchCurrentUser(): Promise<GoogleAuthUser | null> {
 }
 
 export async function googleLogout(): Promise<void> {
+  // This device first. Waiting for the server meant that somebody who closed the
+  // app right away was signed in again next time, and that a late answer could
+  // clear the session of whoever had signed in since.
   const token = await sessionStorage.get();
+  await sessionStorage.clear();
   if (token) {
     try {
       await fetch(`${BASE}/api/auth/logout`, {
@@ -250,5 +254,4 @@ export async function googleLogout(): Promise<void> {
       });
     } catch {}
   }
-  await sessionStorage.clear();
 }

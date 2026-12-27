@@ -84,7 +84,7 @@ for (const method of ["sponsorCheckout", "sponsorSession", "submitPartner",
 // signOutServerSide, which is what the surrounding code looks like it does
 // until you notice the function it sits in is `deleteAccount`.
 check("account deletion is named for what it deletes",
-  /export function deleteAccountOnServer\(/.test(api), true);
+  /export (?:async )?function deleteAccountOnServer\(/.test(api), true);
 check("and not for what it resembles", /signOutServerSide/.test(code("src/utils/api.ts")), false);
 
 console.log(failures === 0

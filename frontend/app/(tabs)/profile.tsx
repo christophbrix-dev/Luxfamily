@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PERSONAS } from "@/src/data/onboarding";
@@ -42,24 +42,27 @@ export default function Profile() {
   const [askingToDelete, setAskingToDelete] = useState(false);
 
   const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  // The server first. If it cannot delete the account, nothing is deleted and
-  // the screen says so: forgetting the phone alone would leave the account
-  // behind, with nobody signed in any more who could ask again. Signing out
-  // works without the server, so nobody is held here.
+  // The server first. Unless it confirms, the phone keeps everything and the
+  // screen says so: forgetting the phone alone would leave the account behind,
+  // with nobody signed in any more who could ask again. No answer does not mean
+  // "not deleted" either, it may only have got lost, so the words claim neither.
   const deleteAccount = useCallback(async () => {
     setAskingToDelete(false);
     setDeleteFailed(false);
     const token = await (await import("@/src/utils/googleAuth")).sessionStorage.get();
     if (token) {
+      setDeleting(true);
       const done = await deleteAccountOnServer(token).then((r) => r.ok, () => false);
+      setDeleting(false);
       if (!done) {
         setDeleteFailed(true);
         return;
       }
     }
     await forgetEverything();
-    router.replace("/login");
+    router.replace({ pathname: "/login", params: { deleted: "1" } });
   }, [forgetEverything, router]);
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
@@ -200,8 +203,21 @@ export default function Profile() {
           ))}
         </View>
 
-        {guest ? null : (
+        {guest ? (
+          // The way back to an account, and for somebody whose session ran out
+          // the only way to delete it.
           <TouchableOpacity
+            onPress={() => router.push("/login")}
+            style={styles.signOutBtn}
+            accessibilityRole="button"
+            testID="sign-in-btn"
+          >
+            <Ionicons name="logo-google" size={18} color={palette.primary} />
+            <Text style={[styles.signOutTxt, { color: palette.primary }]}>{t("continueWithGoogle", lang)}</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            disabled={deleting}
             onPress={() => {
               signOutUser();
               router.replace("/login");
@@ -219,10 +235,13 @@ export default function Profile() {
         ) : null}
         <TouchableOpacity
           onPress={() => setAskingToDelete(true)}
+          disabled={deleting}
+          accessibilityState={{ disabled: deleting, busy: deleting }}
           style={styles.deleteAccountBtn}
           testID="delete-account-btn"
         >
-          <Ionicons name="trash-outline" size={16} color={palette.textMuted} />
+          {deleting ? <ActivityIndicator size="small" color={palette.textSecondary} />
+            : <Ionicons name="trash-outline" size={16} color={palette.textMuted} />}
           <Text style={styles.deleteAccountTxt}>
             {t(guest ? "deleteMyData" : "deleteAccount", lang)}
           </Text>

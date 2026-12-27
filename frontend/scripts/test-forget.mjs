@@ -51,6 +51,11 @@ check("the list is what gets removed", /PERSONAL_KEYS\.map\(\(key\) => storage\.
 check("and the session goes too", /googleLogout\(\)/.test(forget));
 check("the profile uses it", /await forgetEverything\(\)/.test(read("app/(tabs)/profile.tsx")));
 
+const profile = read("app/(tabs)/profile.tsx");
+check("a server that does not confirm stops before the phone is cleared",
+  /if \(!done\) \{\s*setDeleteFailed\(true\);\s*return;[\s\S]*await forgetEverything\(\)/.test(profile));
+check("without an account there is a way to sign in", /router\.push\("\/login"\)/.test(profile));
+
 const login = read("app/login.tsx");
 check("no password field that nothing checks", !/TextInput|secureTextEntry/.test(login));
 

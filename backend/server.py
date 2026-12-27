@@ -1114,15 +1114,15 @@ async def delete_my_account(current: Dict[str, Any] = Depends(get_current_user))
         raise HTTPException(status_code=400,
                              detail="Admin account cannot be deleted this way.")
     uid = current["id"]
-    # Delete personal auth artefacts.
-    await db.user_sessions.delete_many({"user_id": uid})
     # Anonymise anything they created but keep the content itself.
     await db.events.update_many(
         {"created_by": uid},
         {"$set": {"created_by": "deleted_user"}},
     )
-    # Finally, remove the user row itself.
     await db.users.delete_one({"id": uid})
+    # The sessions last. They went first, and when a later step failed the
+    # account was still there with nobody signed in who could ask again.
+    await db.user_sessions.delete_many({"user_id": uid})
     return None
 
 
