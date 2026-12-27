@@ -1,6 +1,6 @@
 /** One of the hand-picked lists: rain, sun, wheelchair, calmer. */
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useMemo } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -31,6 +31,8 @@ export default function Picks() {
   const { coords, status, request } = useUserLocation();
   const rows = useMemo(() => picksFor(list, todayIso(), coords, distanceKm), [list, coords]);
   const note = NOTES[list];
+  // An old or mistyped link: the start page, not the rain list under a wrong name.
+  if (!isPickList(params.list)) return <Redirect href="/(tabs)/home" />;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -56,19 +58,19 @@ export default function Picks() {
             <Text style={styles.nearTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
         ) : null}
-        {rows.map((p) => <PickCard key={p.id} pick={p} />)}
+        {rows.map((p) => <PickCard key={p.id} pick={p} showAccess={list === "wheelchair"} />)}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function PickCard({ pick }: { pick: PickRow }) {
+function PickCard({ pick, showAccess }: { pick: PickRow; showAccess: boolean }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
-  const { url } = pick;
+  const { url, access } = pick;
   return (
-    <View style={[styles.card, pick.closed && styles.cardClosed]} testID={`pick-${pick.id}`}>
+    <View style={styles.card} testID={`pick-${pick.id}`}>
       <View style={styles.cardTop}>
         <Text style={styles.sign}>{pick.sign}</Text>
         <View style={{ flex: 1 }}>
@@ -89,6 +91,7 @@ function PickCard({ pick }: { pick: PickRow }) {
             style={[styles.btn, styles.btnMain]}
             onPress={() => void Linking.openURL(url).catch(() => {})}
             accessibilityRole="link"
+            accessibilityLabel={`${t("website", lang)}: ${pick.name}, ${pick.town}`}
             testID={`pick-web-${pick.id}`}
           >
             <Text style={styles.btnMainTxt}>{t("website", lang)}</Text>
@@ -98,10 +101,22 @@ function PickCard({ pick }: { pick: PickRow }) {
           style={styles.btn}
           onPress={() => openMaps(pick.lat ?? 0, pick.lng ?? 0, pick.name, pick.address)}
           accessibilityRole="link"
+          accessibilityLabel={`${t("openInMaps", lang)}: ${pick.name}, ${pick.town}`}
           testID={`pick-map-${pick.id}`}
         >
           <Text style={styles.btnTxt}>{t("openInMaps", lang)}</Text>
         </TouchableOpacity>
+        {showAccess && access ? (
+          <TouchableOpacity
+            style={styles.btn}
+            onPress={() => void Linking.openURL(access).catch(() => {})}
+            accessibilityRole="link"
+            accessibilityLabel={`${t("accessSource", lang)}: ${pick.name}, ${pick.town}`}
+            testID={`pick-access-${pick.id}`}
+          >
+            <Text style={styles.btnTxt}>♿ {t("accessSource", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );
@@ -121,7 +136,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     },
     nearTxt: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
     card: { padding: 16, gap: 12, borderRadius: radii.lg, backgroundColor: palette.surface, ...shadow.card },
-    cardClosed: { opacity: 0.75 },
     cardTop: { flexDirection: "row", gap: 12 },
     sign: { fontSize: 28 },
     name: { fontSize: 17, fontWeight: "700", color: palette.textPrimary },

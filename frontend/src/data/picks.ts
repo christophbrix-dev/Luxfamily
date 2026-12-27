@@ -7,8 +7,12 @@
 // up on 27 December 2026.
 //
 // Rules for adding one:
-//   - `wheelchair` only where the place or its city says so in public. A family
-//     in front of a flight of stairs does not come back to this app.
+//   - `wheelchair` only with `access`, the page where it is written: by the
+//     place, its city, the tourist office or whoever built it. The reader gets
+//     that link too. A family in front of a flight of stairs does not come back
+//     to this app.
+//   - nothing we cannot tell is still there. The Indian Forest in Vianden waits
+//     for that: its page did not answer.
 //   - `calm` is a recommendation and the screen says so. Hardly any place
 //     states how loud it is.
 //   - no opening hours and no prices. They change every holiday; the link does
@@ -35,6 +39,8 @@ export type HandPick = {
   address?: string;
   /** Their own page, or the tourist office's where theirs says nothing. */
   url?: string;
+  /** Where the access for wheelchairs is stated. Required on that list. */
+  access?: string;
   /** First open day after a seasonal closure, YYYY-MM-DD. */
   reopens?: string;
   /** Nobody says whether a family can simply turn up. */
@@ -78,11 +84,13 @@ export const PICKS: readonly HandPick[] = [
   { id: "plomm", name: "PLOMM Kannermusée", town: "Wiltz", sign: "🎨", lists: ["rain"],
     lat: 49.96674, lng: 5.92445, url: "https://www.plomm.lu/" },
   { id: "science-center", name: "Luxembourg Science Center", town: "Differdange", sign: "🔬", lists: ["rain", "wheelchair"],
-    lat: 49.5221, lng: 5.89438, url: "https://www.science-center.lu/" },
+    lat: 49.5221, lng: 5.89438, url: "https://www.science-center.lu/",
+    access: "https://www.science-center.lu/en/faq" },
   { id: "naturmusee", name: "Naturmusée", town: "Luxembourg", sign: "🦕", lists: ["rain"],
     lat: 49.60973, lng: 6.13561, url: "https://www.mnhn.lu/" },
   { id: "mudam", name: "Mudam", town: "Luxembourg", sign: "🎨", lists: ["wheelchair"],
-    lat: 49.61679, lng: 6.14016, url: "https://www.mudam.com/accessibility" },
+    lat: 49.61679, lng: 6.14016, url: "https://www.mudam.com/",
+    access: "https://www.mudam.com/accessibility" },
   // The City Museum is said to be accessible as well. Its page could not be read
   // on that day, so it waits until somebody has seen the sentence.
 
@@ -93,24 +101,27 @@ export const PICKS: readonly HandPick[] = [
   { id: "bambesch", name: "Spillplaz Bambësch", town: "Luxembourg", sign: "🌳", lists: ["sun"],
     lat: 49.63243, lng: 6.11359, url: `${VISIT}forest-playground-bambesch` },
   { id: "merl", name: "Spillplaz Märeler Park", town: "Luxembourg", sign: "🛝", lists: ["sun", "wheelchair"],
-    lat: 49.606268, lng: 6.111937, url: "https://www.luxembourg-city.com/en/place/parc/inclusive-playground-merl-park" },
+    lat: 49.606268, lng: 6.111937, url: "https://www.luxembourg-city.com/en/place/parc/inclusive-playground-merl-park",
+    access: "https://chronicle.lu/category/at-home/62397-luxembourg-city-inaugurates-eur3-81m-inclusive-playground-at-merl-park" },
   { id: "op-soltgen", name: "Spillplaz Op Soltgen", town: "Schifflange", sign: "🛝", lists: ["wheelchair"],
     address: "Op Soltgen, Schifflange",
-    url: "https://designforall.org/good-practices/2026/playground-area-op-soltgen-schifflange" },
+    access: "https://designforall.org/good-practices/2026/playground-area-op-soltgen-schifflange" },
   { id: "parc-merveilleux", name: "Parc Merveilleux", town: "Bettembourg", sign: "🦜", lists: ["sun", "wheelchair"],
-    lat: 49.51055, lng: 6.11994, url: "https://www.parc-merveilleux.lu/", reopens: "2027-03-20" },
+    lat: 49.51055, lng: 6.11994, url: "https://www.parc-merveilleux.lu/",
+    // What is stated is its inclusive playground, not every path of the park.
+    access: "https://chronicle.lu/category/things-to-see-do/36628-inclusive-playground-inaugurated-at-parc-merveilleux",
+    reopens: "2027-03-20" },
   { id: "deierepark", name: "Escher Déierepark", town: "Esch-sur-Alzette", sign: "🐐", lists: ["sun"],
     lat: 49.48241, lng: 5.98546 },
   { id: "robbesscheier", name: "Robbesscheier", town: "Munshausen", sign: "🐴", lists: ["sun"],
     lat: 50.03277, lng: 6.03818, url: "https://www.robbesscheier.lu/" },
-  { id: "indian-forest", name: "Indian Forest", town: "Vianden", sign: "🧗", lists: ["sun"],
-    address: "Indian Forest, Vianden", callFirst: true },
   { id: "echternacher-sei", name: "Iechternacher Séi", town: "Echternach", sign: "🦆", lists: ["sun"],
     lat: 49.79992, lng: 6.4124 },
 
   // Calmer
   { id: "sennesraich", name: "Park Sënnesräich", town: "Lullange", sign: "👣", lists: ["calm", "wheelchair"],
-    lat: 50.05847, lng: 5.93923, url: "https://www.sennesraich.lu/", reopens: "2027-01-16" },
+    lat: 50.05847, lng: 5.93923, url: "https://www.sennesraich.lu/",
+    access: `${VISIT}park-sennesraich`, reopens: "2027-01-16" },
   { id: "neipeitsch", name: "An Neipeitsch", town: "Reimberg", sign: "🐄", lists: ["calm"],
     lat: 49.79775, lng: 5.952042, url: `${VISIT}padagogeschen-bauerenhaff-an-neipeitsch`, callFirst: true },
   { id: "knapphaff", name: "Um Knapphaff", town: "Knaphoscheid", sign: "🐑", lists: ["calm"],

@@ -4,8 +4,8 @@
  * Parents do not think "category: culture". They think "it is raining, where
  * do we go now?". What the sky is doing decides which door comes first.
  */
-import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
@@ -24,9 +24,13 @@ export function PickTiles() {
   const styles = useMemo(() => makeStyles(palette), [palette]);
   const router = useRouter();
   const { lang } = useApp();
-  const [code, setCode] = useState<number | null>(null);
+  // Undefined while the forecast is on its way: the doors must not change
+  // places under a thumb that is already coming down.
+  const [code, setCode] = useState<number | null | undefined>(undefined);
 
-  useEffect(() => {
+  // On every visit to the start page, not only the first: it may have started
+  // to rain since breakfast. The answer is kept for ten minutes.
+  useFocusEffect(useCallback(() => {
     let alive = true;
     fetchLuxembourgWeather().then((now) => {
       if (alive) setCode(now?.weatherCode ?? null);
@@ -34,16 +38,23 @@ export function PickTiles() {
     return () => {
       alive = false;
     };
+  }, []));
+
+  // But nobody waits long for a forecast.
+  useEffect(() => {
+    const timer = setTimeout(() => setCode((now) => (now === undefined ? null : now)), 1500);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>{t("homeNeed", lang)}</Text>
       <View style={styles.grid}>
-        {listOrder(code).map((list) => (
+        {listOrder(code ?? null).map((list) => (
           <TouchableOpacity
             key={list}
-            style={styles.tile}
+            style={[styles.tile, code === undefined && styles.waiting]}
+            disabled={code === undefined}
             onPress={() => router.push({ pathname: "/picks/[list]", params: { list } })}
             activeOpacity={0.85}
             accessibilityRole="button"
@@ -67,6 +78,7 @@ const makeStyles = (palette: Palette) => StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 10,
     borderRadius: radii.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
   },
+  waiting: { opacity: 0 },
   sign: { fontSize: 22 },
   label: { flex: 1, fontSize: 15, fontWeight: "700", color: palette.textPrimary },
 });

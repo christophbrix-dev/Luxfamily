@@ -164,6 +164,7 @@ export const PT: Record<string, string> = {
   callFirst: "Por favor, ligue antes",
   calmNote: "A nossa recomendação. Cada criança é diferente.",
   wheelchairNote: "Segundo informações publicadas. Em caso de dúvida, pergunte antes ao local.",
+  accessSource: "Fonte: acesso",
   website: "Site",
   trails: "Percursos",
   allPlaces: "Todos os locais",

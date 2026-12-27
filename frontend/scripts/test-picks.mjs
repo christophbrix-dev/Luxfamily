@@ -31,8 +31,10 @@ none("every entry can be found on a map: a coordinate or an address",
 none("and every coordinate is in Luxembourg",
   PICKS.filter((p) => p.lat !== undefined && !(p.lat > 49.44 && p.lat < 50.19 && p.lng > 5.73 && p.lng < 6.54)));
 none("links are https", PICKS.filter((p) => p.url !== undefined && !p.url.startsWith("https://")));
-none("a wheelchair entry says where that is stated",
-  PICKS.filter((p) => p.lists.includes("wheelchair") && !p.url));
+none("a wheelchair entry carries the page where that is stated",
+  PICKS.filter((p) => p.lists.includes("wheelchair") && !p.access?.startsWith("https://")));
+none("and only a wheelchair entry does", PICKS.filter((p) => p.access && !p.lists.includes("wheelchair")));
+none("nobody is told to call without being told where", PICKS.filter((p) => p.callFirst && !p.url));
 none("dates are dates", PICKS.filter((p) => p.reopens !== undefined && !/^\d{4}-\d\d-\d\d$/.test(p.reopens)));
 
 // --- the order ------------------------------------------------------------
@@ -59,10 +61,11 @@ check("no forecast is no reason to hide a door", listOrder(null).length, PICK_LI
 // --- what the screen admits -------------------------------------------------
 const screen = readFileSync("app/picks/[list].tsx", "utf8");
 check("it says to check before leaving", /t\("checkOpen", lang\)/.test(screen), true);
+check("and shows that page to the reader", /pick-access-/.test(screen), true);
 check("it calls the calmer list a recommendation", /calm: "calmNote"/.test(screen), true);
 check("the start page has the doors", /<PickTiles \/>/.test(readFileSync("app/(tabs)/home.tsx", "utf8")), true);
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
-for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "reopens", "callFirst", "calmNote", "wheelchairNote", "website"]) {
+for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
 
