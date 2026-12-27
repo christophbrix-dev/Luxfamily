@@ -141,6 +141,10 @@ jobs:
       - name: Start page suggestions
         run: yarn test-home-picks
 
+      # Places picked by hand: findable, in the country, closed when closed.
+      - name: Hand-picked places
+        run: yarn test-picks
+
       # Portuguese is complete and stays so: this one does fail the build.
       - name: Portuguese
         run: yarn test-portuguese

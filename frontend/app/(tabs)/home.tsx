@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
+import { PickTiles } from "@/src/components/PickTiles";
 import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
@@ -80,6 +81,8 @@ export default function Home() {
             </TouchableOpacity>
           </View>
         </View>
+
+        <PickTiles />
 
         <ScrollView
           horizontal
