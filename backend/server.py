@@ -1881,6 +1881,7 @@ async def places_meta():
                 "label_fr": v["label_fr"],
                 "label_lb": v["label_lb"],
                 "label_en": v["label_en"],
+                "label_pt": v["label_pt"],
                 "group": v["group"],
                 "base_score": v["base_score"],
             }

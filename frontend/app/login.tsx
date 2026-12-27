@@ -25,6 +25,7 @@ const LANGS: { code: Lang; label: string; flag: string }[] = [
   { code: "lb", label: "Lëtzebuergesch", flag: "🇱🇺" },
   { code: "de", label: "Deutsch", flag: "🇩🇪" },
   { code: "fr", label: "Français", flag: "🇫🇷" },
+  { code: "pt", label: "Português", flag: "🇵🇹" },
   { code: "en", label: "English", flag: "🇬🇧" },
 ];
 
@@ -95,6 +96,8 @@ export default function Login() {
               style={StyleSheet.absoluteFill}
             />
             <View style={styles.heroOverlay}>
+              {/* Codes, not names: five names do not fit beside each other, and
+                  the one left outside was the one just chosen. */}
               <View style={styles.langRow}>
                 {LANGS.map((l) => (
                   <TouchableOpacity
@@ -104,6 +107,8 @@ export default function Login() {
                       styles.langChip,
                       lang === l.code && styles.langChipActive,
                     ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={l.label}
                     testID={`lang-${l.code}`}
                   >
                     <Text style={styles.langFlag}>{l.flag}</Text>
@@ -113,7 +118,7 @@ export default function Login() {
                         lang === l.code && styles.langLabelActive,
                       ]}
                     >
-                      {l.label}
+                      {l.code.toUpperCase()}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -231,12 +236,12 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     paddingTop: 12,
     paddingBottom: 28,
   },
-  langRow: { flexDirection: "row", gap: 8 },
+  langRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   langChip: {
     flexDirection: "row",
     gap: 6,
     alignItems: "center",
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,0.18)",

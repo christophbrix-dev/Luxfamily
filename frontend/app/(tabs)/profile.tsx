@@ -23,6 +23,7 @@ const LANGS: { code: Lang; label: string; flag: string }[] = [
   { code: "lb", label: "Lëtzebuergesch", flag: "🇱🇺" },
   { code: "de", label: "Deutsch", flag: "🇩🇪" },
   { code: "fr", label: "Français", flag: "🇫🇷" },
+  { code: "pt", label: "Português", flag: "🇵🇹" },
   { code: "en", label: "English", flag: "🇬🇧" },
 ];
 

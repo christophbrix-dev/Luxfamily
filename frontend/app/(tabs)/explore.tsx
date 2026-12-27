@@ -289,6 +289,7 @@ export default function Explore() {
       if (lang === "lb") return entry.label_lb || entry.label_de;
       if (lang === "de") return entry.label_de;
       if (lang === "fr") return entry.label_fr;
+      if (lang === "pt") return entry.label_pt || entry.label_fr;
       return entry.label_en;
     },
     [lang],
@@ -683,7 +684,7 @@ export default function Explore() {
             testID="explore-canton-btn"
           >
             <Text style={styles.cantonBtnTxt} numberOfLines={1}>
-              {canton ?? t("allCantons", lang)}
+              {canton ?? t("cantonKind", lang)}
             </Text>
             <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
           </TouchableOpacity>

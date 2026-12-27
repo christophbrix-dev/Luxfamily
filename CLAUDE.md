@@ -32,6 +32,8 @@ oder was schon einmal schiefging.
 - **Lëtzebuergesch ist Pflicht.** Jeder Text der App braucht `lb`; der Typ
   `LocalizedString` in `src/data/places.ts` erzwingt es und wird nicht gelockert.
   (Texte aus Quellen haben oft kein `lb`; dafür ist es in `utils/api.ts` optional.)
+- **Portugiesisch auch.** Europäisches Portugiesisch, nicht brasilianisches. Oberfläche in
+  `src/i18n/pt.ts`, Ortsarten in `backend/osm_taxonomy.py`; `test-portuguese.mjs` prüft es.
 - **Nichts erfinden.** Unbekanntes Alter, Preis, Uhrzeit oder Bild bleibt als
   unbekannt sichtbar. Lieber keine Angabe als eine falsche.
 - **Familientauglich:** keine Erotik- oder 18+-Events. Bars, Restaurants und die

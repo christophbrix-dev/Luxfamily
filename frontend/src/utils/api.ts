@@ -64,7 +64,7 @@ export async function apiFetch<T>(path: string, opts: FetchOpts = {}): Promise<T
 // ----- Types matching FastAPI EventResponse -----
 // Same shape as the one in src/data/places, deliberately: values move between
 // the two and a mismatch shows up as an unfixable assignment error.
-export type LocalizedString = { en: string; de: string; fr: string; lb?: string };
+export type LocalizedString = { en: string; de: string; fr: string; lb?: string; pt?: string };
 
 export type ApiEvent = {
   id: string;
@@ -194,6 +194,8 @@ export type PlaceLabels = {
   label_de: string;
   label_fr: string;
   label_lb: string;
+  /** Missing from a server that has not been updated yet. */
+  label_pt?: string;
   label_en: string;
 };
 

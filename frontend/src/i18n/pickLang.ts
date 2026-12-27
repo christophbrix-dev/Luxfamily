@@ -20,5 +20,7 @@ export type I18nField = Partial<Record<Lang, string>> & {
 export function pickLang(field: I18nField | undefined, lang: Lang): string {
   if (!field) return "";
   if (lang === "lb") return field.lb ?? field.de ?? field.en ?? "";
+  // Before English: French is what a Portuguese family here is used to reading.
+  if (lang === "pt") return field.pt ?? field.fr ?? field.en ?? field.de ?? "";
   return field[lang] ?? field.en ?? field.de ?? "";
 }

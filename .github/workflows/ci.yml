@@ -141,6 +141,10 @@ jobs:
       - name: Start page suggestions
         run: yarn test-home-picks
 
+      # Portuguese is complete and stays so: this one does fail the build.
+      - name: Portuguese
+        run: yarn test-portuguese
+
       # Reports how much of the app speaks Luxembourgish. Never fails the
       # build — a missing translation is work in progress, not a broken commit.
       - name: Luxembourgish coverage

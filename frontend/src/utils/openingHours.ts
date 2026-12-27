@@ -161,14 +161,14 @@ export function isOpenAt(value: string | null | undefined, at: Date = new Date()
 /** A short label, or null when there is nothing honest to say. */
 export function openLabel(
   value: string | null | undefined,
-  lang: "en" | "de" | "fr" | "lb",
+  lang: "en" | "de" | "fr" | "lb" | "pt",
   at: Date = new Date(),
 ): string | null {
   const state = isOpenAt(value, at);
   if (state === "unknown") return null;
   const words = {
-    open: { en: "Open now", de: "Jetzt geöffnet", fr: "Ouvert", lb: "Elo op" },
-    closed: { en: "Closed", de: "Geschlossen", fr: "Fermé", lb: "Zou" },
+    open: { en: "Open now", de: "Jetzt geöffnet", fr: "Ouvert", lb: "Elo op", pt: "Aberto agora" },
+    closed: { en: "Closed", de: "Geschlossen", fr: "Fermé", lb: "Zou", pt: "Fechado" },
   } as const;
   return words[state][lang];
 }
