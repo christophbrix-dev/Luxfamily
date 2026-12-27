@@ -37,9 +37,10 @@ import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
 import { ageWindow, dateWindow, radiusWindow } from "@/src/utils/eventQuery";
 import { uncertaintyMetres } from "@/src/utils/placePrecision";
+import { eventWhen } from "@/src/utils/eventWhen";
 import { eventHref } from "@/src/utils/toPlace";
 import {
-  TOWN_ZOOM, distanceKm, followsView, nearLuxembourg, shouldFrame, withinView,
+  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "@/src/utils/viewport";
 
 export default function Explore() {
@@ -243,8 +244,12 @@ export default function Explore() {
       changed: fitKey !== fitKeyRef.current, narrowed, centred: homeRef.current !== "no", view: viewRef.current,
     });
     fitKeyRef.current = fitKey;
-    mapRef.current?.setEvents(mode === "events" ? markers : [], shouldFit);
-  }, [filtered, mapReady, lang, mode, events, narrowed, canton, groups, query, filters]);
+    // With nothing chosen the answer is the country, not the box around
+    // whatever happens to lie furthest out.
+    const chosen = narrowed || activeFilterCount > 0;
+    mapRef.current?.setEvents(mode === "events" ? markers : [], shouldFit && chosen);
+    if (shouldFit && !chosen && mode === "events") mapRef.current?.flyToCountry();
+  }, [filtered, mapReady, lang, mode, events, narrowed, canton, groups, query, filters, activeFilterCount]);
 
   // ---------------------------------------------------------------------
   // Places on the map.
@@ -404,17 +409,35 @@ export default function Explore() {
   // The map opens on the reader's own town.
   //
   // Town, not street: most events only know their town, and a street view
-  // would open on an empty street. Without a permission, or far from
-  // Luxembourg, the country view stays.
+  // would open on an empty street. Where the town has nothing on, a little
+  // further out; see homeZoom. Without a permission, or far from Luxembourg,
+  // the country view stays.
   // ---------------------------------------------------------------------
+  const homeEvents = useMemo(
+    () => (events ?? []).filter((e) => e.lat && e.lng && inGroups(e.category, groups)),
+    [events, groups],
+  );
+  const guessedHome = useRef<{ lat: number; lng: number } | null>(null);
   const goHome = useCallback((here: { lat: number; lng: number }) => {
     if (!nearLuxembourg(here)) {
       showCountry();
       return;
     }
     homeRef.current = "going";
-    mapRef.current?.focus(here.lat, here.lng, TOWN_ZOOM);
-  }, [showCountry]);
+    const seen = viewRef.current;
+    const reachAtTown = seen ? seen.reachKm * 2 ** (seen.zoom - TOWN_ZOOM) : 4;
+    // Places are everywhere, and before the events are here we know nothing.
+    const known = mode !== "events" || homeEvents.length > 0;
+    guessedHome.current = known ? null : here;
+    mapRef.current?.focus(here.lat, here.lng,
+      mode === "events" && known ? homeZoom(here, homeEvents, reachAtTown) : TOWN_ZOOM);
+  }, [showCountry, mode, homeEvents]);
+  // "Near me" pressed while the calendar was still loading: look again once it
+  // is here, or Clervaux would open on "0 results" after all.
+  useEffect(() => {
+    const here = guessedHome.current;
+    if (here && homeEvents.length > 0 && homeRef.current !== "no") goHome(here);
+  }, [homeEvents, goHome]);
 
   // Home, and out of whatever was chosen before.
   const leaveFor = useCallback((here: { lat: number; lng: number }) => {
@@ -433,13 +456,17 @@ export default function Explore() {
   // By itself, once, with a permission given earlier. The position can take a
   // moment: somebody who has searched or zoomed in the meantime is looking at
   // something, and is not pulled away from it.
+  //
+  // With events it waits for the first answer of the calendar, because how
+  // close to look depends on what is on there.
   const opened = useRef(false);
+  const settled = mode !== "events" || events !== null || loadError;
   useEffect(() => {
-    if (!mapReady || !coords || opened.current) return;
+    if (!mapReady || !coords || !settled || opened.current) return;
     opened.current = true;
     if (awaitingHome.current || narrowed || followsView(viewRef.current)) return;
     goHome(coords);
-  }, [mapReady, coords, narrowed, goHome]);
+  }, [mapReady, coords, settled, narrowed, goHome]);
 
   // Choosing a canton or typing takes the request back.
   useEffect(() => {
@@ -494,6 +521,11 @@ export default function Explore() {
   // of our events carry only a town name. Now the map says how many it holds
   // and the list says which, without inventing positions for any of them.
   const [atOneSpot, setAtOneSpot] = useState<ApiEventSummary[] | null>(null);
+  // Two concerts at the Philharmonie share an address and need no excuse; the
+  // sheet speaks of an area where all of them are guesses. A single guess among
+  // real addresses says so in its own row.
+  const isGuess = (e: ApiEventSummary) => uncertaintyMetres(e.geocode_precision) > 0;
+  const spotIsArea = (atOneSpot ?? []).every(isGuess);
 
   const onClusterTap = useCallback(
     (ids: string[]) => {
@@ -538,7 +570,15 @@ export default function Explore() {
           ] as [Mode, string][]).map(([key, label]) => (
             <TouchableOpacity
               key={key}
-              onPress={() => chooseMode(key)}
+              onPress={() => {
+                chooseMode(key);
+                // Seen from half a step too far away for places: take the half
+                // step, rather than asking for it.
+                if (key !== "events" && view && !view.framed
+                  && view.zoom >= FOLLOW_FROM_ZOOM && view.zoom < PLACES_FROM_ZOOM) {
+                  mapRef.current?.focus(view.lat, view.lng, PLACES_FROM_ZOOM);
+                }
+              }}
               style={[styles.modeBtn, mode === key && styles.modeBtnOn]}
               activeOpacity={0.85}
               accessibilityRole="radio"
@@ -768,7 +808,7 @@ export default function Explore() {
                   {pickLang(e.title, lang) ?? e.title.en}
                 </Text>
                 <Text style={styles.resultSub} numberOfLines={1}>
-                  {[e.town, e.canton].filter(Boolean).join(" · ")}
+                  {[eventWhen(e, lang), e.town || e.canton].filter(Boolean).join(" · ")}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
@@ -952,10 +992,10 @@ export default function Explore() {
         <View style={styles.spotSheet} testID="same-spot-sheet">
           <View style={styles.spotHandle} />
           <Text style={styles.spotTitle}>
-            {t("eventsAtThisSpot", lang)}
+            {t(spotIsArea ? "eventsInThisArea" : "eventsAtThisSpot", lang)}
             {atOneSpot ? ` (${atOneSpot.length})` : ""}
           </Text>
-          <Text style={styles.spotNote}>{t("sameSpotNote", lang)}</Text>
+          <Text style={styles.spotNote}>{spotIsArea ? t("areaNote", lang) : ""}</Text>
           <ScrollView style={styles.spotList} showsVerticalScrollIndicator={false}>
             {(atOneSpot ?? []).map((e) => (
               <TouchableOpacity
@@ -972,9 +1012,11 @@ export default function Explore() {
                     {pickLang(e.title, lang) ?? e.title.en}
                   </Text>
                   <Text style={styles.spotRowMeta}>
-                    {e.start_date}
-                    {e.town ? ` · ${e.town}` : ""}
+                    {[eventWhen(e, lang), e.town].filter(Boolean).join(" · ")}
                   </Text>
+                  {!spotIsArea && isGuess(e) ? (
+                    <Text style={styles.spotRowMeta}>{t("approxLocation", lang)}</Text>
+                  ) : null}
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
               </TouchableOpacity>

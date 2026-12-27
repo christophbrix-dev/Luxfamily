@@ -43,6 +43,32 @@ export function followsView(view: View | null): view is View {
 /** Close enough to see one town and its neighbours, too far to see a street. */
 export const TOWN_ZOOM = 12;
 
+/** Fewer than this, and home is seen from a little further away. */
+const ENOUGH_NEARBY = 3;
+
+/**
+ * How closely to look at the reader's own town.
+ *
+ * Town height, unless next to nothing is on there. In the north there usually
+ * is not: in December 2026 no event at all lay within five kilometres of
+ * Clervaux, Wiltz, Troisvierges or Echternach, and the app would have greeted
+ * all four with "0 results". A step or two out there were a dozen.
+ *
+ * Never further than the zoom at which the list stops following the map.
+ *
+ * `reachAtTown` is how far it is to the nearest edge at TOWN_ZOOM. Not the
+ * radius: on a tablet the map is wide and low, and that reaches far beyond the
+ * upper edge.
+ */
+export function homeZoom(here: Coords, events: readonly Coords[], reachAtTown: number): number {
+  for (let zoom = TOWN_ZOOM; zoom > FOLLOW_FROM_ZOOM; zoom -= 0.5) {
+    // A bubble cut in half by the edge does not count as shown.
+    const visible = reachAtTown * 2 ** (TOWN_ZOOM - zoom) * 0.9;
+    if (events.filter((e) => distanceKm(here, e) <= visible).length >= ENOUGH_NEARBY) return zoom;
+  }
+  return FOLLOW_FROM_ZOOM;
+}
+
 /**
  * Is this position in or right beside Luxembourg?
  *
