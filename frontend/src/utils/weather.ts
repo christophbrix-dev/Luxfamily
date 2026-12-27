@@ -43,7 +43,22 @@ export const WEATHER_DESCRIPTIONS: Record<number, LocalizedString & { icon: stri
   99: { en: "Thunderstorm", de: "Gewitter", fr: "Orage", lb: "Donnerwieder", pt: "Trovoada", icon: "thunderstorm-outline" },
 };
 
-export async function fetchLuxembourgWeather(): Promise<WeatherSnapshot | null> {
+// Two parts of the start page ask, at the same moment. One request answers both,
+// and it is good for ten minutes; a failure is not kept.
+let asked: { at: number; answer: Promise<WeatherSnapshot | null> } | null = null;
+
+export function fetchLuxembourgWeather(): Promise<WeatherSnapshot | null> {
+  if (!asked || Date.now() - asked.at > 600_000) {
+    const mine = { at: Date.now(), answer: loadWeather() };
+    asked = mine;
+    void mine.answer.then((snap) => {
+      if (!snap && asked === mine) asked = null;
+    });
+  }
+  return asked.answer;
+}
+
+async function loadWeather(): Promise<WeatherSnapshot | null> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${LUX_LAT}&longitude=${LUX_LON}&current=temperature_2m,weather_code,is_day&timezone=Europe%2FLuxembourg`;
   try {
     const res = await fetch(url);

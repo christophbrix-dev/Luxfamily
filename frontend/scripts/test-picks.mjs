@@ -1,0 +1,72 @@
+// The hand-picked lists: rain, sun, wheelchair, calmer.
+//
+// Somebody drives half an hour with small children on the word of these lists.
+// What is checked here is what would send them wrong.
+//
+//   node --experimental-strip-types scripts/test-picks.mjs
+
+import { readFileSync } from "node:fs";
+
+import { isPickList, listOrder, PICK_LISTS, PICKS, picksFor } from "../src/data/picks.ts";
+import { distanceKm } from "../src/utils/viewport.ts";
+
+let failures = 0;
+function check(name, actual, expected) {
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures += 1;
+    console.log(`  FAIL  ${name}\n        expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+}
+const ids = (rows) => rows.map((p) => p.id);
+const none = (name, rows) => check(name, ids(rows), []);
+
+// --- the entries ----------------------------------------------------------
+check("no id twice", new Set(ids(PICKS)).size, PICKS.length);
+for (const list of PICK_LISTS) {
+  check(`${list} has at least five`, PICKS.filter((p) => p.lists.includes(list)).length >= 5, true);
+}
+none("every entry is on a known list", PICKS.filter((p) => !p.lists.length || !p.lists.every(isPickList)));
+none("every entry can be found on a map: a coordinate or an address",
+  PICKS.filter((p) => (p.lat === undefined || p.lng === undefined) && !p.address));
+none("and every coordinate is in Luxembourg",
+  PICKS.filter((p) => p.lat !== undefined && !(p.lat > 49.44 && p.lat < 50.19 && p.lng > 5.73 && p.lng < 6.54)));
+none("links are https", PICKS.filter((p) => p.url !== undefined && !p.url.startsWith("https://")));
+none("a wheelchair entry says where that is stated",
+  PICKS.filter((p) => p.lists.includes("wheelchair") && !p.url));
+none("dates are dates", PICKS.filter((p) => p.reopens !== undefined && !/^\d{4}-\d\d-\d\d$/.test(p.reopens)));
+
+// --- the order ------------------------------------------------------------
+const wiltz = { lat: 49.9663, lng: 5.9333 };
+const rain = picksFor("rain", "2026-12-27", wiltz, distanceKm);
+check("nearest first: in Wiltz that is the children's museum, then MIGO", ids(rain).slice(0, 2), ["plomm", "migo"]);
+check("unknown distances come last", rain.at(-1).distanceKm, undefined);
+check("and claim no distance", rain.filter((p) => p.distanceKm === undefined).every((p) => p.address), true);
+check("without a position the written order stands",
+  ids(picksFor("rain", "2026-12-27", null, distanceKm)), ids(PICKS.filter((p) => p.lists.includes("rain"))));
+
+const winter = picksFor("sun", "2026-12-27", null, distanceKm);
+check("Parc Merveilleux is closed in December", winter.find((p) => p.id === "parc-merveilleux").closed, true);
+check("what is closed stands at the end", winter.at(-1).id, "parc-merveilleux");
+check("on the day it reopens it is open",
+  picksFor("sun", "2027-03-20", null, distanceKm).some((p) => p.closed), false);
+
+// --- the weather ----------------------------------------------------------
+check("rain puts rain first", listOrder(61)[0], "rain");
+check("snow too", listOrder(73)[0], "rain");
+check("a clear sky puts sun first", listOrder(0)[0], "sun");
+check("no forecast is no reason to hide a door", listOrder(null).length, PICK_LISTS.length);
+
+// --- what the screen admits -------------------------------------------------
+const screen = readFileSync("app/picks/[list].tsx", "utf8");
+check("it says to check before leaving", /t\("checkOpen", lang\)/.test(screen), true);
+check("it calls the calmer list a recommendation", /calm: "calmNote"/.test(screen), true);
+check("the start page has the doors", /<PickTiles \/>/.test(readFileSync("app/(tabs)/home.tsx", "utf8")), true);
+const strings = readFileSync("src/i18n/strings.ts", "utf8");
+for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "reopens", "callFirst", "calmNote", "wheelchairNote", "website"]) {
+  check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
+}
+
+console.log(failures === 0
+  ? `  test-picks: all checks passed (${PICKS.length} places)`
+  : `  test-picks: ${failures} failure(s)`);
+process.exit(failures === 0 ? 0 : 1);
