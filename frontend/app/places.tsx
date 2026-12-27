@@ -29,7 +29,7 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
 import { openMaps } from "@/src/utils/openMaps";
-import { isOpenAt, openLabel } from "@/src/utils/openingHours";
+import { openLabel, openState } from "@/src/utils/openingHours";
 import { type Palette, radii, shadowFor } from "@/src/theme";
 import { api, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
 
@@ -189,18 +189,20 @@ export default function Places() {
                   ].filter(Boolean).join(" · ")}
                 </Text>
                 <View style={styles.badgeRow}>
-                  {/* Only when we are sure. openLabel returns null for hours
-                      written as "by appointment" or with a public-holiday
-                      rule, and then the raw text above is all we claim. */}
-                  {openLabel(p.opening_hours, lang) ? (
+                  {/* Only when we are sure. Where hours are stored but do not
+                      settle it — a season, a holiday, "by appointment" — the
+                      row says to check instead of guessing. */}
+                  {openLabel(p.kind, p.opening_hours, lang) ? (
                     <Text
                       style={[
                         styles.openState,
-                        isOpenAt(p.opening_hours) === "open" ? styles.openNow : styles.closedNow,
+                        openState(p.kind, p.opening_hours) === "open" ? styles.openNow : styles.closedNow,
                       ]}
                     >
-                      {openLabel(p.opening_hours, lang)}
+                      {openLabel(p.kind, p.opening_hours, lang)}
                     </Text>
+                  ) : p.opening_hours ? (
+                    <Text style={styles.checkOpen}>{t("checkOpen", lang)}</Text>
                   ) : null}
                   {p.wheelchair ? <Ionicons name="accessibility-outline" size={13} color={palette.textMuted} /> : null}
                   {p.toilets ? <Ionicons name="water-outline" size={13} color={palette.textMuted} /> : null}
@@ -270,6 +272,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   cardTitle: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
   cardMeta: { fontSize: 12, color: palette.textSecondary, marginTop: 2 },
   badgeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  checkOpen: { fontSize: 12, color: palette.textSecondary },
   openState: { fontSize: 11, fontWeight: "700" },
   openNow: { color: palette.primaryDark },
   closedNow: { color: palette.textMuted },

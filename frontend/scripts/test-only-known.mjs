@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 
 import { optionLabel } from "../src/i18n/optionLabels.ts";
 import { dateRange, originalPage, priceNote } from "../src/utils/eventFacts.ts";
+import { ageLabel } from "../src/utils/toPlace.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -71,6 +72,19 @@ for (const value of new Set(options)) {
 }
 check("a category in Lëtzebuergesch", optionLabel("Playgrounds", "lb"), "Spillplazen");
 check("an unknown value stays readable", optionLabel("0-3", "lb"), "0-3");
+
+// --- an age is only what the event says ------------------------------------------------
+// 298 of 802 events carried one number for their whole house, printed like a fact.
+const toPlaceSource = code("src/utils/toPlace.ts");
+check("a card shows no estimated age", /ageStated: ev\.age_source === "event"/.test(toPlaceSource), true);
+for (const [min, max, stated, label] of [[6, 99, true, "6+"], [5, 9, true, "5-9"], [6, 6, true, "6"],
+  [0, 99, true, "0-99"], [6, 99, false, ""], [2, 12, false, ""]]) {
+  check(`age ${min} to ${max}, ${stated ? "stated" : "estimated"}`, ageLabel(min, max, stated), label);
+}
+const eventPage = code("app/event/[id].tsx");
+check("nor does the event page", /ageLabel\(ev\.age_min, ev\.age_max, ev\.age_source === "event"\)/.test(eventPage), true);
+check("and it says when nobody gave one", /age \|\| t\("ageNotStated", lang\)/.test(eventPage), true);
+check("the title is not printed over the poster", /heroTitle|LinearGradient/.test(eventPage), false);
 
 // --- no fixed English on the screens a family sees ------------------------------------
 for (const path of ["app/event/[id].tsx", "app/about.tsx", "app/business.tsx", "src/components/FilterSheet.tsx"]) {

@@ -39,7 +39,9 @@ const plus = (iso: string, days: number) => new Date(at(iso) + days * DAY).toISO
 
 export function isForKids(p: Pickable): boolean {
   // "6-99" is a concert hall's standing rule, not an invitation to children.
-  if (p.ageStated && p.ageMax <= 17) return true;
+  // An upper limit is one, even when it was set for the whole house and is not
+  // printed on the card: Parc Merveilleux is for children. Unknown is 99.
+  if (p.ageMax <= 17) return true;
   return KIDS.test(`${p.title.de} ${p.title.fr}`) || KIDS_IN_TEXT.test(p.short.de);
 }
 

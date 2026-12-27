@@ -1441,6 +1441,8 @@ async def admin_create_event(
         "updated_at": now,
         "created_by": admin["id"],
     }
+    if (body.age_min, body.age_max) != (0, 99):
+        doc["age_source"] = "event"   # typed in by hand, so somebody stated it
     await db.events.insert_one(doc)
     doc.pop("_id", None)
     return _event_to_response(doc)
@@ -1462,6 +1464,14 @@ async def admin_update_event(
     }
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
+    # An age an editor changed is a stated one. Without this it stayed marked as
+    # an estimate, and the app went on saying that nobody had given an age. The
+    # editor sends the whole form, so unchanged numbers prove nothing.
+    ages = {k: updates[k] for k in ("age_min", "age_max") if k in updates}
+    if ages:
+        before = await db.events.find_one({"id": event_id}, {"_id": 0, "age_min": 1, "age_max": 1}) or {}
+        if any(before.get(k, 0 if k == "age_min" else 99) != v for k, v in ages.items()):
+            updates["age_source"] = "event"
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     result = await db.events.find_one_and_update(
         {"id": event_id},

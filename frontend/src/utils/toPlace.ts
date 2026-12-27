@@ -30,7 +30,6 @@ function withAll(s: ApiLocalizedString): LocalizedString {
   return { ...s, lb: s.lb || s.de || s.en || "", pt: s.pt || s.fr || s.en || "" };
 }
 
-/** "2-10", or "Alle Altersgruppen" when the range covers everything. */
 /**
  * The age range to print, or "" when the event never stated one.
  *
@@ -39,10 +38,12 @@ function withAll(s: ApiLocalizedString): LocalizedString {
  * had told us anything — a Trivium concert among them. An empty string lets
  * the components say so instead, and leaves the judgement with the parent.
  */
-function ageLabel(min: number, max: number, stated: boolean): string {
+export function ageLabel(min: number, max: number, stated: boolean): string {
   if (!stated) return "";
   if (min <= 0 && max >= 99) return "0-99";
-  return `${min}-${max}`;
+  // "from 6" for something open at the top: "6-99" reads as a limit.
+  if (max >= 99) return `${min}+`;
+  return min === max ? `${min}` : `${min}-${max}`;
 }
 
 /**
@@ -67,8 +68,13 @@ export function toPlace(ev: ApiEventSummary): Place {
     title: withAll(ev.title),
     short: withAll(ev.short),
     type: ev.type,
-    age: ageLabel(ev.age_min, ev.age_max, ev.age_source !== "unknown"),
-    ageStated: ev.age_source !== "unknown",
+    // Only what the event itself says. "source" is one number for a whole
+    // house: everything at the Rockhal "from 10", everything at the
+    // Philharmonie "from 6", next to a concert announced for "5-9 Jahre". The
+    // filter goes on using it, because hiding too much from a toddler is the
+    // smaller mistake; a card must not print it as a fact.
+    age: ageLabel(ev.age_min, ev.age_max, ev.age_source === "event"),
+    ageStated: ev.age_source === "event",
     ageMin: ev.age_min,
     ageMax: ev.age_max,
     town: ev.town,

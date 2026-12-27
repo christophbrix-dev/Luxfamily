@@ -1,6 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState, useMemo } from "react";
 import {
@@ -20,6 +19,8 @@ import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { addressForMaps, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
+import { todayIso } from "@/src/utils/eventDates";
+import { ageLabel } from "@/src/utils/toPlace";
 import { openMaps } from "@/src/utils/openMaps";
 import { isPrecise } from "@/src/utils/placePrecision";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -29,6 +30,10 @@ import { api, type ApiEvent } from "@/src/utils/api";
 // Off until Stripe is set up. Every family saw a "Sponsor" button on every
 // event, and tapping through to pay ended in an error.
 const SPONSORING_OPEN: boolean = false;
+
+// The round buttons are white in both modes; they lie on a photograph.
+const ON_WHITE = "#111827";
+const HEART = "#DC2626";
 
 export default function EventDetail() {
   const { palette, shadow, effective } = useAppPalette();
@@ -55,11 +60,14 @@ export default function EventDetail() {
     };
   }, [id]);
 
+  // Opened from a link there is nothing to go back to.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/events"));
+
   if (err) {
     return (
       <View style={styles.center}>
         <Text style={styles.errTxt}>{err}</Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtnSimple}>
+        <TouchableOpacity onPress={goBack} style={styles.backBtnSimple}>
           <Text style={styles.backBtnSimpleTxt}>{t("back", lang)}</Text>
         </TouchableOpacity>
       </View>
@@ -83,6 +91,10 @@ export default function EventDetail() {
     openMaps(ev.lat, ev.lng, pickLang(ev.title, lang) ?? ev.title.en, addressForMaps(ev, exact));
 
   const weather = pickLang(ev.weather_fit, lang);
+  // "Great for today" is about today, not about a concert in March.
+  const today = todayIso();
+  const onToday = ev.start_date <= today && (ev.end_date || ev.start_date) >= today;
+  const age = ageLabel(ev.age_min, ev.age_max, ev.age_source === "event");
   const access = pickLang(ev.accessibility, lang);
   const tips = pickLang(ev.preparation_tips, lang);
   const page = originalPage(ev);
@@ -120,44 +132,45 @@ export default function EventDetail() {
           ) : (
             <View style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.primaryLight }]} />
           )}
-          <LinearGradient
-            colors={["rgba(0,0,0,0.35)", "rgba(0,0,0,0)", "rgba(0,0,0,0.55)"]}
-            style={StyleSheet.absoluteFill}
-          />
           <View style={[styles.heroTop, { paddingTop: insets.top + 8 }]}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.roundBtn} testID="event-back">
-              <Ionicons name="chevron-back" size={20} color={palette.textPrimary} />
+            <TouchableOpacity
+              onPress={goBack}
+              style={styles.roundBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t("back", lang)}
+              testID="event-back"
+            >
+              <Ionicons name="chevron-back" size={20} color={ON_WHITE} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => toggleSave(ev.id)}
               style={styles.roundBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t(isSaved ? "unsave" : "save", lang)}
               testID="event-save"
             >
               <Ionicons
                 name={isSaved ? "heart" : "heart-outline"}
                 size={20}
-                color={isSaved ? palette.red : palette.textPrimary}
+                color={isSaved ? HEART : ON_WHITE}
               />
             </TouchableOpacity>
-          </View>
-          <View style={styles.heroBottom}>
-            <View style={styles.typeBadge}>
-              <Text style={styles.typeBadgeTxt}>EVENT</Text>
-            </View>
-            <Text style={styles.heroTitle}>{pickLang(ev.title, lang) ?? ev.title.en}</Text>
           </View>
         </View>
 
         <View style={styles.body}>
+          {/* Below the picture, as on the cards: most pictures are posters, and
+              a title printed over a poster can read neither. */}
+          <Text style={styles.title} accessibilityRole="header">{pickLang(ev.title, lang) || ev.title.en}</Text>
           {ev.status ? (
             <View style={styles.calledOff} testID="event-status">
               <Ionicons name="alert-circle" size={20} color="#fff" />
               <Text style={styles.calledOffTxt}>{optionLabel(ev.status, lang)}</Text>
             </View>
           ) : null}
-          {weather ? (
+          {weather && onToday ? (
             <View style={styles.weatherPill}>
-              <Ionicons name="partly-sunny-outline" size={14} color="#92400E" />
+              <Ionicons name="partly-sunny-outline" size={14} color={effective === "dark" ? "#FDE68A" : "#92400E"} />
               <Text style={styles.weatherTxt}>
                 {t("greatForToday", lang)}: {weather}
               </Text>
@@ -176,6 +189,7 @@ export default function EventDetail() {
               value={ev.time || t("timeNotStated", lang)}
             />
             <Stat icon="pricetag-outline" label={t("price", lang)} value={priceText} />
+            <Stat icon="people-outline" label={t("age", lang)} value={age || t("ageNotStated", lang)} />
             {access ? (
               <Stat icon="accessibility-outline" label={t("accessibilityLabel", lang)} value={access} />
             ) : null}
@@ -309,7 +323,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     backgroundColor: palette.primary,
   },
   backBtnSimpleTxt: { color: onAccent(mode), fontWeight: "700" },
-  hero: { height: 340, overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  hero: { height: 300, overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   heroTop: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18 },
   roundBtn: {
     width: 42,
@@ -319,17 +333,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     justifyContent: "center",
     alignItems: "center",
   },
-  heroBottom: { position: "absolute", left: 20, right: 20, bottom: 24 },
-  typeBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderRadius: 999,
-    marginBottom: 10,
-  },
-  typeBadgeTxt: { fontSize: 10, fontWeight: "800", color: palette.primaryDark, letterSpacing: 1 },
-  heroTitle: { color: "#fff", fontSize: 28, fontWeight: "800", letterSpacing: -0.5, lineHeight: 32 },
+  title: { color: palette.textPrimary, fontSize: 24, fontWeight: "800", letterSpacing: -0.5, lineHeight: 30 },
   body: { padding: 20, gap: 16 },
   calledOff: {
     flexDirection: "row",
@@ -350,7 +354,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     paddingVertical: 8,
     borderRadius: 999,
   },
-  weatherTxt: { color: "#92400E", fontSize: 12, fontWeight: "600" },
+  weatherTxt: { color: mode === "dark" ? "#FDE68A" : "#92400E", fontSize: 12, fontWeight: "600" },
   statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCard: {
     width: "47.5%",
@@ -360,7 +364,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     gap: 6,
     ...shadow.soft,
   },
-  statLabel: { fontSize: 11, color: palette.textMuted, fontWeight: "600" },
+  statLabel: { fontSize: 12, color: palette.textSecondary, fontWeight: "600" },
   statValue: { fontSize: 13, fontWeight: "700", color: palette.textPrimary, lineHeight: 18 },
   card: { backgroundColor: palette.surface, borderRadius: radii.xl, padding: 18, ...shadow.soft },
   cardTitle: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
@@ -380,7 +384,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     gap: 10,
     paddingHorizontal: 18,
     paddingTop: 14,
-    backgroundColor: "rgba(255,255,255,0.98)",
+    backgroundColor: palette.surface,
     borderTopWidth: 1,
     borderTopColor: palette.borderSoft,
   },
@@ -390,10 +394,12 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     borderRadius: 16,
     borderWidth: 1,
     borderColor: palette.border,
+    paddingHorizontal: 8,
     alignItems: "center",
+    justifyContent: "center",
     backgroundColor: palette.surface,
   },
-  footerSecondaryTxt: { fontWeight: "700", color: palette.textPrimary, fontSize: 14 },
+  footerSecondaryTxt: { fontWeight: "700", color: palette.textPrimary, fontSize: 14, textAlign: "center" },
   footerPrimary: {
     flex: 1,
     paddingVertical: 14,

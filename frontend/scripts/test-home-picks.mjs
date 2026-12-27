@@ -61,6 +61,8 @@ check("on a Saturday it is now", weekend("2026-12-26"), ["2026-12-26", "2026-12-
 check("on a Sunday, the rest of it", weekend("2026-12-27"), ["2026-12-27", "2026-12-27"]);
 
 // --- for children ------------------------------------------------------------
+check("an upper limit set for the whole house still counts",
+  isForKids(event("X", TODAY, { ageStated: false, ageMax: 12 })), true);
 check("a stated age", isForKids(event("X", TODAY, { ageStated: true, ageMax: 10 })), true);
 check("a hall that lets six-year-olds in", isForKids(event("ABBA Gold", TODAY, { ageStated: true, ageMax: 99 })), false);
 check("a default age is no statement", isForKids(event("X", TODAY)), false);
