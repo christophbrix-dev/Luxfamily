@@ -43,9 +43,19 @@ check("a cluster click is handled", /cluster\.on\("clusterclick"/.test(html), tr
 check("a cluster that is really one point is recognised",
   /function isOneSpot/.test(html), true);
 check("clusters that are not one point still zoom",
-  /if \(!isOneSpot\(bounds\)\)[\s\S]{0,160}fitBounds/.test(html), true);
+  /if \(!isOneSpot\(bounds\) && !isOneArea\(bounds, markers\)\)[\s\S]{0,160}fitBounds/.test(html), true);
 check("and one point posts the ids instead",
   /type:\s*"clusterTap"/.test(html), true);
+
+// Guesses that overlap are one area. Zooming in on them landed on the meadow
+// between two village centres. Run, not read; one unit is one metre here.
+const areaSource = html.slice(html.indexOf("function isOneArea"), html.indexOf("// Places get their own layer."));
+const isOneArea = new Function(`${areaSource}; return isOneArea;`)();
+const span = (metres) => ({ getNorthEast: () => ({ distanceTo: () => metres }), getSouthWest: () => null });
+const known = (...metres) => metres.map((approx) => ({ options: { approx } }));
+check("two villages whose circles overlap are one area", isOneArea(span(2000), known(1200, 1200)), true);
+check("two that do not are zoomed apart", isOneArea(span(3000), known(1200, 1200)), false);
+check("one real address is reason enough to zoom", isOneArea(span(500), known(1200, 0)), false);
 
 // The ids have to come from somewhere; a marker carries its own.
 check("markers remember which event they are",
@@ -82,11 +92,11 @@ check("and shows the events as a list", /same-spot-sheet/.test(explore), true);
 // A list that says nothing about why these are together would leave the
 // reader to assume the app simply lost the addresses.
 check("the list says why they share a spot",
-  /sameSpotNote/.test(explore), true);
+  /spotIsArea \? t\("areaNote", lang\)/.test(explore), true);
 
 // --- the note exists in every language ------------------------------------
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
-for (const key of ["eventsAtThisSpot", "sameSpotNote"]) {
+for (const key of ["eventsAtThisSpot", "eventsInThisArea", "areaNote"]) {
   check(`${key} is defined`, new RegExp(`${key}:\\s*\\{`).test(strings), true);
   check(`${key} has Luxembourgish`,
     new RegExp(`${key}:\\s+"`).test(strings), true);
@@ -196,7 +206,7 @@ check("geometry is off unless asked for",
 check("the reader chooses events, places or trails",
   /type Mode = "events" \| "places" \| "routes"/.test(explore), true);
 check("the events leave the map with their view",
-  /setEvents\(mode === "events" \? markers : \[\], shouldFit\)/.test(explore), true);
+  /setEvents\(mode === "events" \? markers : \[\], shouldFit && chosen\)/.test(explore), true);
 check("and nothing is asked of the places while events are shown",
   /if \(mode === "events" \|\| view\.zoom < PLACES_FROM_ZOOM\)/.test(explore), true);
 check("places without trails, trails without places",

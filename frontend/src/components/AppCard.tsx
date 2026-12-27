@@ -4,12 +4,11 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { pickLang } from "@/src/i18n/pickLang";
-import { optionLabel, WEEKDAYS } from "@/src/i18n/optionLabels";
-import { t } from "@/src/i18n/strings";
+import { optionLabel } from "@/src/i18n/optionLabels";
 import type { Place } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { type Palette, radii, shadowFor } from "@/src/theme";
-import { todayIso, whenLabel } from "@/src/utils/eventDates";
+import { eventWhen } from "@/src/utils/eventWhen";
 import { categoryIcon, hasOwnPhoto } from "@/src/utils/photo";
 
 type Props = {
@@ -32,12 +31,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   // Every live card said "Event", which is what all of them are. When it is on
   // is what a parent looks for first.
   const badge = item.startDate
-    ? whenLabel({ start_date: item.startDate, end_date: item.endDate }, item.time, todayIso(), {
-        today: optionLabel("Today", lang),
-        tomorrow: optionLabel("Tomorrow", lang),
-        until: t("runsUntil", lang),
-        weekdays: WEEKDAYS[lang],
-      })
+    ? eventWhen({ start_date: item.startDate, end_date: item.endDate, time: item.time }, lang)
     : optionLabel(item.type, lang);
 
   return (

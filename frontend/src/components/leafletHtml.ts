@@ -214,7 +214,21 @@ export const LEAFLET_HTML = `<!doctype html>
       // Lines are four pixels wide and a thumb is not: ten more on either side
       // still count as a hit.
       renderer: L.canvas({ tolerance: 10 }),
-    }).setView([49.7867, 6.0938], 9);
+      // Whole zoom steps are twice the size of the one before, and Luxembourg
+      // is a little too tall for step 9: at 8 it filled half the map, and the
+      // rest was Belgium and Germany.
+      zoomSnap: 0.25,
+    });
+
+    /** The country, edge to edge, whatever the shape of the screen. */
+    const COUNTRY = [[49.447, 5.735], [50.183, 6.531]];
+    const COUNTRY_FIT = { padding: [6, 6] };
+    let onCountry = true;
+    map.fitBounds(COUNTRY, COUNTRY_FIT);
+    // The map can be created before it has its size, or be turned on its side.
+    map.on("resize", () => {
+      if (onCountry) map.fitBounds(COUNTRY, Object.assign({ animate: false }, COUNTRY_FIT));
+    });
 
     // OpenStreetMap's own tiles, which need no key.
     //
@@ -321,6 +335,19 @@ export const LEAFLET_HTML = `<!doctype html>
       return Math.abs(ne.lat - sw.lat) < 1e-5 && Math.abs(ne.lng - sw.lng) < 1e-5;
     }
 
+    /**
+     * Are these all guesses that overlap one another?
+     *
+     * Two villages two kilometres apart, each known to within 1,200 metres:
+     * zooming in separates the two centres and lands on the meadow between
+     * them, as though something were happening there. The list is the honest
+     * answer. One event with a real address in the bubble is enough to zoom.
+     */
+    function isOneArea(bounds, markers) {
+      const spread = Math.min.apply(null, markers.map((m) => m.options.approx || 0));
+      return spread > 0 && bounds.getNorthEast().distanceTo(bounds.getSouthWest()) <= 2 * spread;
+    }
+
     // Places get their own layer.
     //
     // The map carried only events, and events are the half of our data with
@@ -347,17 +374,17 @@ export const LEAFLET_HTML = `<!doctype html>
 
     cluster.on("clusterclick", (e) => {
       const bounds = e.layer.getBounds();
-      if (!isOneSpot(bounds)) {
+      const markers = e.layer.getAllChildMarkers();
+      if (!isOneSpot(bounds) && !isOneArea(bounds, markers)) {
         // Genuinely several places close together — zooming separates them,
         // which is what the default would have done.
         map.fitBounds(bounds, { padding: [40, 40] });
         return;
       }
-      const children = e.layer.getAllChildMarkers();
       const centre = bounds.getCenter();
       postToHost({
         type: "clusterTap",
-        ids: children.map((m) => m.__watEventId).filter(Boolean),
+        ids: markers.map((m) => m.__watEventId).filter(Boolean),
         lat: centre.lat,
         lng: centre.lng,
       });
@@ -510,7 +537,7 @@ export const LEAFLET_HTML = `<!doctype html>
     // makes the view the reader's.
     let framed = false;
     for (const kind of ["pointerdown", "touchstart", "mousedown", "wheel", "keydown"]) {
-      map.getContainer().addEventListener(kind, () => { framed = false; }, { capture: true, passive: true });
+      map.getContainer().addEventListener(kind, () => { framed = false; onCountry = false; }, { capture: true, passive: true });
     }
 
     function setEvents(events, fit) {
@@ -528,7 +555,9 @@ export const LEAFLET_HTML = `<!doctype html>
                e.lat !== 0 && e.lng !== 0,
       );
       valid.forEach((event) => {
-        const m = L.marker([event.lat, event.lng], { icon: makeIcon(event), colour: event.colour });
+        const m = L.marker([event.lat, event.lng], {
+          icon: makeIcon(event), colour: event.colour, approx: event.approxMetres,
+        });
         m.on("popupopen", () => showApproxCircle(event));
         // The cluster handler reads this back to tell the app which events
         // share the spot it was asked about.
@@ -550,6 +579,7 @@ export const LEAFLET_HTML = `<!doctype html>
       if (fit && valid.length > 0) {
         const bounds = L.latLngBounds(valid.map((e) => [e.lat, e.lng]));
         framed = true;
+        onCountry = false;
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
       }
       return drawn;
@@ -698,6 +728,7 @@ export const LEAFLET_HTML = `<!doctype html>
         : L.latLng(nearestOnRoute(layer.getLatLngs().map((line) => line.map((p) => [p.lat, p.lng])), map.getCenter()));
       map.closePopup();
       framed = false;
+      onCountry = false;
       openKey = "place:" + id;
       openAt = at;
       setPlaces(lastPlaces);
@@ -757,14 +788,17 @@ export const LEAFLET_HTML = `<!doctype html>
           showPlace(data.id);
         } else if (data.type === "focus") {
           framed = false;   // the reader's own town: the list follows it
+          onCountry = false;
           map.flyTo([data.lat, data.lng], data.zoom ?? 15, { duration: 0.8 });
         } else if (data.type === "flyToCanton") {
           const c = CANTON_COORDS[data.canton];
           framed = true;
+          onCountry = false;
           if (c) map.flyTo(c, 12, { duration: 0.8 });
         } else if (data.type === "flyToCountry") {
           framed = true;
-          map.flyTo([49.7867, 6.0938], 9, { duration: 0.6 });
+          onCountry = true;
+          map.flyToBounds(COUNTRY, Object.assign({ duration: 0.6 }, COUNTRY_FIT));
         } else if (data.type === "setAccent") {
           // The map is its own document with its own stylesheet, so it cannot
           // read the app's palette. It is told, the same way it is told about

@@ -68,10 +68,15 @@ export const STRINGS: Dict = {
     de: "Events an diesem Ort",
     fr: "Événements à cet endroit",
   },
-  sameSpotNote: {
-    en: "These share one location — the sources give no street address.",
-    de: "Diese teilen sich einen Ort — die Quellen nennen keine Adresse.",
-    fr: "Ils partagent un lieu — les sources n'indiquent pas d'adresse.",
+  eventsInThisArea: {
+    en: "Events in this area",
+    de: "Events in dieser Gegend",
+    fr: "Événements dans ce secteur",
+  },
+  areaNote: {
+    en: "We know the area, not the exact spot.",
+    de: "Wir kennen nur die Gegend, nicht die genaue Stelle.",
+    fr: "Nous connaissons le secteur, pas l'endroit exact.",
   },
   anywhere: { en: "Anywhere", de: "Überall", fr: "Partout" },
   shareLocation: {
@@ -764,7 +769,8 @@ const LB_OVERRIDES: Record<string, string> = {
   date:                  "Datum",
   distance:              "Distanz",
   eventsAtThisSpot:      "Eventer op dëser Plaz",
-  sameSpotNote:          "Déi deelen sech eng Plaz — d'Quelle ginn keng Adress un.",
+  eventsInThisArea:      "Eventer an dëser Géigend",
+  areaNote:              "Mir kennen nëmmen d'Géigend, net déi genee Plaz.",
   anywhere:              "Iwwerall",
   shareLocation:         "Meng Positioun deelen",
   distanceNeedsLocation: "Fir en Ëmkrees brauche mir deng Positioun.",

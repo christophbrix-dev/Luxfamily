@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 
 import {
-  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, nearLuxembourg, shouldFrame, withinView,
+  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "../src/utils/viewport.ts";
 
 let failures = 0;
@@ -147,12 +147,26 @@ const byApp = { ...town, framed: true };
 check("the list does not follow a view the app chose", followsView(byApp), false);
 check("and the next choice is framed anew", frame({ view: byApp }), true);
 check("a touch on the map makes the view the reader's",
-  /addEventListener\(kind, \(\) => \{ framed = false; \}/.test(html), true);
+  /addEventListener\(kind, \(\) => \{ framed = false; onCountry = false; \}/.test(html), true);
 check("the bridge passes it on", /framed: data\.framed === true/.test(map), true);
 
 // A slow first answer must not overwrite a fast second one.
 check("only the newest request may write the list",
   /if \(seq === loadSeq\.current\) setEvents\(rows\)/.test(screen), true);
+
+// --- how closely to look at home --------------------------------------------
+//
+// Within five kilometres of Clervaux, Wiltz, Troisvierges and Echternach there
+// was not one event in December 2026.
+const around = (c, km, n) => Array.from({ length: n }, () => ({ lat: c.lat + km / 111, lng: c.lng }));
+check("a town with something on is seen as a town", homeZoom(ESCH, around(ESCH, 2, 5), 6.4), TOWN_ZOOM);
+check("Clervaux is seen from a step further out", homeZoom(CLERVAUX, around(CLERVAUX, 8, 14), 6.4), 10.5);
+check("half a step where that is enough", homeZoom(CLERVAUX, around(CLERVAUX, 5, 14), 6.4), 11.5);
+check("and from two, if it has to be", homeZoom(CLERVAUX, around(CLERVAUX, 15, 14), 6.4), 10);
+check("but never so far that the list lets go of the map",
+  homeZoom(CLERVAUX, [], 6.4) >= FOLLOW_FROM_ZOOM, true);
+check("a single event next door is not enough", homeZoom(ESCH, around(ESCH, 1, 1), 6.4) < TOWN_ZOOM, true);
+check("the home view waits for the calendar", /!settled \|\| opened\.current/.test(screen), true);
 
 // --- opening on the reader's town -------------------------------------------
 check("a town view makes the list follow", followsView(town), true);
