@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PERSONAS } from "@/src/data/onboarding";
@@ -29,7 +29,10 @@ const LANGS: { code: Lang; label: string; flag: string }[] = [
 
 export default function Profile() {
   const router = useRouter();
-  const { lang, setLang, user, signOutUser, bookings, saved, theme, setTheme, userProfile, resetOnboarding } = useApp();
+  const { lang, setLang, user, signOutUser, forgetEverything, bookings, saved, theme, setTheme, userProfile, resetOnboarding } = useApp();
+  // Without an account there is nothing to sign out of and none to delete, only
+  // what is stored on this phone. The words say which of the two it is.
+  const guest = !user || user.guest === true;
 
   // Deleting an account is the one irreversible thing this screen can do, and
   // until now it asked with `window.confirm` — which does not exist on a
@@ -38,18 +41,29 @@ export default function Profile() {
   // web it asked, in a browser dialog that looks nothing like the app.
   const [askingToDelete, setAskingToDelete] = useState(false);
 
+  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // The server first. Unless it confirms, the phone keeps everything and the
+  // screen says so: forgetting the phone alone would leave the account behind,
+  // with nobody signed in any more who could ask again. No answer does not mean
+  // "not deleted" either, it may only have got lost, so the words claim neither.
   const deleteAccount = useCallback(async () => {
     setAskingToDelete(false);
-    try {
-      const token = await (await import("@/src/utils/googleAuth")).sessionStorage.get();
-      if (token) {
-        await deleteAccountOnServer(token);
+    setDeleteFailed(false);
+    const token = await (await import("@/src/utils/googleAuth")).sessionStorage.get();
+    if (token) {
+      setDeleting(true);
+      const done = await deleteAccountOnServer(token).then((r) => r.ok, () => false);
+      setDeleting(false);
+      if (!done) {
+        setDeleteFailed(true);
+        return;
       }
-    } catch {}
-    signOutUser();
-    resetOnboarding();
-    router.replace("/login");
-  }, [signOutUser, resetOnboarding, router]);
+    }
+    await forgetEverything();
+    router.replace({ pathname: "/login", params: { deleted: "1" } });
+  }, [forgetEverything, router]);
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const initial = (user?.name?.[0] ?? "U").toUpperCase();
@@ -74,11 +88,12 @@ export default function Profile() {
 
         <View style={styles.userCard}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarTxt}>{initial}</Text>
+            {guest ? <Ionicons name="person-outline" size={26} color={palette.primaryDark} />
+              : <Text style={styles.avatarTxt}>{initial}</Text>}
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.userName}>{user?.name ?? t("myAccount", lang)}</Text>
-            <Text style={styles.userSub}>{user?.email ?? t("familyInLuxembourg", lang)}</Text>
+            <Text style={styles.userName}>{guest ? t("noAccount", lang) : user.name}</Text>
+            <Text style={styles.userSub}>{guest ? t("favouritesStay", lang) : user.email}</Text>
           </View>
         </View>
 
@@ -188,35 +203,56 @@ export default function Profile() {
           ))}
         </View>
 
-        <TouchableOpacity
-          onPress={() => {
-            signOutUser();
-            router.replace("/login");
-          }}
-          style={styles.signOutBtn}
-          testID="sign-out-btn"
-        >
-          <Ionicons name="log-out-outline" size={18} color={palette.red} />
-          <Text style={styles.signOutTxt}>{t("signOut", lang)}</Text>
-        </TouchableOpacity>
+        {guest ? (
+          // The way back to an account, and for somebody whose session ran out
+          // the only way to delete it.
+          <TouchableOpacity
+            onPress={() => router.push("/login")}
+            style={styles.signOutBtn}
+            accessibilityRole="button"
+            testID="sign-in-btn"
+          >
+            <Ionicons name="logo-google" size={18} color={palette.primary} />
+            <Text style={[styles.signOutTxt, { color: palette.primary }]}>{t("continueWithGoogle", lang)}</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            disabled={deleting}
+            onPress={() => {
+              signOutUser();
+              router.replace("/login");
+            }}
+            style={styles.signOutBtn}
+            testID="sign-out-btn"
+          >
+            <Ionicons name="log-out-outline" size={18} color={palette.red} />
+            <Text style={styles.signOutTxt}>{t("signOut", lang)}</Text>
+          </TouchableOpacity>
+        )}
 
+        {deleteFailed ? (
+          <Text style={styles.deleteFailed} testID="delete-failed">{t("deleteFailed", lang)}</Text>
+        ) : null}
         <TouchableOpacity
           onPress={() => setAskingToDelete(true)}
+          disabled={deleting}
+          accessibilityState={{ disabled: deleting, busy: deleting }}
           style={styles.deleteAccountBtn}
           testID="delete-account-btn"
         >
-          <Ionicons name="trash-outline" size={16} color={palette.textMuted} />
+          {deleting ? <ActivityIndicator size="small" color={palette.textSecondary} />
+            : <Ionicons name="trash-outline" size={16} color={palette.textMuted} />}
           <Text style={styles.deleteAccountTxt}>
-            {t("deleteAccount", lang)}
+            {t(guest ? "deleteMyData" : "deleteAccount", lang)}
           </Text>
         </TouchableOpacity>
       </ScrollView>
 
       <ConfirmDialog
         open={askingToDelete}
-        title={t("deleteAccount", lang)}
-        message={t("confirmDelete", lang)}
-        confirmLabel={t("deleteAccount", lang)}
+        title={t(guest ? "deleteMyData" : "deleteAccount", lang)}
+        message={t(guest ? "confirmDeleteData" : "confirmDelete", lang)}
+        confirmLabel={t("delete", lang)}
         cancelLabel={t("cancel", lang)}
         destructive
         onConfirm={deleteAccount}
@@ -325,6 +361,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof import("@/src/th
     paddingVertical: 14,
   },
   signOutTxt: { color: palette.red, fontWeight: "700", fontSize: 14 },
+  deleteFailed: { marginTop: 14, fontSize: 14, lineHeight: 20, color: palette.textPrimary, textAlign: "center" },
   deleteAccountBtn: {
     marginTop: 4,
     flexDirection: "row",

@@ -1,15 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState, useMemo } from "react";
 import {
   Image,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -33,22 +30,14 @@ export default function Login() {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
-  const { lang, setLang, signIn, signInGuest, signInWithGoogle } = useApp();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
+  const { lang, setLang, signInGuest, signInWithGoogle } = useApp();
+  // Straight after deleting, "your favourites stay" would be the wrong thing to read.
+  const { deleted } = useLocalSearchParams<{ deleted?: string }>();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const submit = () => {
-    if (!email.trim()) return;
-    signIn(email.trim().toLowerCase(), mode === "signup" ? name.trim() : undefined);
-    // Onboarding gate in _layout will redirect to /onboarding if this is
-    // a brand-new user; otherwise the router settles on tabs.
-    router.replace("/(tabs)/home");
-  };
-
-  const skip = () => {
+  // The onboarding gate in _layout sends a new reader on to /onboarding.
+  const start = () => {
     signInGuest();
     router.replace("/(tabs)/home");
   };
@@ -56,6 +45,7 @@ export default function Login() {
   const doGoogle = async () => {
     if (busy) return;
     setBusy(true);
+    setFailed(false);
     try {
       const res = await signInWithGoogle();
       if (!res) return; // web navigation happened
@@ -66,22 +56,16 @@ export default function Login() {
       }
     } catch (e) {
       console.warn("Google sign-in failed:", e);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
   };
 
-  const googleLabel = t("continueWithGoogle", lang);
-
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
-      >
         <ScrollView
           contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.hero}>
@@ -130,97 +114,28 @@ export default function Login() {
           </View>
 
           <View style={styles.card}>
-            <View style={styles.tabsRow}>
-              <TouchableOpacity
-                onPress={() => setMode("signin")}
-                style={[styles.tab, mode === "signin" && styles.tabActive]}
-                testID="tab-signin"
-              >
-                <Text style={[styles.tabTxt, mode === "signin" && styles.tabTxtActive]}>
-                  {t("signIn", lang)}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setMode("signup")}
-                style={[styles.tab, mode === "signup" && styles.tabActive]}
-                testID="tab-signup"
-              >
-                <Text style={[styles.tabTxt, mode === "signup" && styles.tabTxtActive]}>
-                  {t("createAccount", lang)}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
+            <TouchableOpacity
+              onPress={start}
+              style={styles.cta}
+              accessibilityRole="button"
+              testID="guest-btn"
+            >
+              <Text style={styles.ctaTxt}>{t("startWithoutAccount", lang)}</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={doGoogle}
               disabled={busy}
               style={[styles.googleBtn, busy && { opacity: 0.6 }]}
+              accessibilityRole="button"
               testID="google-btn"
-              accessibilityLabel={googleLabel}
             >
               <Ionicons name="logo-google" size={18} color="#111827" />
-              <Text style={styles.googleTxt}>{googleLabel}</Text>
+              <Text style={styles.googleTxt}>{t("continueWithGoogle", lang)}</Text>
             </TouchableOpacity>
-
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerTxt}>
-                {t("or", lang).toLowerCase()}
-              </Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            {mode === "signup" ? (
-              <View style={styles.field}>
-                <Ionicons name="person-outline" size={18} color={palette.textSecondary} />
-                <TextInput
-                  placeholder={t("yourName", lang)}
-                  placeholderTextColor={palette.textMuted}
-                  style={styles.input}
-                  value={name}
-                  onChangeText={setName}
-                  autoCapitalize="words"
-                  testID="input-name"
-                />
-              </View>
-            ) : null}
-
-            <View style={styles.field}>
-              <Ionicons name="mail-outline" size={18} color={palette.textSecondary} />
-              <TextInput
-                placeholder={t("email", lang)}
-                placeholderTextColor={palette.textMuted}
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                testID="input-email"
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Ionicons name="lock-closed-outline" size={18} color={palette.textSecondary} />
-              <TextInput
-                placeholder={t("password", lang)}
-                placeholderTextColor={palette.textMuted}
-                style={styles.input}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                testID="input-password"
-              />
-            </View>
-
-            <TouchableOpacity onPress={submit} style={styles.cta} testID="continue-btn">
-              <Text style={styles.ctaTxt}>{t("continueWithEmail", lang)}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={skip} style={styles.skipBtn} testID="guest-btn">
-              <Text style={styles.skipTxt}>{t("skip", lang)}</Text>
-            </TouchableOpacity>
+            {failed ? <Text style={styles.failed} testID="google-failed">{t("googleFailed", lang)}</Text> : null}
+            <Text style={styles.stays}>{t(deleted ? "dataDeleted" : "favouritesStay", lang)}</Text>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -268,44 +183,15 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     padding: 22,
     ...shadow.card,
   },
-  tabsRow: {
-    flexDirection: "row",
-    backgroundColor: palette.surfaceMuted,
-    padding: 4,
-    borderRadius: 999,
-    marginBottom: 18,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: "center",
-    borderRadius: 999,
-  },
-  tabActive: { backgroundColor: palette.surface, ...shadow.soft },
-  tabTxt: { fontSize: 13, fontWeight: "600", color: palette.textSecondary },
-  tabTxtActive: { color: palette.textPrimary },
-  field: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: palette.surfaceMuted,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 12,
-  },
-  input: { flex: 1, fontSize: 14, color: palette.textPrimary, padding: 0 },
   cta: {
     backgroundColor: palette.primary,
     borderRadius: 16,
     paddingVertical: 14,
     alignItems: "center",
-    marginTop: 6,
+    marginBottom: 12,
     ...shadow.emerald,
   },
   ctaTxt: { color: onAccent(mode), fontSize: 15, fontWeight: "700" },
-  skipBtn: { paddingVertical: 14, alignItems: "center", marginTop: 4 },
-  skipTxt: { color: palette.textSecondary, fontWeight: "600", fontSize: 14 },
   googleBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -319,18 +205,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     marginBottom: 14,
   },
   googleTxt: { color: "#111827", fontSize: 15, fontWeight: "700" },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 14,
-  },
-  dividerLine: { flex: 1, height: 1, backgroundColor: palette.border },
-  dividerTxt: {
-    fontSize: 11,
-    color: palette.textMuted,
-    fontWeight: "700",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-  },
+  failed: { fontSize: 14, lineHeight: 20, color: palette.textPrimary, textAlign: "center", marginBottom: 12 },
+  stays: { fontSize: 13, lineHeight: 18, color: palette.textSecondary, textAlign: "center" },
 });

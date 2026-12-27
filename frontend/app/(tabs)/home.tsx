@@ -76,7 +76,7 @@ export default function Home() {
               accessibilityLabel={t("profile", lang)}
               testID="home-profile"
             >
-              {user ? <Text style={styles.avatarTxt}>{initial}</Text>
+              {user && !user.guest ? <Text style={styles.avatarTxt}>{initial}</Text>
                 : <Ionicons name="person-outline" size={18} color={palette.primaryDark} />}
             </TouchableOpacity>
           </View>

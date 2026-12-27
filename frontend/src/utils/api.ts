@@ -302,15 +302,22 @@ async function fetchAllEvents(query?: EventQuery): Promise<ApiEventSummary[]> {
  *
  * Outside the `api` object because it carries a token the caller already
  * holds, rather than the admin token apiFetch fetches for itself. The caller
- * still swallows a failure, deliberately: a person who has decided to leave
- * must not be held in the app by a server that is down. What they lose is the
- * server-side half, and that is the importer's problem, not theirs.
+ * has to look at the answer: a failure was swallowed here once, and the app
+ * said the account was gone while it was not.
  */
-export function deleteAccountOnServer(token: string): Promise<Response> {
-  return fetch(`${BASE}/api/auth/me`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${token}` },
-  });
+export async function deleteAccountOnServer(token: string): Promise<Response> {
+  // The screen is locked until this answers, so it has to answer.
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 15_000);
+  try {
+    return await fetch(`${BASE}/api/auth/me`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: abort.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** What /api/sponsor/session/{id} answers with, as the success screen reads it. */
