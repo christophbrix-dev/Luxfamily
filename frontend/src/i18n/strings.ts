@@ -1,5 +1,6 @@
 // Tiny translation dictionary; no runtime dep on i18next to keep the bundle lean.
 import type { Lang } from "@/src/data/places";
+import { PT } from "./pt";
 
 // Every key must have at least en/de/fr. `lb` (Lëtzebuergesch) is optional —
 // missing entries fall back to `de` (the two languages share ~85% vocabulary),
@@ -324,6 +325,7 @@ export const STRINGS: Dict = {
   bookingsPlural:    { en: "Bookings",          de: "Buchungen",            fr: "Réservations" },
   alwaysOpen:        { en: "Always open",       de: "Immer offen",          fr: "Toujours ouvert" },
   allCantons:        { en: "All cantons",       de: "Alle Kantone",         fr: "Tous les cantons" },
+  cantonKind:        { en: "Canton",            de: "Kanton",               fr: "Canton" },
   activityKind:      { en: "Activity",          de: "Aktivität",            fr: "Activité" },
   allActivities:     { en: "All activities",    de: "Alle Aktivitäten",     fr: "Toutes les activités" },
   trails:            { en: "Trails",            de: "Wege",                 fr: "Chemins" },
@@ -839,6 +841,7 @@ const LB_OVERRIDES: Record<string, string> = {
   tapCantonToFilter:     "Tipp op e Kanton fir ze filteren",
   showing:               "Ugewisen:",
   allCantons:            "All Kantonen",
+  cantonKind:            "Kanton",
   activityKind:          "Aktivitéit",
   allActivities:         "All Aktivitéiten",
   trails:                "Weeër",
@@ -1000,5 +1003,8 @@ export function t(key: keyof typeof STRINGS, lang: Lang): string {
   if (lang === "lb") {
     return LB_OVERRIDES[key as string] ?? entry.de ?? entry.en ?? String(key);
   }
+  // Portuguese has a file of its own, complete by test. French behind it: that
+  // is the language Portuguese families here deal with every day.
+  if (lang === "pt") return PT[key as string] ?? entry.fr;
   return entry[lang] ?? entry.en ?? String(key);
 }

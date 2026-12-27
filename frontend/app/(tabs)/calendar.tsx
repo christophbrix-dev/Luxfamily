@@ -26,7 +26,7 @@ export default function Calendar() {
   // Labels are formatted per-locale so the calendar reads naturally in DE/FR
   // too (e.g. "Samstag, 25. Mai"). Luxembourgish borrows the German locale,
   // matching the fallback used everywhere else.
-  const locale = lang === "de" || lang === "lb" ? "de-DE" : lang === "fr" ? "fr-FR" : "en-GB";
+  const locale = lang === "de" || lang === "lb" ? "de-DE" : lang === "fr" ? "fr-FR" : lang === "pt" ? "pt-PT" : "en-GB";
   const fmtDate = useCallback(
     (iso: string) =>
       new Date(iso).toLocaleDateString(locale, {

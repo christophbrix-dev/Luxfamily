@@ -24,11 +24,13 @@ type Option = {
 };
 
 // Ordering — put Luxembourgish first ("Wat Elo?" is a Luxembourgish app after
-// all), then the country's official languages (DE, FR), then English.
+// all), then the country's official languages (DE, FR), then Portuguese, the
+// largest foreign community, then English.
 const LANGS: Option[] = [
   { code: "lb", native: "Lëtzebuergesch", english: "Luxembourgish", flag: "🇱🇺", hello: "Moien!"      },
   { code: "de", native: "Deutsch",         english: "German",       flag: "🇩🇪", hello: "Hallo!"       },
   { code: "fr", native: "Français",        english: "French",       flag: "🇫🇷", hello: "Bonjour !"    },
+  { code: "pt", native: "Português",       english: "Portuguese",   flag: "🇵🇹", hello: "Olá!"         },
   { code: "en", native: "English",         english: "English",      flag: "🇬🇧", hello: "Hello!"       },
 ];
 
@@ -68,7 +70,7 @@ export default function PickLanguage() {
       <View style={styles.card}>
         <Text style={styles.title}>Choose your language</Text>
         <Text style={styles.sub}>
-          Wielt är Sprooch · Wähle deine Sprache · Choisissez votre langue
+          Wielt är Sprooch · Wähle deine Sprache · Choisissez votre langue · Escolha o seu idioma
         </Text>
 
         <View style={styles.list}>

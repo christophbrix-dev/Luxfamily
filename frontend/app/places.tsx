@@ -38,6 +38,7 @@ function label(entry: PlaceLabels, lang: Lang): string {
   if (lang === "lb") return entry.label_lb || entry.label_de;
   if (lang === "de") return entry.label_de;
   if (lang === "fr") return entry.label_fr;
+  if (lang === "pt") return entry.label_pt || entry.label_fr;
   return entry.label_en;
 }
 

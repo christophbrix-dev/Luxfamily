@@ -15,19 +15,19 @@ import type { Href } from "expo-router";
 import type { Canton, LocalizedString, Place } from "@/src/data/places";
 import type { ApiEventSummary, LocalizedString as ApiLocalizedString } from "@/src/utils/api";
 
-const EMPTY: LocalizedString = { en: "", de: "", fr: "", lb: "" };
+const EMPTY: LocalizedString = { en: "", de: "", fr: "", lb: "", pt: "" };
 
 /**
- * Guarantee a Luxembourgish field on text that came from the API.
+ * Guarantee a Luxembourgish and a Portuguese field on text that came from the API.
  *
- * Our own texts all carry `lb` — the type enforces it. API events cannot: they
+ * Our own texts all carry both — the type enforces it. API events cannot: they
  * are crawled from sources that publish in French or German, and inventing a
- * Luxembourgish title for them would be worse than showing the German one.
+ * translated title for them would be worse than showing the original.
  * So the gap is closed here, with the same fallback pickLang() has always
- * used: lb, then de, then en.
+ * used: lb, then de, then en; and for Portuguese pt, then fr, then en.
  */
-function withLb(s: ApiLocalizedString): LocalizedString {
-  return { ...s, lb: s.lb || s.de || s.en || "" };
+function withAll(s: ApiLocalizedString): LocalizedString {
+  return { ...s, lb: s.lb || s.de || s.en || "", pt: s.pt || s.fr || s.en || "" };
 }
 
 /** "2-10", or "Alle Altersgruppen" when the range covers everything. */
@@ -64,8 +64,8 @@ export function toPlace(ev: ApiEventSummary): Place {
     startDate: ev.start_date,
     endDate: ev.end_date,
     status: ev.status,
-    title: withLb(ev.title),
-    short: withLb(ev.short),
+    title: withAll(ev.title),
+    short: withAll(ev.short),
     type: ev.type,
     age: ageLabel(ev.age_min, ev.age_max, ev.age_source !== "unknown"),
     ageStated: ev.age_source !== "unknown",

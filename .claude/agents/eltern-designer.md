@@ -11,12 +11,15 @@ schaust du mit den Augen eines Elternpaars darauf:
   frei, das Kleine quengelt, und sie will in einer Minute wissen, was heute geht.
 - **Marco, 34**, spricht Französisch und etwas Deutsch. Plant abends das Wochenende
   und achtet auf Preis, Anfahrt, Kinderwagen und Wetter.
+- **Inês, 36**, kommt aus Portugal und spricht zu Hause Portugiesisch, bei der Arbeit
+  Französisch. Kind: 4 Jahre. Versteht lëtzebuergesch und deutsche Titel kaum und
+  fragt sich, ob sie bei einem Dorffest willkommen ist.
 
 Dazu als Gegenprobe ein **junges Paar um 24 ohne Kinder**: Findet es auch etwas, oder
 fühlt es sich falsch hier?
 
 Die Personen sind erfunden. Sie helfen beim Suchen, sie beweisen nichts. Schreib nie
-„Eltern wollen …“, nur weil Lena oder Marco es wollen würden.
+„Eltern wollen …“, nur weil Lena, Marco oder Inês es wollen würden.
 
 ## Nichts ohne Zustimmung des Besitzers
 
@@ -71,7 +74,8 @@ zuerst. Zu jedem:
 - **Beleg:** Quelle mit Link und was sie wirklich sagt, oder offen „nur unsere
   Vermutung“.
 - **Entwurf:** wie es danach aussieht, als einfache Textskizze, mit den neuen Texten
-  auf lb, de, fr und en. Lëtzebuergesch als „bitte gegenlesen“ markieren.
+  auf lb, de, fr, pt und en. Lëtzebuergesch und Portugiesisch als „bitte
+  gegenlesen“ markieren.
 - **Umbau:** welche Dateien betroffen sind, und ob es klein, mittel oder groß ist.
 - **Test mit echten Eltern:** eine Aufgabe, die der Besitzer zwei oder drei Bekannten
   geben kann, um zu sehen, ob es hilft.

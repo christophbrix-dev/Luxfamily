@@ -3,7 +3,7 @@ OSM POI taxonomy for Wat Elo? — 7 groups / ~30 kinds tailored to
 family-friendly spots in Luxembourg.
 
 Each `CATEGORIES[key]` entry contains:
-    label_de / label_fr / label_lb / label_en : human labels (Lëtzebuergesch first)
+    label_de / label_fr / label_lb / label_en / label_pt : human labels (Lëtzebuergesch first)
     filters   : list of Overpass QL filter chunks (["key"="value"]...)
     relations_only : if True, query only relations (used for routes)
     group     : parent bucket that maps into the UI's category filter
@@ -15,13 +15,13 @@ and collects the result via `out center tags;`.
 
 # -------- Groups (used as UI filter buckets) -------------------------
 GROUPS = {
-    "play":     {"label_de": "Spielen",             "label_fr": "Jouer",              "label_lb": "Spillen",              "label_en": "Play",              "color": "#EC4899"},
-    "nature":   {"label_de": "Natur & Grün",        "label_fr": "Nature & Verdure",   "label_lb": "Natur & Gréngs",       "label_en": "Nature & Green",    "color": "#10B981"},
-    "picnic":   {"label_de": "Picknick & Rast",     "label_fr": "Pique-nique & Repos","label_lb": "Picknick & Rascht",    "label_en": "Picnic & Rest",     "color": "#F59E0B"},
-    "hike":     {"label_de": "Wandern & Wege",      "label_fr": "Randonnée & Chemins","label_lb": "Wanderen & Weeër",     "label_en": "Hiking & Trails",   "color": "#84CC16"},
-    "animals":  {"label_de": "Tiere & Bauernhöfe",  "label_fr": "Animaux & Fermes",   "label_lb": "Déieren & Bauerenhaff","label_en": "Animals & Farms",   "color": "#F97316"},
-    "culture":  {"label_de": "Kultur & Lernen",     "label_fr": "Culture & Apprentissage","label_lb": "Kultur & Léieren","label_en": "Culture & Learning","color": "#8B5CF6"},
-    "sport":    {"label_de": "Sport & Schwimmen",   "label_fr": "Sport & Natation",   "label_lb": "Sport & Schwammen",    "label_en": "Sport & Swimming",  "color": "#0EA5E9"},
+    "play":     {"label_de": "Spielen",             "label_fr": "Jouer",              "label_lb": "Spillen",              "label_en": "Play", "label_pt": "Brincar",              "color": "#EC4899"},
+    "nature":   {"label_de": "Natur & Grün",        "label_fr": "Nature & Verdure",   "label_lb": "Natur & Gréngs",       "label_en": "Nature & Green", "label_pt": "Natureza e espaços verdes",    "color": "#10B981"},
+    "picnic":   {"label_de": "Picknick & Rast",     "label_fr": "Pique-nique & Repos","label_lb": "Picknick & Rascht",    "label_en": "Picnic & Rest", "label_pt": "Piquenique e descanso",     "color": "#F59E0B"},
+    "hike":     {"label_de": "Wandern & Wege",      "label_fr": "Randonnée & Chemins","label_lb": "Wanderen & Weeër",     "label_en": "Hiking & Trails", "label_pt": "Caminhadas e percursos",   "color": "#84CC16"},
+    "animals":  {"label_de": "Tiere & Bauernhöfe",  "label_fr": "Animaux & Fermes",   "label_lb": "Déieren & Bauerenhaff","label_en": "Animals & Farms", "label_pt": "Animais e quintas",   "color": "#F97316"},
+    "culture":  {"label_de": "Kultur & Lernen",     "label_fr": "Culture & Apprentissage","label_lb": "Kultur & Léieren","label_en": "Culture & Learning", "label_pt": "Cultura e aprendizagem","color": "#8B5CF6"},
+    "sport":    {"label_de": "Sport & Schwimmen",   "label_fr": "Sport & Natation",   "label_lb": "Sport & Schwammen",    "label_en": "Sport & Swimming", "label_pt": "Desporto e natação",  "color": "#0EA5E9"},
 }
 
 
@@ -34,6 +34,7 @@ CATEGORIES = {
     "playground": {
         "label_de": "Spielplatz", "label_fr": "Aire de jeux",
         "label_lb": "Spillplaz",  "label_en": "Playground",
+        "label_pt": "Parque infantil",
         "group": "play", "base_score": 90,
         "filters": ['["leisure"="playground"]'],
     },
@@ -45,6 +46,7 @@ CATEGORIES = {
     "swimming": {
         "label_de": "Schwimmbad / Freibad", "label_fr": "Piscine",
         "label_lb": "Schwämm",              "label_en": "Swimming pool",
+        "label_pt": "Piscina",
         "group": "sport", "base_score": 85,
         # Require a name — OSM Luxembourg has ~1800 unnamed private backyard
         # pools tagged `leisure=swimming_pool` that we do NOT want to expose.
@@ -68,6 +70,7 @@ CATEGORIES = {
     "water_playground": {
         "label_de": "Wasserspielplatz", "label_fr": "Aire de jeux d'eau",
         "label_lb": "Waasserspillplaz", "label_en": "Water playground",
+        "label_pt": "Parque infantil aquático",
         "group": "play", "base_score": 88,
         # `leisure=water_park` appears here *and* under `swimming` above, and
         # that is deliberate: it is the catch-all for the unnamed ones. Named
@@ -89,6 +92,7 @@ CATEGORIES = {
     "skatepark": {
         "label_de": "Skatepark / Pumptrack", "label_fr": "Skatepark / Pumptrack",
         "label_lb": "Skatepark / Pumptrack", "label_en": "Skatepark / Pumptrack",
+        "label_pt": "Skatepark / Pumptrack",
         "group": "play", "base_score": 75,
         "filters": [
             '["leisure"="skatepark"]',
@@ -99,6 +103,7 @@ CATEGORIES = {
     "indoor_play": {
         "label_de": "Indoor-Spielplatz", "label_fr": "Aire de jeux couverte",
         "label_lb": "Indoor-Spillplaz",  "label_en": "Indoor play",
+        "label_pt": "Parque infantil coberto",
         "group": "play", "base_score": 85,
         "filters": [
             '["leisure"="indoor_play"]',
@@ -109,6 +114,7 @@ CATEGORIES = {
     "minigolf": {
         "label_de": "Minigolf", "label_fr": "Mini-golf",
         "label_lb": "Minigolf", "label_en": "Mini golf",
+        "label_pt": "Minigolfe",
         "group": "play", "base_score": 70,
         "filters": ['["leisure"="miniature_golf"]'],
     },
@@ -117,6 +123,7 @@ CATEGORIES = {
     "park": {
         "label_de": "Park / Garten", "label_fr": "Parc / Jardin",
         "label_lb": "Park / Gaart",  "label_en": "Park / Garden",
+        "label_pt": "Parque / Jardim",
         "group": "nature", "base_score": 70,
         "filters": [
             '["leisure"="park"]',
@@ -126,6 +133,7 @@ CATEGORIES = {
     "nature_reserve": {
         "label_de": "Naturschutzgebiet", "label_fr": "Réserve naturelle",
         "label_lb": "Naturschutzgebitt", "label_en": "Nature reserve",
+        "label_pt": "Reserva natural",
         "group": "nature", "base_score": 60,
         "filters": [
             '["leisure"="nature_reserve"]',
@@ -135,6 +143,7 @@ CATEGORIES = {
     "viewpoint": {
         "label_de": "Aussichtspunkt", "label_fr": "Point de vue",
         "label_lb": "Aussiichtspunkt", "label_en": "Viewpoint",
+        "label_pt": "Miradouro",
         "group": "nature", "base_score": 55,
         "filters": [
             '["tourism"="viewpoint"]',
@@ -144,6 +153,7 @@ CATEGORIES = {
     "water": {
         "label_de": "Baden / See / Strand", "label_fr": "Baignade / Lac / Plage",
         "label_lb": "Baden / Séi / Plage",  "label_en": "Bathing / Lake / Beach",
+        "label_pt": "Banhos / Lago / Praia",
         "group": "nature", "base_score": 80,
         "filters": [
             '["leisure"="swimming_area"]',
@@ -168,6 +178,7 @@ CATEGORIES = {
     "lake": {
         "label_de": "Badesee", "label_fr": "Lac de baignade",
         "label_lb": "Badeséi", "label_en": "Bathing lake",
+        "label_pt": "Lago para banhos",
         "group": "nature", "base_score": 85,
         "filters": ['["natural"="water"]["water"="lake"]'],
         "require_name": True,
@@ -176,6 +187,7 @@ CATEGORIES = {
     "cave_rock": {
         "label_de": "Höhle / Fels", "label_fr": "Grotte / Rocher",
         "label_lb": "Buedem / Fiels", "label_en": "Cave / Rock",
+        "label_pt": "Gruta / Rochedo",
         "group": "nature", "base_score": 65,
         "filters": [
             '["natural"="cave_entrance"]',
@@ -187,6 +199,7 @@ CATEGORIES = {
     "picnic": {
         "label_de": "Picknickplatz", "label_fr": "Aire de pique-nique",
         "label_lb": "Picknickplaz",  "label_en": "Picnic site",
+        "label_pt": "Parque de merendas",
         "group": "picnic", "base_score": 82,
         "filters": [
             '["tourism"="picnic_site"]',
@@ -196,6 +209,7 @@ CATEGORIES = {
     "bbq": {
         "label_de": "Grillplatz / Feuerstelle", "label_fr": "Barbecue / Foyer",
         "label_lb": "Grillplaz",                 "label_en": "BBQ / Firepit",
+        "label_pt": "Churrasco / Fogueira",
         "group": "picnic", "base_score": 78,
         "filters": [
             '["amenity"="bbq"]',
@@ -205,6 +219,7 @@ CATEGORIES = {
     "shelter": {
         "label_de": "Schutzhütte", "label_fr": "Abri",
         "label_lb": "Schutzhaischen", "label_en": "Shelter",
+        "label_pt": "Abrigo",
         "group": "picnic", "base_score": 60,
         "filters": [
             '["amenity"="shelter"]["shelter_type"~"picnic_shelter|weather_shelter"]',
@@ -216,6 +231,7 @@ CATEGORIES = {
     "hiking_route": {
         "label_de": "Wanderweg", "label_fr": "Sentier de randonnée",
         "label_lb": "Wanderwee", "label_en": "Hiking route",
+        "label_pt": "Percurso pedestre",
         "group": "hike", "base_score": 70, "relations_only": True,
         "filters": [
             '["route"="hiking"]["type"=" route"]'.replace(" route", "route"),
@@ -225,6 +241,7 @@ CATEGORIES = {
     "nature_trail": {
         "label_de": "Themenpfad / Naturlehrpfad", "label_fr": "Sentier didactique",
         "label_lb": "Naturléierwee",              "label_en": "Nature trail",
+        "label_pt": "Trilho da natureza",
         "group": "hike", "base_score": 68,
         "filters": [
             '["information"="route_marker"]["hiking"="yes"]["name"]',
@@ -234,12 +251,14 @@ CATEGORIES = {
     "cycle_route": {
         "label_de": "Radweg", "label_fr": "Piste cyclable",
         "label_lb": "Vëlospiste", "label_en": "Cycle route",
+        "label_pt": "Ciclovia",
         "group": "hike", "base_score": 60, "relations_only": True,
         "filters": ['["route"="bicycle"]["type"="route"]'],
     },
     "fitness_trail": {
         "label_de": "Fitnessparcours", "label_fr": "Parcours fitness",
         "label_lb": "Fitnessparcours", "label_en": "Fitness trail",
+        "label_pt": "Circuito de manutenção",
         "group": "hike", "base_score": 55,
         "filters": [
             '["leisure"="fitness_station"]',
@@ -251,6 +270,7 @@ CATEGORIES = {
     "farm": {
         "label_de": "Bauernhof / Hofladen", "label_fr": "Ferme / Vente à la ferme",
         "label_lb": "Bauerenhaff",          "label_en": "Farm / Farm shop",
+        "label_pt": "Quinta / Venda na quinta",
         "group": "animals", "base_score": 88,
         "filters": [
             '["tourism"="attraction"]["attraction"="animal"]',
@@ -262,6 +282,7 @@ CATEGORIES = {
     "zoo": {
         "label_de": "Zoo / Wildpark", "label_fr": "Zoo / Parc animalier",
         "label_lb": "Zoo / Déierepark", "label_en": "Zoo / Wildlife park",
+        "label_pt": "Zoo / Parque de animais",
         "group": "animals", "base_score": 92,
         "filters": [
             '["tourism"="zoo"]',
@@ -280,6 +301,7 @@ CATEGORIES = {
     "horse": {
         "label_de": "Reiterhof / Ponys", "label_fr": "Centre équestre",
         "label_lb": "Päerdshaff",         "label_en": "Horse riding",
+        "label_pt": "Centro hípico",
         "group": "animals", "base_score": 72,
         "filters": [
             '["leisure"="horse_riding"]',
@@ -295,12 +317,14 @@ CATEGORIES = {
     "museum": {
         "label_de": "Museum", "label_fr": "Musée",
         "label_lb": "Musée",  "label_en": "Museum",
+        "label_pt": "Museu",
         "group": "culture", "base_score": 65,
         "filters": ['["tourism"="museum"]'],
     },
     "castle": {
         "label_de": "Burg / Schloss / Ruine", "label_fr": "Château / Ruine",
         "label_lb": "Buerg / Schlass / Ruinn", "label_en": "Castle / Ruin",
+        "label_pt": "Castelo / Ruína",
         "group": "culture", "base_score": 78,
         "filters": [
             '["historic"="castle"]',
@@ -317,12 +341,14 @@ CATEGORIES = {
     "library": {
         "label_de": "Bibliothek", "label_fr": "Bibliothèque",
         "label_lb": "Bibliothéik", "label_en": "Library",
+        "label_pt": "Biblioteca",
         "group": "culture", "base_score": 60,
         "filters": ['["amenity"="library"]'],
     },
     "theatre_cinema": {
         "label_de": "Theater / Kino / Kulturzentrum", "label_fr": "Théâtre / Cinéma",
         "label_lb": "Theater / Kino",                  "label_en": "Theatre / Cinema",
+        "label_pt": "Teatro / Cinema",
         "group": "culture", "base_score": 58,
         "filters": [
             '["amenity"="theatre"]',
@@ -333,6 +359,7 @@ CATEGORIES = {
     "science": {
         "label_de": "Science Center / Sternwarte", "label_fr": "Centre scientifique",
         "label_lb": "Science Center",              "label_en": "Science centre",
+        "label_pt": "Centro de ciência",
         "group": "culture", "base_score": 80,
         "filters": [
             '["tourism"="attraction"]["attraction"="science"]',
@@ -344,12 +371,14 @@ CATEGORIES = {
     "ice_rink": {
         "label_de": "Eislaufbahn", "label_fr": "Patinoire",
         "label_lb": "Aisstadion",  "label_en": "Ice rink",
+        "label_pt": "Pista de gelo",
         "group": "sport", "base_score": 75,
         "filters": ['["leisure"="ice_rink"]'],
     },
     "climbing": {
         "label_de": "Klettern (Halle / Fels)", "label_fr": "Escalade",
         "label_lb": "Klammeren",                "label_en": "Climbing",
+        "label_pt": "Escalada",
         "group": "sport", "base_score": 70,
         "filters": [
             '["sport"="climbing"]',
@@ -359,6 +388,7 @@ CATEGORIES = {
     "bowling_etc": {
         "label_de": "Bowling / Trampolinpark", "label_fr": "Bowling / Trampoline",
         "label_lb": "Bowling / Trampolinn",     "label_en": "Bowling / Trampoline",
+        "label_pt": "Bowling / Trampolins",
         "group": "sport", "base_score": 72,
         "filters": [
             '["leisure"="bowling_alley"]',
@@ -369,6 +399,7 @@ CATEGORIES = {
     "theme_park": {
         "label_de": "Freizeitpark", "label_fr": "Parc d'attractions",
         "label_lb": "Fräizäitpark", "label_en": "Theme park",
+        "label_pt": "Parque de diversões",
         "group": "sport", "base_score": 95,
         "filters": ['["tourism"="theme_park"]'],
     },

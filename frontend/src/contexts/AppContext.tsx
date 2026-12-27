@@ -132,7 +132,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       const storedLang = await storage.getItem<string>(LANG_KEY, "");
-      if (storedLang && ["en", "de", "fr", "lb"].includes(storedLang)) {
+      if (storedLang && ["en", "de", "fr", "lb", "pt"].includes(storedLang)) {
         setLangState(storedLang as Lang);
         setLangPickedState(true);
       }
