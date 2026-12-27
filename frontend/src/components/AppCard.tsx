@@ -5,6 +5,7 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useApp } from "@/src/contexts/AppContext";
 import { pickLang } from "@/src/i18n/pickLang";
 import { optionLabel } from "@/src/i18n/optionLabels";
+import { t } from "@/src/i18n/strings";
 import type { Place } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { type Palette, radii, shadowFor } from "@/src/theme";
@@ -66,7 +67,8 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
           </View>
         ) : null}
         <TouchableOpacity
-          accessibilityLabel="Toggle save"
+          accessibilityRole="button"
+          accessibilityLabel={`${t(isSaved ? "unsave" : "save", lang)}: ${pickLang(item.title, lang)}`}
           onPress={(e) => {
             e.stopPropagation();
             toggleSave(savedId);
@@ -78,7 +80,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
           <Ionicons
             name={isSaved ? "heart" : "heart-outline"}
             size={18}
-            color={isSaved ? palette.red : palette.textPrimary}
+            color={isSaved ? palette.red : ON_WHITE}
           />
         </TouchableOpacity>
       </View>
@@ -119,6 +121,10 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   );
 }
 
+// The badge and the heart sit on white in both modes, because what lies under
+// them is a photograph. The palette's text colour is nearly white in dark mode.
+const ON_WHITE = "#111827";
+
 const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   StyleSheet.create({
   card: {
@@ -149,7 +155,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,0.92)",
   },
-  badgeText: { fontSize: 11, fontWeight: "700", color: palette.primaryDark },
+  badgeText: { fontSize: 11, fontWeight: "700", color: ON_WHITE },
   // White on this red is 6.5 : 1. The theme's red is for icons and is too light.
   statusBadge: {
     position: "absolute",

@@ -72,6 +72,15 @@ for (const value of new Set(options)) {
 check("a category in Lëtzebuergesch", optionLabel("Playgrounds", "lb"), "Spillplazen");
 check("an unknown value stays readable", optionLabel("0-3", "lb"), "0-3");
 
+// --- an age is only what the event says ------------------------------------------------
+// 298 of 802 events carried one number for their whole house, printed like a fact.
+const toPlaceSource = code("src/utils/toPlace.ts");
+check("a card shows no estimated age", /ageStated: ev\.age_source === "event"/.test(toPlaceSource), true);
+const eventPage = code("app/event/[id].tsx");
+check("nor does the event page", /ageLabel\(ev\.age_min, ev\.age_max, ev\.age_source === "event"\)/.test(eventPage), true);
+check("and it says when nobody gave one", /age \|\| t\("ageNotStated", lang\)/.test(eventPage), true);
+check("the title is not printed over the poster", /heroTitle|LinearGradient/.test(eventPage), false);
+
 // --- no fixed English on the screens a family sees ------------------------------------
 for (const path of ["app/event/[id].tsx", "app/about.tsx", "app/business.tsx", "src/components/FilterSheet.tsx"]) {
   const fixed = [...code(path).matchAll(/label(?:=|: )"([^"]*[A-Za-z]{3}[^"]*)"|<Text[^>]*>\s*([A-Z][a-z]+[^<{]*)</g)]

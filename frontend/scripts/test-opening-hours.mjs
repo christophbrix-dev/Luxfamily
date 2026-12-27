@@ -9,7 +9,7 @@
 //
 //   node --experimental-strip-types scripts/test-opening-hours.mjs
 
-import { isOpenAt, openLabel } from "../src/utils/openingHours.ts";
+import { isHoliday, isOpenAt, openLabel, openState } from "../src/utils/openingHours.ts";
 
 let failures = 0;
 
@@ -87,19 +87,42 @@ for (const [name, value] of [
 }
 
 // --- the label ----------------------------------------------------------
-check("German open", openLabel("24/7", "de", tueAfternoon), "Jetzt geöffnet");
-check("Luxembourgish open", openLabel("24/7", "lb", tueAfternoon), "Elo op");
-check("German closed", openLabel("Mo-Fr 09:00-12:00", "de", tueAfternoon), "Geschlossen");
-check("no label when unsure", openLabel("by appointment", "de", tueAfternoon), null);
+check("German open", openLabel("museum", "24/7", "de", tueAfternoon), "Jetzt geöffnet");
+check("Luxembourgish open", openLabel("museum", "24/7", "lb", tueAfternoon), "Elo op");
+check("German closed", openLabel("museum", "Mo-Fr 09:00-12:00", "de", tueAfternoon), "Geschlossen");
+check("no label when unsure", openLabel("museum", "by appointment", "de", tueAfternoon), null);
 
 // --- real values from the Luxembourg extract ----------------------------
 // Spot checks against strings that actually occur, not invented ones.
-check("Parc Merveilleux", isOpenAt("Mo-Su 09:30-19:00", tueAfternoon), "open");
+check("the hours of Parc Merveilleux, read as written", isOpenAt("Mo-Su 09:30-19:00", tueAfternoon), "open");
 check("a shop on Sunday", isOpenAt("Mo-Sa 09:00-18:00", sunMorning), "closed");
 check("split office hours", isOpenAt("Mo-Fr 08:00-10:00,16:00-18:00", tueAfternoon), "closed");
 check("an open-ended range", isOpenAt("Mo-Su 08:00-18:00+", tueAfternoon), "unknown");
 
-const total = 41;
+// --- what may be said about them ------------------------------------------
+// "Parc Merveilleux, open now" on 27 December, in its winter break.
+const inBreak = new Date("2026-12-27T14:30:00");
+check("a theme park is not called open on its hours alone",
+  openState("theme_park", "Mo-Su 09:30-19:00", inBreak), "unknown");
+check("not in summer either: the season is not in the data",
+  openState("theme_park", "Mo-Su 09:30-19:00", tueAfternoon), "unknown");
+check("nor is a pool, which may be an outdoor one", openState("swimming", "10:00-19:00", tueAfternoon), "unknown");
+check("but closed stays closed", openState("theme_park", "Mo-Su 09:30-19:00", tueNight), "closed");
+check("a museum on a normal Tuesday is open", openState("museum", "Mo-Sa 09:00-18:00", tueAfternoon), "open");
+check("and unknown between Christmas and New Year",
+  openState("museum", "Mo-Su 09:00-18:00", inBreak), "unknown");
+check("24/7 means 24/7", openState("park", "24/7", inBreak), "open");
+check("no label is no claim", openLabel("zoo", "Mo-Su 09:00-18:00", "lb", tueAfternoon), null);
+for (const [name, date, expected] of [
+  ["National Day", "2026-06-23", true], ["Europe Day", "2026-05-09", true],
+  ["Easter Monday 2026", "2026-04-06", true], ["Ascension 2026", "2026-05-14", true],
+  ["Whit Monday 2026", "2026-05-25", true], ["Easter Monday 2027", "2027-03-29", true],
+  ["an ordinary Tuesday", "2026-08-25", false], ["the 23rd of December", "2026-12-23", false],
+]) {
+  check(`holiday: ${name}`, isHoliday(new Date(`${date}T12:00:00`)), expected);
+}
+
+const total = 57;
 if (failures) {
   console.log(`\n  ${failures} of ${total} checks failed`);
   process.exit(1);

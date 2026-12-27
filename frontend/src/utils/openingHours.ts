@@ -158,13 +158,71 @@ export function isOpenAt(value: string | null | undefined, at: Date = new Date()
   return state;
 }
 
+/**
+ * Kinds of place that shut for months, and whose hours rarely say so.
+ *
+ * Parc Merveilleux is stored as "Mo-Su 09:30-19:00" and the app called it open
+ * on 27 December, in the middle of a winter break that lasts until March. An
+ * outdoor pool stood there as open too, and nothing in the data tells an
+ * outdoor pool from an indoor one. So all of these are doubted, all year: the
+ * dates change, and a table of them would be wrong by next season.
+ */
+const SEASONAL = new Set([
+  "theme_park", "zoo", "swimming", "water_playground", "lake", "water", "minigolf",
+  "castle", "farm", "horse", "climbing",
+]);
+
+/** Easter Sunday, by the Gregorian rule (Meeus). */
+function easter(year: number): Date {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return new Date(year, Math.floor(n / 31) - 1, (n % 31) + 1);
+}
+
+/**
+ * A public holiday in Luxembourg, or the days between Christmas and New Year.
+ *
+ * Plain weekly hours say nothing about these days, and they are exactly the
+ * days on which a family has time to go somewhere.
+ */
+export function isHoliday(at: Date): boolean {
+  const month = at.getMonth() + 1, day = at.getDate();
+  if (month === 12 && day >= 24) return true;
+  if (["1-1", "5-1", "5-9", "6-23", "8-15", "11-1"].includes(`${month}-${day}`)) return true;
+  const sunday = easter(at.getFullYear());
+  // Easter Sunday and Monday, Ascension, Whit Sunday and Monday.
+  return [0, 1, 39, 49, 50].some((offset) => {
+    const d = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + offset);
+    return d.getMonth() + 1 === month && d.getDate() === day;
+  });
+}
+
+/**
+ * What may be said about this place right now.
+ *
+ * "Closed" is taken from the hours as before: nobody opens because of a
+ * holiday. "Open" needs more, because it is what makes somebody leave.
+ */
+export function openState(
+  kind: string, value: string | null | undefined, at: Date = new Date(),
+): OpenState {
+  const state = isOpenAt(value, at);
+  if (state !== "open" || (value ?? "").trim() === "24/7") return state;
+  return SEASONAL.has(kind) || isHoliday(at) ? "unknown" : "open";
+}
+
 /** A short label, or null when there is nothing honest to say. */
 export function openLabel(
+  kind: string,
   value: string | null | undefined,
   lang: "en" | "de" | "fr" | "lb" | "pt",
   at: Date = new Date(),
 ): string | null {
-  const state = isOpenAt(value, at);
+  const state = openState(kind, value, at);
   if (state === "unknown") return null;
   const words = {
     open: { en: "Open now", de: "Jetzt geöffnet", fr: "Ouvert", lb: "Elo op", pt: "Aberto agora" },
