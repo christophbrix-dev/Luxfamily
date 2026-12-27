@@ -122,7 +122,21 @@ for (const [name, date, expected] of [
   check(`holiday: ${name}`, isHoliday(new Date(`${date}T12:00:00`)), expected);
 }
 
-const total = 57;
+// --- which day a rule is about ---------------------------------------------
+const satOne = new Date("2026-08-29T01:00:00"), friOne = new Date("2026-08-28T01:00:00");
+check("Friday night is still on at one on Saturday", isOpenAt("Fr 20:00-02:00", satOne), "open");
+check("but not at one on Friday", isOpenAt("Fr 20:00-02:00", friOne), "closed");
+check("a later rule replaces the day",
+  isOpenAt("Mo-Su 10:00-18:00; Tu 14:00-16:00", new Date("2026-08-25T11:00:00")), "closed");
+check("a second half without days is not taken at its word",
+  isOpenAt("Mo-Sa 09:00-12:00; 13:00-18:00", tueAfternoon), "unknown");
+check("the night after a holiday belongs to it",
+  openState("museum", "Mo-Su 20:00-02:00", new Date("2026-06-24T01:00:00")), "unknown");
+check("the night before one does not",
+  openState("museum", "Mo-Su 20:00-02:00", new Date("2026-06-23T01:00:00")), "open");
+check("an ice rink has a season too", openState("ice_rink", "Mo-Su 10:00-18:00", tueAfternoon), "unknown");
+
+const total = 64;
 if (failures) {
   console.log(`\n  ${failures} of ${total} checks failed`);
   process.exit(1);

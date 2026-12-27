@@ -30,7 +30,6 @@ function withAll(s: ApiLocalizedString): LocalizedString {
   return { ...s, lb: s.lb || s.de || s.en || "", pt: s.pt || s.fr || s.en || "" };
 }
 
-/** "2-10", or "Alle Altersgruppen" when the range covers everything. */
 /**
  * The age range to print, or "" when the event never stated one.
  *
@@ -44,7 +43,7 @@ export function ageLabel(min: number, max: number, stated: boolean): string {
   if (min <= 0 && max >= 99) return "0-99";
   // "from 6" for something open at the top: "6-99" reads as a limit.
   if (max >= 99) return `${min}+`;
-  return `${min}-${max}`;
+  return min === max ? `${min}` : `${min}-${max}`;
 }
 
 /**

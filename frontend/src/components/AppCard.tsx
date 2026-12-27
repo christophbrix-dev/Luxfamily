@@ -80,7 +80,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
           <Ionicons
             name={isSaved ? "heart" : "heart-outline"}
             size={18}
-            color={isSaved ? palette.red : ON_WHITE}
+            color={isSaved ? HEART : ON_WHITE}
           />
         </TouchableOpacity>
       </View>
@@ -124,6 +124,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
 // The badge and the heart sit on white in both modes, because what lies under
 // them is a photograph. The palette's text colour is nearly white in dark mode.
 const ON_WHITE = "#111827";
+const HEART = "#DC2626";
 
 const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   StyleSheet.create({

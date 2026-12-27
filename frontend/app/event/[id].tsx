@@ -33,6 +33,7 @@ const SPONSORING_OPEN: boolean = false;
 
 // The round buttons are white in both modes; they lie on a photograph.
 const ON_WHITE = "#111827";
+const HEART = "#DC2626";
 
 export default function EventDetail() {
   const { palette, shadow, effective } = useAppPalette();
@@ -59,11 +60,14 @@ export default function EventDetail() {
     };
   }, [id]);
 
+  // Opened from a link there is nothing to go back to.
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/events"));
+
   if (err) {
     return (
       <View style={styles.center}>
         <Text style={styles.errTxt}>{err}</Text>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtnSimple}>
+        <TouchableOpacity onPress={goBack} style={styles.backBtnSimple}>
           <Text style={styles.backBtnSimpleTxt}>{t("back", lang)}</Text>
         </TouchableOpacity>
       </View>
@@ -130,7 +134,7 @@ export default function EventDetail() {
           )}
           <View style={[styles.heroTop, { paddingTop: insets.top + 8 }]}>
             <TouchableOpacity
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/events"))}
+              onPress={goBack}
               style={styles.roundBtn}
               accessibilityRole="button"
               accessibilityLabel={t("back", lang)}
@@ -148,7 +152,7 @@ export default function EventDetail() {
               <Ionicons
                 name={isSaved ? "heart" : "heart-outline"}
                 size={20}
-                color={isSaved ? palette.red : ON_WHITE}
+                color={isSaved ? HEART : ON_WHITE}
               />
             </TouchableOpacity>
           </View>
@@ -166,7 +170,7 @@ export default function EventDetail() {
           ) : null}
           {weather && onToday ? (
             <View style={styles.weatherPill}>
-              <Ionicons name="partly-sunny-outline" size={14} color="#92400E" />
+              <Ionicons name="partly-sunny-outline" size={14} color={effective === "dark" ? "#FDE68A" : "#92400E"} />
               <Text style={styles.weatherTxt}>
                 {t("greatForToday", lang)}: {weather}
               </Text>
@@ -350,7 +354,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     paddingVertical: 8,
     borderRadius: 999,
   },
-  weatherTxt: { color: "#92400E", fontSize: 12, fontWeight: "600" },
+  weatherTxt: { color: mode === "dark" ? "#FDE68A" : "#92400E", fontSize: 12, fontWeight: "600" },
   statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCard: {
     width: "47.5%",
@@ -360,7 +364,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     gap: 6,
     ...shadow.soft,
   },
-  statLabel: { fontSize: 11, color: palette.textMuted, fontWeight: "600" },
+  statLabel: { fontSize: 12, color: palette.textSecondary, fontWeight: "600" },
   statValue: { fontSize: 13, fontWeight: "700", color: palette.textPrimary, lineHeight: 18 },
   card: { backgroundColor: palette.surface, borderRadius: radii.xl, padding: 18, ...shadow.soft },
   cardTitle: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },

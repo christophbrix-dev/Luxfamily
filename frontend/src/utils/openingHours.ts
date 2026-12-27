@@ -35,7 +35,7 @@ const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
  */
 const UNSUPPORTED = /\b(PH|SH|easter|sunrise|sunset|dawn|dusk|week\s+\d)\b|\d{4}|\bJan|\bFeb|\bMar|\bApr|\bMay|\bJun|\bJul|\bAug|\bSep|\bOct|\bNov|\bDec/i;
 
-type Rule = { days: Set<number>; spans: [number, number][]; off: boolean };
+type Rule = { days: Set<number>; spans: [number, number][]; off: boolean; everyDay?: boolean };
 
 /** "09:30" -> 570. Minutes since midnight; 24:00 stays 1440. */
 function toMinutes(hhmm: string): number | null {
@@ -112,7 +112,7 @@ function parseRules(value: string): Rule[] | null {
     // "09:00-18:00" with no days means every day.
     const spans = parseSpans(rule);
     if (spans) {
-      rules.push({ days: new Set([0, 1, 2, 3, 4, 5, 6]), spans, off: false });
+      rules.push({ days: new Set([0, 1, 2, 3, 4, 5, 6]), spans, off: false, everyDay: true });
       continue;
     }
 
@@ -122,40 +122,43 @@ function parseRules(value: string): Rule[] | null {
 }
 
 /**
- * Whether `value` says the place is open at `at`.
+ * Open, closed or unknown at `at` — and if open, whether it opened today or is
+ * still last night's opening.
  *
- * Later rules win over earlier ones, which is how OSM defines them: in
- * "Mo-Su 10:00-18:00; Su off" the Sunday closure overrides the range.
+ * The last rule that names a day is the one that counts for it, whole: in
+ * "Mo-Su 10:00-18:00; Tu 14:00-16:00" Tuesday morning is closed. And a span past
+ * midnight belongs to the day it began on, so "Fr 20:00-02:00" is open on
+ * Saturday at one, not on Friday at one.
  */
-export function isOpenAt(value: string | null | undefined, at: Date = new Date()): OpenState {
+function evaluate(value: string | null | undefined, at: Date): { state: OpenState; lastNight: boolean } {
+  const is = (state: OpenState, lastNight = false) => ({ state, lastNight });
   const text = (value ?? "").trim();
-  if (!text) return "unknown";
-  if (text === "24/7") return "open";
-  if (UNSUPPORTED.test(text)) return "unknown";
+  if (!text) return is("unknown");
+  if (text === "24/7") return is("open");
+  if (UNSUPPORTED.test(text)) return is("unknown");
 
   const rules = parseRules(text);
-  if (!rules) return "unknown";
+  if (!rules) return is("unknown");
+  // "Mo-Sa 09:00-12:00; 13:00-18:00": read strictly, the second half replaces
+  // the first on every day. Whoever wrote it meant to add the afternoon.
+  if (rules.slice(1).some((rule) => rule.everyDay)) return is("unknown");
 
+  const spansOn = (day: number) => {
+    const last = rules.filter((rule) => rule.days.has(day)).at(-1);
+    return last && !last.off ? last.spans : [];
+  };
   // JS counts Sunday as 0; OSM counts Monday first.
   const day = (at.getDay() + 6) % 7;
   const minutes = at.getHours() * 60 + at.getMinutes();
 
-  let state: OpenState = "closed";
-  for (const rule of rules) {
-    if (!rule.days.has(day)) continue;
-    if (rule.off) {
-      state = "closed";
-      continue;
-    }
-    for (const [from, to] of rule.spans) {
-      // 22:00-02:00 runs past midnight.
-      const inside = from <= to
-        ? minutes >= from && minutes < to
-        : minutes >= from || minutes < to;
-      if (inside) state = "open";
-    }
-  }
-  return state;
+  if (spansOn(day).some(([from, to]) => minutes >= from && (from > to || minutes < to))) return is("open");
+  if (spansOn((day + 6) % 7).some(([from, to]) => from > to && minutes < to)) return is("open", true);
+  return is("closed");
+}
+
+/** Whether `value` says the place is open at `at`. */
+export function isOpenAt(value: string | null | undefined, at: Date = new Date()): OpenState {
+  return evaluate(value, at).state;
 }
 
 /**
@@ -169,7 +172,7 @@ export function isOpenAt(value: string | null | undefined, at: Date = new Date()
  */
 const SEASONAL = new Set([
   "theme_park", "zoo", "swimming", "water_playground", "lake", "water", "minigolf",
-  "castle", "farm", "horse", "climbing",
+  "castle", "farm", "horse", "climbing", "ice_rink",
 ]);
 
 /** Easter Sunday, by the Gregorian rule (Meeus). */
@@ -210,9 +213,11 @@ export function isHoliday(at: Date): boolean {
 export function openState(
   kind: string, value: string | null | undefined, at: Date = new Date(),
 ): OpenState {
-  const state = isOpenAt(value, at);
+  const { state, lastNight } = evaluate(value, at);
   if (state !== "open" || (value ?? "").trim() === "24/7") return state;
-  return SEASONAL.has(kind) || isHoliday(at) ? "unknown" : "open";
+  // At one in the morning it is the evening before that decides.
+  const opened = lastNight ? new Date(at.getFullYear(), at.getMonth(), at.getDate() - 1) : at;
+  return SEASONAL.has(kind) || isHoliday(opened) ? "unknown" : "open";
 }
 
 /** A short label, or null when there is nothing honest to say. */
