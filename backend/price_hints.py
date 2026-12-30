@@ -39,7 +39,8 @@ class PriceHint(NamedTuple):
 _FREE = re.compile(
     r"(?:"
     r"entr[ée]e?\s+(?:est\s+)?(?:libre|gratuite?|entièrement gratuite)"
-    r"|fr[äa]ien?\s+entr[ée]e?"
+    r"|fr[äa]i(?:en?)?\s+entr[ée]e?"
+    r"|entr[ée]e?\s+fr[äa]i\b"
     r"|eintritt\s+(?:ist\s+)?(?:frei|kostenlos|gratis)"
     r"|freier\s+eintritt"
     r"|admission\s+(?:is\s+)?free"

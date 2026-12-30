@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 
 import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
+import { cantonAffinity, homePoint } from "../src/utils/cantons.ts";
 import { whenLabel } from "../src/utils/eventDates.ts";
 import { agesText, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
 
@@ -64,6 +65,19 @@ check("with a small child it does not", forAges(both, baby, 1), ["Kannertheater"
 check("from 9 on", [["9-14", "15+"], ["0-3", "15+"], ["0-3"]].map((g) => openFrom(kidsAges("family", g))), [9, null, null]);
 check("a tourist was not asked", [kidsAges("tourist", []), kidsAges("senior", [])], [null, null]);
 check("nearby goes by the same rule", [notRuledOut(fromFour, baby), notRuledOut(fromFour, null)], [false, true]);
+
+// --- the reader's own corner --------------------------------------------------
+const wiltz = (canton) => cantonAffinity(canton, ["Wiltz"]);
+const near = (all, count, ages = baby) => homePicks(all, "All", TODAY, photo, count, ages, wiltz).map((p) => p.title.de);
+check("at home beats the capital, even a day later",
+  near([event("Expo", TODAY, { canton: "Luxembourg", image: "x" }), event("Promenade", "2026-12-23", { canton: "Wiltz" })], 1), ["Promenade"]);
+check("next door beats the capital too",
+  near([event("Expo", TODAY, { canton: "Luxembourg" }), event("Atelier", TODAY, { canton: "Clervaux" })], 1), ["Atelier"]);
+check("a play at eight in the evening is not for a three-year-old",
+  near([event("Kannerconcert", TODAY, { time: "20:00" }), event("Expo", TODAY, { time: "14:00" })], 1, kidsAges("family", ["0-3"])), ["Expo"]);
+check("the middle of nothing and of everything",
+  [homePoint([]), homePoint(["Atlantis"]), homePoint(["Wiltz", "Clervaux", "Vianden", "Diekirch", "Remich"])], [null, null, null]);
+check("around Wiltz", homePoint(["Wiltz"]), { lat: 49.9663, lng: 5.9333 });
 
 const preset = (id) => PERSONAS.find((p) => p.id === id).defaultInterests;
 check("interests ticked in advance change with the persona",

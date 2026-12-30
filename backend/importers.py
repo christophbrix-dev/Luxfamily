@@ -26,6 +26,7 @@ import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import httpx
 from bs4 import BeautifulSoup
@@ -33,6 +34,7 @@ from dateutil import parser as dateutil_parser
 from icalendar import Calendar
 
 import content_filter
+from agenda_pages import agenda_links, read_agenda_page, split_place, worth_reading
 from categorise import categorise
 from age_hints import read_age
 from event_places import Venue, declared_venue
@@ -1414,6 +1416,65 @@ def _collect_urls(node: Any, out: List[str]) -> None:
 
 
 IMPORTERS["json_ld"] = _import_json_ld
+
+
+# ---------------------------------------------------------------------------
+# Municipal calendar without declared data (see agenda_pages.py)
+# ---------------------------------------------------------------------------
+async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
+    """Follow the dated links of a calendar page and read each event's own."""
+    links = agenda_links(await _fetch_text(source["url"]), source["url"])
+    known_ids = await _known_external_ids(source, db)
+    deadline = _fetch_deadline()
+    inserted = blocked = read = 0
+    # Everything the calendar lists counts as seen: a week without anything new
+    # is not a calendar that stopped working.
+    skipped = 0
+
+    for link in worth_reading(links, datetime.now(ZoneInfo("Europe/Luxembourg")).date()):
+        if link.url in known_ids:
+            skipped += 1
+            continue
+        if _out_of_time(deadline, source.get("name", ""), read):
+            break
+        try:
+            read += 1
+            page = read_agenda_page(await _fetch_text(link.url), link)
+        except RobotsBlocked as rb:
+            logger.info("Skipping %s: %s", link.url, rb)
+            continue
+        except Exception as exc:
+            logger.warning("Event page %s failed: %s", link.url, describe_exception(exc))
+            continue
+        if page is None:
+            logger.warning("Source %s: no labelled facts on %s", source.get("name"), link.url)
+            skipped += 1
+            continue
+        doc = _build_event_doc(
+            source=source,
+            external_id=link.url,
+            title=page.title,
+            description=page.text,
+            start_date=link.day,
+            end_date=page.end_date,
+            time_str=page.time,
+            town=canonical_town(source.get("town_default", "Luxembourg")),
+            lat=float(source.get("lat_default", 49.6116)),
+            lng=float(source.get("lng_default", 6.1319)),
+            image=page.image,
+            venue=declared_venue(split_place(page.place)),
+        )
+        if doc is None:
+            blocked += 1
+            continue
+        await db.events.insert_one(doc)
+        known_ids.add(link.url)
+        inserted += 1
+
+    return inserted, skipped, blocked
+
+
+IMPORTERS["agenda"] = _import_agenda
 
 
 # ---------------------------------------------------------------------------

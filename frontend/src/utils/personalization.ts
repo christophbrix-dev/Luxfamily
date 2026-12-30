@@ -9,6 +9,7 @@
 // caller holding a complete document keeps working.
 import type { ApiEventSummary } from "@/src/utils/api";
 import type { UserProfile } from "@/src/contexts/AppContext";
+import { cantonAffinity } from "@/src/utils/cantons";
 
 // -----------------------------------------------------------------------------
 // Interest tag → matching event categories (DB-side values)
@@ -109,35 +110,6 @@ const BUDGET_LIMITS: Record<string, number | null | undefined> = {
   any: null,
 };
 
-// Adjacent-canton map — if the user picked a canton, its neighbours count
-// as a "soft match" instead of a demotion. Keeps our Northern user seeing
-// Clervaux content when they only ticked "Wiltz" or "Diekirch".
-const NEIGHBOR_CANTONS: Record<string, string[]> = {
-  Luxembourg:         ["Mersch", "Capellen", "Esch-sur-Alzette", "Grevenmacher", "Remich"],
-  "Esch-sur-Alzette": ["Luxembourg", "Capellen"],
-  Capellen:           ["Luxembourg", "Esch-sur-Alzette", "Mersch", "Redange"],
-  Mersch:             ["Luxembourg", "Capellen", "Redange", "Diekirch"],
-  Redange:            ["Capellen", "Mersch", "Wiltz"],
-  Diekirch:           ["Mersch", "Wiltz", "Clervaux", "Vianden", "Echternach", "Grevenmacher"],
-  Vianden:            ["Diekirch", "Clervaux"],
-  Wiltz:              ["Redange", "Diekirch", "Clervaux"],
-  Clervaux:           ["Wiltz", "Diekirch", "Vianden"],
-  Echternach:         ["Diekirch", "Grevenmacher"],
-  Grevenmacher:       ["Diekirch", "Echternach", "Remich", "Luxembourg"],
-  Remich:             ["Grevenmacher", "Luxembourg"],
-};
-
-export function cantonAffinity(eventCanton: string, preferred: string[]): number {
-  if (!preferred.length) return 0;
-  if (preferred.includes(eventCanton)) return 3;             // direct hit — strong local bias
-  for (const p of preferred) {
-    if ((NEIGHBOR_CANTONS[p] ?? []).includes(eventCanton)) {
-      return 1;                                              // neighbouring
-    }
-  }
-  return -0.5;                                               // far away — mild demotion
-}
-
 /**
  * Splits events into two lists:
  *   - `forYou`: score > 0, sorted best-first (max 8, with geographic guarantee)
@@ -154,6 +126,18 @@ export function cantonAffinity(eventCanton: string, preferred: string[]): number
  *      the user's preferred cantons, so a Wiltz-user always sees local
  *      places like MIGO even if Luxembourg-city has more category matches.
  */
+/**
+ * What speaks against an event that matches: it is weeks away, or it begins
+ * when small children sleep. Without this the list opened with a play on
+ * 15 January at 20:15, and the coming weekend stood in seventh place.
+ */
+function inconvenience(ev: ApiEventSummary, profile: UserProfile, today: string): number {
+  const days = (Date.parse(ev.start_date) - Date.parse(today)) / 86_400_000;
+  const wait = Number.isFinite(days) ? Math.min(3, Math.max(0, days - 2) * 0.12) : 0;
+  const small = profile.persona === "family" && profile.childAgeGroups.some((g) => parseInt(g, 10) < 9);
+  return wait + (small && /^(19|2\d):/.test(ev.time ?? "") ? 2 : 0);
+}
+
 const FOR_YOU_SLOTS = 8;
 const HOME_CANTON_RESERVED = 2;
 const MAX_PER_CANTON = 4;
@@ -161,13 +145,14 @@ const MAX_PER_CANTON = 4;
 export function rankForProfile(
   events: ApiEventSummary[],
   profile: UserProfile,
+  today: string,
 ): { forYou: ApiEventSummary[]; others: ApiEventSummary[]; isPersonalized: boolean } {
   const hasProfile = !!profile.persona && profile.persona !== "skipped";
   if (!hasProfile) return { forYou: [], others: events, isPersonalized: false };
 
   const scored: { ev: ApiEventSummary; score: number }[] = events.map((ev) => ({
     ev,
-    score: eventMatchScore(ev, profile),
+    score: eventMatchScore(ev, profile) - inconvenience(ev, profile, today),
   }));
 
   const withHits = scored.filter((s) => s.score > 0);

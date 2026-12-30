@@ -176,7 +176,7 @@ export default function EventsTab() {
     if (!personalizationOn) {
       return { forYou: [], others: filtered, isPersonalized: false };
     }
-    return rankForProfile(filtered, userProfile);
+    return rankForProfile(filtered, userProfile, todayIso());
   }, [filtered, userProfile, personalizationOn]);
 
   const groups = useMemo(
