@@ -185,7 +185,7 @@ check("and that place is the near-me button",
   /const onNearMe = useCallback\(async \(\) => \{(?:(?!\n {2}\},)[\s\S])*requestLocation\(\)/.test(screen), true);
 check("a radius is not cut down to the view either",
   /const narrowed = [^;]*radiusFrom !== null;/.test(screen), true);
-check("a known town does not reload the calendar", /\}, \[filters, radiusFrom\]\);/.test(screen), true);
+check("a known town does not reload the calendar", /\}, \[category, date, distance, radiusFrom\]\);/.test(screen), true);
 
 console.log(failures === 0
   ? "  test-viewport: all checks passed"

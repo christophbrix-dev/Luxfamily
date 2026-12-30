@@ -46,6 +46,7 @@ function OnboardingGate() {
       currentTop !== "login" &&
       currentTop !== "pick-language"
     ) {
+      if (pathname.startsWith("/event/")) rememberLink(pathname as Href);
       router.replace("/onboarding");
     }
   }, [ready, hasOnboarded, user, langPicked, segments, pathname, router]);

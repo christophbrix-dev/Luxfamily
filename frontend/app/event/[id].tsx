@@ -113,7 +113,8 @@ export default function EventDetail() {
   const foreign = written && written !== lang ? written : null;
   const share = async () => {
     const lines = [
-      pickLang(ev.title, lang) || ev.title.en,
+      [ev.status ? `${optionLabel(ev.status, lang)}: ` : soldOut(ev.title) ? `${t("soldOut", lang)}: ` : "",
+        pickLang(ev.title, lang) || ev.title.en].join(""),
       [dateRange(ev.start_date, ev.end_date), ev.time].filter(Boolean).join(" · "),
       [ev.venue, ev.town].filter(Boolean).join(", "), page,
     ];
@@ -209,6 +210,8 @@ export default function EventDetail() {
               <Ionicons name="share-outline" size={18} color={palette.primaryDark} />
               <Text style={styles.actionTxt}>{t("share", lang)}</Text>
             </TouchableOpacity>
+            {/* Nothing to put in a calendar when it is called off, or the day is no longer right. */}
+            {ev.status ? null : (
             <TouchableOpacity
               onPress={() => void Linking.openURL(api.calendarUrl(ev.id, lang))}
               style={styles.action}
@@ -218,6 +221,7 @@ export default function EventDetail() {
               <Ionicons name="calendar-outline" size={18} color={palette.primaryDark} />
               <Text style={styles.actionTxt}>{t("toCalendar", lang)}</Text>
             </TouchableOpacity>
+            )}
           </View>
           {shared === "copied" || shared === "failed" ? (
             <Text style={styles.locTxt} testID="event-shared">{t(shared === "copied" ? "copied" : "shareFailed", lang)}</Text>

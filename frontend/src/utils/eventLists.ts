@@ -5,12 +5,13 @@
 type Text = { de?: string; fr?: string; en?: string; lb?: string; pt?: string };
 export type Listed = {
   title: Text; short?: Text; town?: string; canton?: string; start_date: string; time?: string;
-  age_min: number; age_max: number; age_source?: string;
+  age_min: number; age_max: number; age_source?: string; source_name?: string | null;
 };
 
 /** "Musée" and "musee", "Kënschtler" and "kenschtler" are the same question. */
 export function plain(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[’'`]/g, " ").replace(/\s+/g, " ").trim();
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+    .replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[’'`]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** Every word of the question, in any order and in whatever language it was announced. */
@@ -22,9 +23,20 @@ export function found(event: Listed, question: string, more: readonly string[] =
   return words.every((word) => hay.includes(word));
 }
 
-/** The organiser wrote it into the title; nothing else says so. */
+const FULL = "(?:ausgebucht|ausverkauft|ausverkaaft|complet|fully booked|sold[ -]?out)";
+const SOLD_OUT = [
+  new RegExp(`\\((?:[^)]*\\s)?${FULL}(?:\\s[^)]*)?\\)`, "i"),
+  /\b(?:AUSGEBUCHT|AUSVERKAUFT|AUSVERKAAFT|COMPLET|FULLY BOOKED|SOLD[ -]?OUT)\b/,
+  new RegExp(`(?:^|[-–|:·]\\s*)${FULL}\\s*(?:$|[-–|:·!])`, "i"),
+];
+
+/**
+ * The organiser wrote it into the title; nothing else says so. Only where it is
+ * set apart: "Petit-déjeuner complet" is a breakfast, "cycle complet" a series.
+ * The backend reads titles the same way, see duplicates.py.
+ */
 export function soldOut(title: Text): boolean {
-  return Object.values(title).some((s) => /\b(ausgebucht|ausverkauft|complet|fully booked|sold[ -]?out|ausverkaaft)\b/i.test(s ?? ""));
+  return Object.values(title).some((s) => SOLD_OUT.some((sign) => sign.test(s ?? "")) && !/\b(nicht|net|pas|not)\s/i.test(s ?? ""));
 }
 
 const span = (group: string): [number, number] => {
@@ -44,13 +56,14 @@ export const ageKnown = (event: Listed): boolean => event.age_source === "event"
 
 /**
  * One entry for "Kermesse de Pétange" on nine days, with the other eight behind
- * it. By title and town: Buergbrennen in four communes is four fires.
+ * it. By title, town and source: Buergbrennen in four communes is four fires, and
+ * a "Concert" of the Philharmonie no second date of one at the Conservatoire.
  */
 export function foldSeries<T extends Listed>(rows: readonly T[]): { event: T; later: T[] }[] {
   const seen = new Map<string, { event: T; later: T[] }>();
   const out: { event: T; later: T[] }[] = [];
   for (const row of rows) {
-    const key = `${plain(row.title.de ?? row.title.en ?? "")}|${plain(row.town ?? "")}`;
+    const key = `${plain(row.title.de || row.title.en || row.title.fr || "")}|${plain(row.town ?? "")}|${row.source_name ?? ""}`;
     const known = seen.get(key);
     if (known) known.later.push(row);
     else {

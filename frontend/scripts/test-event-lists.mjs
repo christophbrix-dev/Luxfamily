@@ -24,8 +24,11 @@ check("by category", found(e("Concert"), "musek", ["Musek"]), true);
 check("not everything", found(e("Concert"), "zirkus"), false);
 check("an empty question", found(e("Concert"), "  "), true);
 
-check("said in the title", ["Workshop (AUSGEBUCHT)", "Atelier (COMPLET)", "Birds! (FULLY BOOKED)", "Programme complété", "Workshop"]
-  .map((s) => soldOut({ de: s })), [true, true, true, false, false]);
+check("said in the title", ["Workshop (AUSGEBUCHT)", "Atelier (complet)", "Birds! (FULLY BOOKED)", "Ausgebucht: Yoga", "Yoga – ausverkauft", "Yoga COMPLET"]
+  .map((s) => soldOut({ de: s })), [true, true, true, true, true, true]);
+check("and not merely mentioned", ["Programme complété", "Petit-déjeuner complet", "Intégrale Beethoven, cycle complet",
+  "Spectacle complet pour enfants", "Noch nicht ausgebucht", "Workshop"].map((s) => soldOut({ de: s })), [false, false, false, false, false, false]);
+check("ß and œ", [found(e("Straßenfest"), "strassenfest"), found(e("Chœur d'enfants"), "choeur")], [true, true]);
 
 check("three and six at once", [[4, 99], [0, 3], [9, 14], [0, 99]].map(([a, b]) =>
   suitsAges(e("x", { age_min: a, age_max: b }), ["0-3", "4-8"])), [true, true, false, true]);
@@ -33,6 +36,7 @@ check("15 and over", suitsAges(e("x", { age_min: 16 }), ["15+"]), true);
 check("nothing ticked", suitsAges(e("x", { age_min: 60 }), []), true);
 check("known or not", [ageKnown(e("x")), ageKnown(e("x", { age_source: "event" }))], [false, true]);
 
+check("two houses, one word", foldSeries([e("Concert", { source_name: "A" }), e("Concert", { source_name: "B" })]).length, 2);
 const folded = foldSeries([e("Kermesse"), e("Concert"), e("Kermesse", { start_date: "2027-01-03" }), e("KERMESSE", { town: "Esch" })]);
 check("nine days of a fair are one entry, another town another", folded.map((f) => [f.event.title.de, f.event.town, f.later.length]),
   [["Kermesse", "Wiltz", 1], ["Concert", "Wiltz", 0], ["KERMESSE", "Esch", 0]]);

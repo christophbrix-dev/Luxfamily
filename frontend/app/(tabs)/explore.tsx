@@ -97,15 +97,17 @@ export default function Explore() {
   const [view, setView] = useState<MapView | null>(null);
   const viewRef = useRef<MapView | null>(null);
 
+  // Not the ages: they are sieved here, and ticking one must not load it all again.
+  const { category, date, distance } = filters;
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     setLoadError(false);
     setLoading(true);
     try {
       const rows = await api.publicEvents({
-        category: filters.category,
-        ...dateWindow(filters.date),
-        ...radiusWindow(filters.distance, radiusFrom),
+        category,
+        ...dateWindow(date),
+        ...radiusWindow(distance, radiusFrom),
       });
       if (seq === loadSeq.current) setEvents(rows);
     } catch {
@@ -113,7 +115,7 @@ export default function Explore() {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [filters, radiusFrom]);
+  }, [category, date, distance, radiusFrom]);
 
   useEffect(() => {
     load();

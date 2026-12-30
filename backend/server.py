@@ -1366,7 +1366,7 @@ async def get_event_calendar(event_id: str, lang: str = "de"):
     doc = await db.events.find_one({"id": event_id, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Event not found")
-    return Response(event_ics(doc, lang), media_type="text/calendar",
+    return Response(event_ics(only_known(doc), lang), media_type="text/calendar",
                     headers={"Content-Disposition": 'inline; filename="event.ics"'})
 
 

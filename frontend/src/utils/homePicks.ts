@@ -35,7 +35,6 @@ export type KidsAges = readonly (readonly [number, number])[] | null;
 export type Nearness = (canton: string) => number;
 
 const EVENING = /^(19|2\d):/;
-const SOLD_OUT = /\b(ausgebucht|ausverkauft|complet|fully booked|sold[ -]?out)\b/i;
 
 const TEEN = 15;
 
@@ -161,7 +160,7 @@ export function homePicks<T extends Pickable>(
     return !known;
   };
   return all
-    .filter((p) => !p.status && within(p, ...span) && !SOLD_OUT.test(`${p.title.de} ${p.title.fr}`))
+    .filter((p) => !p.status && within(p, ...span))
     // "Spillowend" from seven to half past ten is a games night for grown-ups.
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages))

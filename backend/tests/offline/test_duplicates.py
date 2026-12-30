@@ -54,6 +54,11 @@ class TestOneEventOneCard:
                                       ("en", "Winter Birds", "FULLY BOOKED"))]
         assert shown(*open_, *full) == [open_[0]["id"], full[0]["id"]]
 
+    def test_only_one_language_says_sold_out_yet(self):
+        rows = [row(t, f"https://casino.lu/{lang}/1", image="p.jpg", time="11:00")
+                for lang, t in (("de", "Wintervögel (AUSGEBUCHT)"), ("fr", "Oiseaux d'hiver"), ("en", "Winter Birds"))]
+        assert shown(*rows) == [rows[0]["id"]]
+
     def test_a_sister_site_in_the_same_source(self):
         a = row("Fontaines D.C.", "https://rockhal.lu/shows/f/", time="19:00")
         b = row("Fontaines D.C.", "https://rocklab.lu/shows/f/", time="19:00")

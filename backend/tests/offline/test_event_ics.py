@@ -32,6 +32,25 @@ def test_no_time_is_a_whole_day_and_several_days_are_all_of_them():
     assert (str(entry["DTSTART"].dt), str(entry["DTEND"].dt)) == ("2027-01-09", "2027-01-12")
 
 
+def test_an_evening_that_ends_the_next_day_is_one_evening():
+    entry = _entry(time="20:00 - 01:00", end_date="2027-01-10")
+    assert entry["DTSTART"].dt.isoformat() == "2027-01-09T19:00:00+00:00"
+    assert entry["DTEND"].dt.isoformat() == "2027-01-10T00:00:00+00:00"
+
+
+def test_no_end_is_made_up():
+    assert "DTEND" not in _entry(time="20:00 - 20:00")
+    doors = _entry(time="Doors 19:00, start 20:00")
+    assert (str(doors["DTSTART"].dt), str(doors["DESCRIPTION"])) == ("2027-01-09", "Doors 19:00, start 20:00")
+    assert str(_entry(end_date="2027-01-12", time="10:00 - 18:00")["DESCRIPTION"]) == "10:00 - 18:00"
+
+
+def test_what_is_called_off_says_so():
+    entry = _entry(status="cancelled")
+    assert str(entry["STATUS"]) == "CANCELLED" and "Annulé" in str(entry["SUMMARY"])
+    assert "Promenade" == str(_entry("pt")["SUMMARY"])
+
+
 def test_the_route(app_module, client, run):
     run(app_module.db.events.insert_one({**BASE, "published": True}))
     run(app_module.db.events.insert_one({**BASE, "id": "hidden", "published": False}))

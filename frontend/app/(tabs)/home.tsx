@@ -16,6 +16,7 @@ import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { todayIso } from "@/src/utils/eventDates";
 import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom } from "@/src/utils/homePicks";
 import { cantonAffinity } from "@/src/utils/cantons";
+import { soldOut } from "@/src/utils/eventLists";
 import { hasOwnPhoto } from "@/src/utils/photo";
 import { detailHref } from "@/src/utils/toPlace";
 import type { Lang } from "@/src/data/places";
@@ -57,7 +58,7 @@ export default function Home() {
   );
 
   const featured = useMemo(
-    () => homePicks(places ?? [], chip, todayIso(), hasOwnPhoto, 4, ages,
+    () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(), hasOwnPhoto, 4, ages,
       (canton) => cantonAffinity(canton, userProfile.preferredCantons)),
     [chip, places, ages, userProfile.preferredCantons],
   );

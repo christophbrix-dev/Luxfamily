@@ -15,15 +15,17 @@ export function useWeather(): { snap: WeatherSnapshot | null | undefined; canton
   const { userProfile } = useApp();
   const first = userProfile.preferredCantons[0] ?? null;
   const point = useMemo(() => (first ? homePoints([first])[0] : undefined), [first]);
-  const [snap, setSnap] = useState<WeatherSnapshot | null | undefined>(undefined);
+  // With the place it belongs to: the old number must not stand under a new name.
+  const [answer, setAnswer] = useState<{ point: typeof point; snap: WeatherSnapshot | null } | null>(null);
   useFocusEffect(useCallback(() => {
     let alive = true;
     void fetchWeather(point).then((now) => {
-      if (alive) setSnap(now);
+      if (alive) setAnswer({ point, snap: now });
     });
     return () => {
       alive = false;
     };
   }, [point]));
+  const snap = answer && answer.point === point ? answer.snap : undefined;
   return { snap, canton: point ? first : null };
 }

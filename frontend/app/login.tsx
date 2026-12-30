@@ -16,6 +16,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
+import { takeLink } from "@/src/utils/pendingLink";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
 const LANGS: { code: Lang; label: string; flag: string }[] = [
@@ -30,7 +31,7 @@ export default function Login() {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
-  const { lang, setLang, signInGuest, signInWithGoogle } = useApp();
+  const { lang, setLang, hasOnboarded, signInGuest, signInWithGoogle } = useApp();
   // Straight after deleting, "your favourites stay" would be the wrong thing to read.
   const { deleted } = useLocalSearchParams<{ deleted?: string }>();
   const [busy, setBusy] = useState(false);
@@ -39,7 +40,8 @@ export default function Login() {
   // The onboarding gate in _layout sends a new reader on to /onboarding.
   const start = () => {
     signInGuest();
-    router.replace("/(tabs)/home");
+    // Whoever has answered the questions already is not asked again on the way.
+    router.replace((hasOnboarded ? takeLink() : null) ?? "/(tabs)/home");
   };
 
   const doGoogle = async () => {
