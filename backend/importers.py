@@ -36,6 +36,7 @@ from dateutil import parser as dateutil_parser
 from icalendar import Calendar
 
 import content_filter
+import eltereforum
 from agenda_pages import agenda_links, read_agenda_page, split_place, worth_reading
 from categorise import categorise
 from age_hints import read_age
@@ -43,7 +44,7 @@ from event_places import Venue, declared_venue
 from event_times import declared_times, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
 from price_hints import read_tariff
-from town_names import canonical_town
+from town_names import COMMUNES, canonical_town
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
 from page_times import time_on_page
@@ -1512,6 +1513,88 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
 
 
 IMPORTERS["agenda"] = _import_agenda
+
+
+async def _import_eltereforum(source: Dict[str, Any], db) -> Tuple[int, int, int]:
+    """The weeks ahead of the Eltereforen, page by page.
+
+    Unlike the others this one also corrects what it brought: a group fills up
+    or is called off, and the calendar is the only page that says so.
+    """
+    today = datetime.now(ZoneInfo("Europe/Luxembourg")).date()
+    until, deadline = eltereforum.horizon(today), _fetch_deadline()
+    known = {doc["external_id"]: doc async for doc in db.events.find(
+        {"source_id": source["id"]}, {"_id": 0, "external_id": 1, "title": 1, "time": 1, "start_date": 1, "status": 1})}
+    inserted = skipped = blocked = pages = 0
+    seen: set = set()
+    complete = False
+    for number in range(1, eltereforum.MAX_PAGES + 1):
+        if _out_of_time(deadline, source.get("name", ""), pages):
+            break
+        found = eltereforum.activities(await _fetch_text(eltereforum.page_url(number)))
+        pages += 1
+        if not found:
+            # The first page empty is a page that changed; a later one the end.
+            complete = number > 1
+            break
+        for meeting in [m for activity in found for m in eltereforum.meetings(activity)]:
+            seen.add(meeting.url)
+            if not today.isoformat() <= meeting.day <= until:
+                continue
+            title = _default_localized(meeting.title)
+            now_is = {"title": title, "time": meeting.time, "start_date": meeting.day,
+                      "status": "cancelled" if meeting.cancelled else ""}
+            old = known.get(meeting.url)
+            if old:
+                skipped += 1
+                changed = {k: v for k, v in now_is.items() if (old.get(k) or "") != v}
+                if changed:
+                    await db.events.update_one({"source_id": source["id"], "external_id": meeting.url},
+                                               {"$set": {**changed, "updated_at": _now_iso()}})
+                continue
+            doc = _meeting_doc(source, meeting) if not meeting.cancelled else None
+            if doc is None:
+                blocked += 1
+                continue
+            await db.events.insert_one(doc)
+            known[meeting.url] = {**doc}
+            inserted += 1
+        last = max((d["startsAt"][:10] for a in found for d in a.get("dates") or []), default="")
+        if last > until:
+            complete = True
+            break
+    if complete:
+        # Taken off the calendar. Only after a whole reading, or half of them
+        # would vanish with every slow evening.
+        for url, old in known.items():
+            if url not in seen and today.isoformat() < old["start_date"] <= until and old.get("status") != "gone":
+                await db.events.update_one({"source_id": source["id"], "external_id": url},
+                                           {"$set": {"status": "gone", "updated_at": _now_iso()}})
+    return inserted, skipped, blocked
+
+
+def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting") -> Optional[Dict[str, Any]]:
+    commune = eltereforum.commune_of(meeting, json.loads(COMMUNES.read_text(encoding="utf-8")))
+    if commune is None:
+        logger.warning("Source %s: no commune for %s", source.get("name"), meeting.city)
+        return None
+    doc = _build_event_doc(
+        source={**source, "canton_default": commune["canton"]},
+        external_id=meeting.url, title=meeting.title, description=meeting.text,
+        start_date=meeting.day, end_date=None, time_str=meeting.time, town=commune["name"],
+        lat=meeting.lat or commune["lat"], lng=meeting.lng or commune["lng"],
+        tariff="gratis" if meeting.free else "", venue=Venue(meeting.venue, meeting.address),
+    )
+    if doc is None:
+        return None
+    if meeting.lat and meeting.lng:
+        doc.update(geocode_precision="address", geocode_source="eltereforum.lu")
+    if meeting.ages:
+        doc.update(age_min=meeting.ages[0], age_max=meeting.ages[1], age_source="event")
+    return doc
+
+
+IMPORTERS["eltereforum"] = _import_eltereforum
 
 
 # ---------------------------------------------------------------------------

@@ -236,7 +236,8 @@ FIELDS = {f: 1 for f in ("id", "title", "start_date", "end_date", "time", "statu
 
 
 def _current(today: str) -> Dict[str, Any]:
-    return {"published": True, "$or": [{"start_date": {"$gte": today}}, {"end_date": {"$gte": today}}]}
+    # Not the Eltereforen: their importer reads the whole calendar and corrects it.
+    return {"published": True, "external_id": {"$not": re.compile(r"^https://eltereforum\.lu/")}, "$or": [{"start_date": {"$gte": today}}, {"end_date": {"$gte": today}}]}
 
 
 async def refresh_due(db, read: Reader = _read, limit: int = PAGES_PER_RUN) -> Counter:
