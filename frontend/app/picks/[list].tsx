@@ -1,4 +1,4 @@
-/** One of the hand-picked lists: rain, sun, wheelchair, calmer. */
+/** One of the hand-picked lists: rain, sun, wheelchair, calmer, with a baby. */
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import { PICK_LABELS } from "@/src/components/PickTiles";
 import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { homeCantons } from "@/src/utils/cantons";
-import { isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, WHAT } from "@/src/data/picks";
+import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
@@ -20,7 +20,7 @@ import { openMaps } from "@/src/utils/openMaps";
 import { readableHours } from "@/src/utils/placeWords";
 
 /** What the reader has to know before trusting the list. */
-const NOTES: Partial<Record<PickList, string>> = { wheelchair: "wheelchairNote", calm: "calmNote" };
+const NOTES: Partial<Record<PickList, string>> = { wheelchair: "wheelchairNote", calm: "calmNote", baby: "babyNote" };
 
 /** "20.3.2027", the same in every language the app speaks. */
 const day = (iso: string) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.${iso.slice(0, 4)}`;
@@ -77,13 +77,13 @@ export default function Picks() {
         ) : null}
         {/* Sorted from their canton, it would be wrong to say it cannot be sorted. */}
         {home.length && status === "denied" ? null : <LocationNote />}
-        {rows.map((p) => <PickCard key={p.id} pick={p} hours={p.closed ? "" : hours[p.osm ?? ""]} showAccess={list === "wheelchair"} />)}
+        {rows.map((p) => <PickCard key={p.id} pick={p} hours={p.closed ? "" : hours[p.osm ?? ""]} showAccess={list === "wheelchair"} showBaby={list === "baby"} />)}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function PickCard({ pick, hours, showAccess }: { pick: PickRow; hours?: string; showAccess: boolean }) {
+function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?: string; showAccess: boolean; showBaby: boolean }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
@@ -95,6 +95,9 @@ function PickCard({ pick, hours, showAccess }: { pick: PickRow; hours?: string; 
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{pick.name}</Text>
           <Text style={styles.what}>{WHAT[pick.what][lang]}</Text>
+          {showBaby && pick.baby ? pick.baby.says.map((fact) => (
+            <Text key={fact} style={styles.fact} testID={`pick-baby-${pick.id}-${fact}`}>✓ {BABY[fact][lang]}</Text>
+          )) : null}
           <Text style={styles.meta}>
             {[pick.town, pick.distanceKm !== undefined ? `${pick.village ? "≈ " : ""}${pick.distanceKm.toFixed(0)} km` : null]
               .filter(Boolean).join(" · ")}
@@ -112,6 +115,7 @@ function PickCard({ pick, hours, showAccess }: { pick: PickRow; hours?: string; 
           {pick.closed && pick.reopens ? (
             <Text style={styles.warn}>{t("reopens", lang)} {day(pick.reopens)}</Text>
           ) : null}
+          {pick.bookAhead ? <Text style={styles.warn}>{t("bookAhead", lang)}</Text> : null}
           {pick.callFirst ? <Text style={styles.warn}>{t("callFirst", lang)}</Text> : null}
         </View>
       </View>
@@ -136,6 +140,18 @@ function PickCard({ pick, hours, showAccess }: { pick: PickRow; hours?: string; 
         >
           <Text style={styles.btnTxt}>{t("openInMaps", lang)}</Text>
         </TouchableOpacity>
+        {showBaby ? pick.baby?.sources.filter((source) => source !== url).map((source, index, all) => (
+          <TouchableOpacity
+            key={source}
+            style={styles.btn}
+            onPress={() => void Linking.openURL(source).catch(() => {})}
+            accessibilityRole="link"
+            accessibilityLabel={`${t("babySource", lang)}: ${pick.name}, ${pick.town}`}
+            testID={`pick-source-${pick.id}-${index}`}
+          >
+            <Text style={styles.btnTxt}>{t("babySource", lang)}{all.length > 1 ? ` ${index + 1}` : ""}</Text>
+          </TouchableOpacity>
+        )) : null}
         {showAccess && access ? (
           <TouchableOpacity
             style={styles.btn}
@@ -170,6 +186,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     sign: { fontSize: 28 },
     name: { fontSize: 17, fontWeight: "700", color: palette.textPrimary },
     what: { fontSize: 14, lineHeight: 20, color: palette.textPrimary, marginTop: 2 },
+    fact: { fontSize: 15, lineHeight: 21, fontWeight: "600", color: palette.primaryDark, marginTop: 2 },
     meta: { fontSize: 14, color: palette.textSecondary, marginTop: 2 },
     warn: { fontSize: 14, fontWeight: "700", color: palette.textPrimary, marginTop: 4 },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
