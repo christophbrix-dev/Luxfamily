@@ -1,21 +1,23 @@
 /** One of the hand-picked lists: rain, sun, wheelchair, calmer. */
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PICK_LABELS } from "@/src/components/PickTiles";
 import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
-import { homePoints } from "@/src/utils/cantons";
+import { homeCantons } from "@/src/utils/cantons";
 import { isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { todayIso } from "@/src/utils/eventDates";
+import { api } from "@/src/utils/api";
 import { openMaps } from "@/src/utils/openMaps";
+import { readableHours } from "@/src/utils/placeWords";
 
 /** What the reader has to know before trusting the list. */
 const NOTES: Partial<Record<PickList, string>> = { wheelchair: "wheelchairNote", calm: "calmNote" };
@@ -31,8 +33,20 @@ export default function Picks() {
   const params = useLocalSearchParams<{ list: string }>();
   const list: PickList = isPickList(params.list) ? params.list : "rain";
   const { coords, status, request } = useUserLocation();
-  const rows = useMemo(() => picksFor(list, todayIso(), coords, distanceKm, homePoints(userProfile.preferredCantons)),
-    [list, coords, userProfile.preferredCantons]);
+  const home = useMemo(() => homeCantons(userProfile.preferredCantons), [userProfile.preferredCantons]);
+  const rows = useMemo(() => picksFor(list, todayIso(), coords, distanceKm, home), [list, coords, home]);
+  // Hours are looked up each time, never written down here. If that fails the
+  // list is what it was before: places, and the advice to check.
+  const [hours, setHours] = useState<Record<string, string>>({});
+  const wanted = rows.map((p) => p.osm).filter(Boolean).join(" ");
+  useEffect(() => {
+    if (!wanted) return;
+    let here = true;
+    api.osmPlaces({ ids: wanted.split(" ") })
+      .then((places) => here && setHours(Object.fromEntries(places.map((p) => [p.id, p.opening_hours ?? ""]))))
+      .catch(() => {});
+    return () => { here = false; };
+  }, [wanted]);
   const note = NOTES[list];
   // An old or mistyped link: the start page, not the rain list under a wrong name.
   if (!isPickList(params.list)) return <Redirect href="/(tabs)/home" />;
@@ -61,14 +75,15 @@ export default function Picks() {
             <Text style={styles.nearTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
         ) : null}
-        <LocationNote />
-        {rows.map((p) => <PickCard key={p.id} pick={p} showAccess={list === "wheelchair"} />)}
+        {/* Sorted from their canton, it would be wrong to say it cannot be sorted. */}
+        {home.length && status === "denied" ? null : <LocationNote />}
+        {rows.map((p) => <PickCard key={p.id} pick={p} hours={p.closed ? "" : hours[p.osm ?? ""]} showAccess={list === "wheelchair"} />)}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-function PickCard({ pick, showAccess }: { pick: PickRow; showAccess: boolean }) {
+function PickCard({ pick, hours, showAccess }: { pick: PickRow; hours?: string; showAccess: boolean }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
@@ -81,9 +96,19 @@ function PickCard({ pick, showAccess }: { pick: PickRow; showAccess: boolean }) 
           <Text style={styles.name}>{pick.name}</Text>
           <Text style={styles.what}>{WHAT[pick.what][lang]}</Text>
           <Text style={styles.meta}>
-            {[pick.town, pick.distanceKm !== undefined ? `${pick.distanceKm.toFixed(0)} km` : null]
+            {[pick.town, pick.distanceKm !== undefined ? `${pick.village ? "≈ " : ""}${pick.distanceKm.toFixed(0)} km` : null]
               .filter(Boolean).join(" · ")}
           </Text>
+          {pick.fromHome && pick.fromHome.km >= 1.5 ? (
+            <Text style={styles.meta} testID={`pick-far-${pick.id}`}>
+              {t("fromCanton", lang).replace("{km}", pick.fromHome.km.toFixed(0)).replace("{canton}", pick.fromHome.canton)}
+            </Text>
+          ) : null}
+          {hours ? (
+            <Text style={styles.meta} testID={`pick-hours-${pick.id}`}>
+              🕒 {readableHours(hours, lang)}{"\n"}{t("hoursFromOsm", lang)}
+            </Text>
+          ) : null}
           {pick.closed && pick.reopens ? (
             <Text style={styles.warn}>{t("reopens", lang)} {day(pick.reopens)}</Text>
           ) : null}

@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 
 import {
-  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
+  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, untouched, withinView,
 } from "../src/utils/viewport.ts";
 
 let failures = 0;
@@ -159,6 +159,8 @@ check("only the newest request may write the list",
 // Within five kilometres of Clervaux, Wiltz, Troisvierges and Echternach there
 // was not one event in December 2026.
 const around = (c, km, n) => Array.from({ length: n }, () => ({ lat: c.lat + km / 111, lng: c.lng }));
+check("opened on a canton: as it was, zoomed in, moved on", [{ ...CLERVAUX, zoom: 11 }, { ...CLERVAUX, zoom: 12 }, { ...ESCH, zoom: 10.5 }]
+  .map((view) => untouched({ ...view, radiusKm: 9 }, CLERVAUX)), [true, false, false]);
 check("a town with something on is seen as a town", homeZoom(ESCH, around(ESCH, 2, 5), 4.2), TOWN_ZOOM);
 check("Clervaux is seen from a step further out", homeZoom(CLERVAUX, around(CLERVAUX, 8, 14), 4.2), 10.5);
 check("half a step where that is enough", homeZoom(CLERVAUX, around(CLERVAUX, 5, 14), 4.2), 11.5);
@@ -169,7 +171,7 @@ check("a single event next door is not enough", homeZoom(ESCH, around(ESCH, 1, 1
 check("what lies beyond the upper edge of a wide map does not count",
   homeZoom(CLERVAUX, around(CLERVAUX, 6, 3), 4.7) < TOWN_ZOOM, true);
 check("near me pressed too early is looked at again",
-  /if \(here && homeEvents\.length > 0 && homeRef\.current !== "no"\) goHome\(here\);/.test(screen), true);
+  /if \(here && homeEvents\.length > 0 && homeRef\.current !== "no"\) goHome\(here, here\.closest\);/.test(screen), true);
 check("the home view waits for the calendar", /!settled \|\| opened\.current/.test(screen), true);
 
 // --- opening on the reader's town -------------------------------------------

@@ -1915,6 +1915,8 @@ async def list_places(
     near_lng: Optional[float] = Query(None, ge=-180, le=180),
     radius_km: float = Query(10.0, gt=0, le=MAX_RADIUS_KM),
     geometry: bool = False,
+    # Just these: the hand-picked lists ask for the hours of the places on them.
+    ids: Optional[List[str]] = Query(None, max_length=50),
 ):
     """Public list of OSM POIs with optional filters.
 
@@ -1934,6 +1936,8 @@ async def list_places(
         query["kind"] = kind
     if group:
         query["group"] = group
+    if ids:
+        query["id"] = {"$in": ids}
 
     projection: Dict[str, Any] = {"_id": 0, "tags_raw": 0}
     if not geometry:

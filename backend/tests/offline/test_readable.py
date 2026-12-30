@@ -49,7 +49,7 @@ class TestNotices:
         "Assemblée générale – Harmonie Clemency", "Assemblee générale", "Generalversammlung Landjugend Furen",
         "Verre", "Pabeier – Papier", "Biooffäll – Biodéchets", "Déchets encombrants – Sperrmüll",
         "Asammele vu Chrëschtbeemercher", "Enlèvement des sapins de Noël", "Fermeture de fin d’année",
-        "Late Night Bus pour la nuit du 31 décembre", "Silvester / Late Night Bus", "Valorlux", "Versammlung für die lokalen Vereine",
+        "Late Night Bus pour la nuit du 31 décembre", "Silvester / Late Night Bus", "NightLifeBus: Silvester 2026", "Valorlux", "Versammlung für die lokalen Vereine",
         "Programm Zooschule Sommersaison - C1 | Parc Merveilleux", "Veranstaltungen | Parc Merveilleux Bettembourg",
         "Horaires centres STEP", "SÉANCES D’INFORMATION JURIDIQUES GRATUITES",
     ])

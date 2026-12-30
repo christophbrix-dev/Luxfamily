@@ -2,7 +2,10 @@
 //
 //   node --experimental-strip-types scripts/test-event-lists.mjs
 
-import { ageKnown, foldSeries, found, soldOut, suitsAges, writtenIn } from "../src/utils/eventLists.ts";
+import { readFileSync } from "node:fs";
+
+import { otherNames } from "../src/data/townNames.ts";
+import { ageKnown, asked, foldSeries, found, plain, soldOut, suitsAges, writtenIn } from "../src/utils/eventLists.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -47,6 +50,21 @@ check("French", writtenIn("Promenade guidée avec guide et ravitaillement pour l
 check("English", writtenIn("Through its collection, exhibitions, programmes and partnerships, the museum aims to advance its mission to collect and to present."), "en");
 check("two below each other say nothing", writtenIn("Mir ginn an de Bësch mat de Kanner fir ze spillen an ze sangen, dat ass gratis. Nous allons dans la forêt avec les enfants pour jouer et chanter, c'est gratuit pour les familles."), null);
 check("too short to tell", writtenIn("Concert mam Orchester"), null);
+
+// --- the names people from here use ---------------------------------------------
+const wiltz = { title: { de: "Repair Café" }, town: "Wiltz", canton: "Wiltz", start_date: "2027-01-23", age_min: 0, age_max: 99 };
+const search = (q, e = wiltz) => found(e, q, [...asked(otherNames(e.town), q), ...asked(otherNames(e.canton), q)]);
+check("Wolz, Klierf, Wanseler, Réiden", [search("Wolz"), search("klierf", { ...wiltz, town: "Clervaux", canton: "Clervaux" }),
+  search("wanseler", { ...wiltz, town: "Winseler" }), search("reiden", { ...wiltz, town: "Rambrouch", canton: "Redange" }), search("repair wolz")],
+[true, true, true, true, true]);
+const inTown = (q, town) => search(q, { ...wiltz, town, canton: "Luxembourg" });
+check("part of a name is not the name", [inTown("esch", "Fischbach"), inTown("esch", "Kopstal"), inTown("bad", "Mondorf-les-Bains"),
+  inTown("park", "Parc Hosingen"), inTown("see", "Lac de la Haute-Sûre"), inTown("turm", "Weiler-la-Tour")], [false, false, false, false, false, false]);
+check("its beginning is, and the whole of a longer one", [inTown("munner", "Mondorf-les-Bains"), inTown("bad mondorf", "Mondorf-les-Bains")], [true, true]);
+check("and not elsewhere", [search("Klierf"), otherNames("Kirchberg"), otherNames(undefined)], [false, [], []]);
+const communes = JSON.parse(readFileSync(new URL("../../backend/communes_lu.json", import.meta.url), "utf8"));
+check("every commune's other names are known", communes.filter((c) => [c.name_lb, c.name_de, c.name_fr, ...(c.names ?? [])]
+  .some((n) => n && plain(n) !== plain(c.name) && !otherNames(c.name).includes(n))).map((c) => c.name), []);
 
 if (failures) process.exit(1);
 console.log("  test-event-lists: all checks passed");
