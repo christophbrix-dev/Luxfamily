@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { isPickList, listOrder, PICK_LISTS, PICKS, picksFor } from "../src/data/picks.ts";
+import { isPickList, listOrder, PICK_LISTS, PICKS, picksFor, WHAT } from "../src/data/picks.ts";
 import { homePoints } from "../src/utils/cantons.ts";
 import { distanceKm } from "../src/utils/viewport.ts";
 
@@ -70,6 +70,8 @@ for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
 
+none("every entry says what it is", PICKS.filter((p) => !WHAT[p.what]));
+check("and no word for it is unused", Object.keys(WHAT).filter((w) => !PICKS.some((p) => p.what === w)), []);
 const northern = picksFor("rain", "2026-12-30", null, distanceKm, homePoints(["Wiltz"]));
 check("a family from Wiltz sees what is there first", ids(northern).slice(0, 2).sort(), ["migo", "plomm"]);
 check("and no distance from a place it is not at", northern.every((p) => p.distanceKm === undefined), true);

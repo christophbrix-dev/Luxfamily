@@ -1928,7 +1928,8 @@ async def list_places(
     `family_score` ordering is still what a caller who did not ask about
     distance gets.
     """
-    query: Dict[str, Any] = {"family_score": {"$gte": min_score}}
+    # `hidden`: looked at and found to be no place to go, see fix_wrong_entries.py.
+    query: Dict[str, Any] = {"family_score": {"$gte": min_score}, "hidden": {"$ne": True}}
     if kind:
         query["kind"] = kind
     if group:
@@ -1997,7 +1998,7 @@ async def list_places(
 
 @app.get("/api/places/{place_id}")
 async def get_place(place_id: str):
-    doc = await db.places.find_one({"id": place_id}, {"_id": 0})
+    doc = await db.places.find_one({"id": place_id, "hidden": {"$ne": True}}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Place not found")
     return doc

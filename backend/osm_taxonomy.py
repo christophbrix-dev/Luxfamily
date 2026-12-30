@@ -274,7 +274,8 @@ CATEGORIES = {
         "group": "animals", "base_score": 88,
         "filters": [
             '["tourism"="attraction"]["attraction"="animal"]',
-            '["amenity"="animal_boarding"]',
+            # Not ["amenity"="animal_boarding"]: "Cat Hotel" and "Petsitting" look
+            # after animals while their people are away. Nobody visits them.
             '["shop"="farm"]',
             '["tourism"="farm"]',
         ],
