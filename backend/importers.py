@@ -1515,62 +1515,88 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
 IMPORTERS["agenda"] = _import_agenda
 
 
+# What of a meeting is compared from one reading to the next. `as_read` keeps the
+# calendar's last word on each: only what changes there is changed here, so a
+# title somebody corrected by hand stays.
+_MEETING_FACTS = (
+    "title", "short", "description", "start_date", "time", "town", "canton", "venue", "venue_address", "lat", "lng",
+    "geocode_precision", "price_adult", "price_child", "price_free", "price_source", "price_label",
+    "age_min", "age_max", "age_source", "status")
+
+
 async def _import_eltereforum(source: Dict[str, Any], db) -> Tuple[int, int, int]:
     """The weeks ahead of the Eltereforen, page by page.
 
-    Unlike the others this one also corrects what it brought: a group fills up
-    or is called off, and the calendar is the only page that says so.
+    Unlike the others this one also corrects what it brought: a group fills up,
+    moves or is called off, and the calendar is the only page that says so.
     """
     today = datetime.now(ZoneInfo("Europe/Luxembourg")).date()
     until, deadline = eltereforum.horizon(today), _fetch_deadline()
     known = {doc["external_id"]: doc async for doc in db.events.find(
-        {"source_id": source["id"]}, {"_id": 0, "external_id": 1, "title": 1, "time": 1, "start_date": 1, "status": 1})}
-    inserted = skipped = blocked = pages = 0
+        {"source_id": source["id"]}, {"_id": 0, "external_id": 1, "start_date": 1, "status": 1, "as_read": 1, "not_listed": 1})}
+    inserted = skipped = blocked = 0
     seen: set = set()
+    told: set = set()
     complete = False
     for number in range(1, eltereforum.MAX_PAGES + 1):
-        if _out_of_time(deadline, source.get("name", ""), pages):
+        if _out_of_time(deadline, source.get("name", ""), number - 1):
             break
         found = eltereforum.activities(await _fetch_text(eltereforum.page_url(number)))
-        pages += 1
         if not found:
-            # The first page empty is a page that changed; a later one the end.
-            complete = number > 1
+            # The calendar reaches to summer: an empty page before the weeks
+            # ahead are read is a changed or broken page, not its end.
+            logger.warning("Source %s: page %d carries no meetings", source.get("name"), number)
             break
+        # Everything the page lists, whether it can be read or is taken or not.
+        seen |= {eltereforum.date_url(d["id"]) for a in found for d in a.get("dates") or []}
         for meeting in [m for activity in found for m in eltereforum.meetings(activity)]:
-            seen.add(meeting.url)
             if not today.isoformat() <= meeting.day <= until:
                 continue
-            title = _default_localized(meeting.title)
-            now_is = {"title": title, "time": meeting.time, "start_date": meeting.day,
-                      "status": "cancelled" if meeting.cancelled else ""}
+            # Entered twice, once as a walk in winter and once in autumn.
+            same = (meeting.day, meeting.time, meeting.venue, meeting.text)
             old = known.get(meeting.url)
-            if old:
+            if old is None and same in told:
                 skipped += 1
-                changed = {k: v for k, v in now_is.items() if (old.get(k) or "") != v}
-                if changed:
-                    await db.events.update_one({"source_id": source["id"], "external_id": meeting.url},
-                                               {"$set": {**changed, "updated_at": _now_iso()}})
                 continue
-            doc = _meeting_doc(source, meeting) if not meeting.cancelled else None
-            if doc is None:
+            told.add(same)
+            doc = _meeting_doc(source, meeting)
+            if doc is None or (old is None and doc["status"]):
                 blocked += 1
                 continue
-            await db.events.insert_one(doc)
-            known[meeting.url] = {**doc}
-            inserted += 1
-        last = max((d["startsAt"][:10] for a in found for d in a.get("dates") or []), default="")
-        if last > until:
+            if old is None:
+                await db.events.insert_one(doc)
+                inserted += 1
+                continue
+            skipped += 1
+            last_word = old.get("as_read") or {}
+            changed = {k: v for k, v in doc["as_read"].items() if last_word.get(k) != v}
+            if old.get("status") == "gone":
+                changed["status"] = doc["status"]
+            if changed or old.get("not_listed"):
+                await db.events.update_one({"source_id": source["id"], "external_id": meeting.url}, {"$set": {
+                    **changed, "as_read": doc["as_read"], "not_listed": False, "updated_at": _now_iso()}})
+        if max((min(d["startsAt"][:10] for d in a["dates"]) for a in found if a.get("dates")), default="") > until:
             complete = True
             break
     if complete:
-        # Taken off the calendar. Only after a whole reading, or half of them
-        # would vanish with every slow evening.
-        for url, old in known.items():
-            if url not in seen and today.isoformat() < old["start_date"] <= until and old.get("status") != "gone":
-                await db.events.update_one({"source_id": source["id"], "external_id": url},
-                                           {"$set": {"status": "gone", "updated_at": _now_iso()}})
+        await _take_off_the_calendar(source, db, known, seen, today.isoformat(), until)
     return inserted, skipped, blocked
+
+
+async def _take_off_the_calendar(source: Dict[str, Any], db, known: Dict[str, Any], seen: set, today: str, until: str) -> None:
+    """Hide what the calendar no longer lists, the second time it is missing.
+
+    While the pages are read one can slip from the next to the last. And when
+    half of them are missing at once, it is the page that changed.
+    """
+    ahead = {url: doc for url, doc in known.items() if today < doc["start_date"] <= until and doc.get("status") != "gone"}
+    missing = [url for url in ahead if url not in seen]
+    if len(missing) >= 4 and len(missing) * 2 > len(ahead):
+        logger.warning("Source %s: %d of %d meetings missing at once, left as they are", source.get("name"), len(missing), len(ahead))
+        return
+    for url in missing:
+        new = {"status": "gone"} if ahead[url].get("not_listed") else {"not_listed": True}
+        await db.events.update_one({"source_id": source["id"], "external_id": url}, {"$set": {**new, "updated_at": _now_iso()}})
 
 
 def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting") -> Optional[Dict[str, Any]]:
@@ -1587,10 +1613,15 @@ def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting") -> Opti
     )
     if doc is None:
         return None
-    if meeting.lat and meeting.lng:
+    if "Treffpunkt" in meeting.text:
+        # They meet at the upper end of the lift, and the address is the lower one.
+        doc.update(geocode_precision="locality", geocode_source="eltereforum.lu", venue_address="")
+    elif meeting.lat and meeting.lng:
         doc.update(geocode_precision="address", geocode_source="eltereforum.lu")
     if meeting.ages:
         doc.update(age_min=meeting.ages[0], age_max=meeting.ages[1], age_source="event")
+    doc["status"] = "cancelled" if meeting.cancelled else ""
+    doc["as_read"] = {fact: doc[fact] for fact in _MEETING_FACTS}
     return doc
 
 

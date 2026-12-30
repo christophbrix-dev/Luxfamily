@@ -10,12 +10,15 @@ Pure functions, no network: the importer fetches, this reads.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
+
+logger = logging.getLogger("lux-backend.importers")
 
 PAGE = "https://eltereforum.lu/de/notre-agenda"
 # "Treffen und Aktivitäten". The other categories are courses and talks for
@@ -30,7 +33,7 @@ _ACTIVITY = re.compile(r'\{"id":"[0-9a-f-]{36}","slug":"EF-')
 _AGES = {"pregnancy-1": (0, 1), "1-4": (1, 4), "4-12": (4, 12), "12-18": (12, 18)}
 # Among the meetings, those for the parents alone.
 _WITHOUT_CHILDREN = re.compile(
-    r"schwangerschaft|nach der geburt|berufsleben|jugendlichen|alleinerziehend|gelassene eltern|zukünftige eltern|austauschkreis|beikost", re.I)
+    r"schwangerschaft|berufsleben|jugendlichen|alleinerziehend|gelassene eltern|austauschkreis|beikost", re.I)
 _LANGUAGES = {"lb": "LU", "fr": "FR", "de": "DE", "en": "EN", "pt": "PT"}
 _LUXEMBOURG = ZoneInfo("Europe/Luxembourg")
 
@@ -54,6 +57,19 @@ class Meeting(NamedTuple):
 
 def page_url(number: int) -> str:
     return f"{PAGE}?categories={MEETINGS}" + (f"&page={number}" if number > 1 else "")
+
+
+def date_url(date_id: str) -> str:
+    return f"{PAGE}?activity-date={date_id}"
+
+
+def _called_off(status: Any) -> bool:
+    """Only by a word for it. Of 81 dates all said "scheduled"; a word we do not
+    know, or none after a change to the page, must not call everything off."""
+    word = str(status or "").lower()
+    if word not in ("", "scheduled") and "cancel" not in word:
+        logger.warning("eltereforum.lu: a status we do not know: %s", word[:40])
+    return "cancel" in word
 
 
 def activities(html: str) -> List[Dict[str, Any]]:
@@ -127,14 +143,14 @@ def meetings(activity: Dict[str, Any]) -> List[Meeting]:
         place = own if isinstance(own, dict) else activity.get("location") or {}
         coords = place.get("coords") or {}
         out.append(Meeting(
-            id=when["id"], url=f"{PAGE}?activity-date={when['id']}",
+            id=when["id"], url=date_url(when["id"]),
             title=_title(activity, bool(when.get("isFull"))), text=_text(activity) + (f"\nTreffpunkt: {_plain(own)}" if isinstance(own, str) and own.strip() not in ("", (place.get("name") or "").strip()) else ""),
             day=starts.date().isoformat(), time=f"{starts:%H:%M} - {ends:%H:%M}",
             ages=_ages(activity), free=activity.get("pricing") == "free",
             venue=(place.get("name") or "").strip(),
             address=", ".join(filter(None, (place.get("street"), " ".join(filter(None, (place.get("postalCode"), place.get("city"))))))),
             city=(place.get("city") or "").strip(), lat=coords.get("lat"), lng=coords.get("lng"),
-            cancelled=when.get("status") != "scheduled",
+            cancelled=_called_off(when.get("status")),
         ))
     return out
 

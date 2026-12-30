@@ -236,7 +236,7 @@ FIELDS = {f: 1 for f in ("id", "title", "start_date", "end_date", "time", "statu
 
 
 def _current(today: str) -> Dict[str, Any]:
-    # Not the Eltereforen: their importer reads the whole calendar and corrects it.
+    # Not the Eltereforen: their importer reads the weeks ahead and corrects them.
     return {"published": True, "external_id": {"$not": re.compile(r"^https://eltereforum\.lu/")}, "$or": [{"start_date": {"$gte": today}}, {"end_date": {"$gte": today}}]}
 
 
