@@ -69,7 +69,7 @@ SIGNALS: Dict[str, str] = {
         # Carnival. "Fuesbal" is a ball; football is "Futtball".
         r"karneval|carnaval|kavalkad|\bfues(?!t)|fasbal|bue?rgbrennen|buergchilli|brandons|"
         r"\bbal\b|\b(?!cannibal|global|verbal|tribal|handbal)\w{4,}bal\b|dansant|party\b|clubbing|apr[èe]s[- ]ski|gaudi\b|"
-        r"silvester\b|sylvestre|neijoer\w*(?:p[aä]tt|apero|wäipatt)|xmas|advent|"
+        r"silvester\b|weihnachtsdorf|chr[ëe]schtduerf|sylvestre|neijoer\w*(?:p[aä]tt|apero|wäipatt)|xmas|advent|"
         r"trakt[eo]r\w* ?tour|nationalfeierdag|chasse aux (?:oe|œ)ufs|liichtmess"
     ),
     "Animals": (
@@ -81,7 +81,7 @@ SIGNALS: Dict[str, str] = {
         r"plage\b|strand\b|kayak|kanu|cano[eë]|stand[- ]?up[- ]?paddle|pedalo"
     ),
     "Nature": (
-        r"wanderung|wanderweg|randonn[ée]e|naturpad|naturlehrpfad|bësch\b|forêt|"
+        r"wanderung|\bwandern\b|wanderweg|randonn[ée]e|naturpad|naturlehrpfad|bësch\b|forêt|"
         r"jardin|gaart\b|arboretum|botanique|vogelkundlech|obstbaum|bamschn|"
         r"promenade guid[ée]e|naturschutz|trëppeltour|balade|grouss botz|"
         r"marche populaire|marche internationale|\bivv\b"
@@ -92,12 +92,13 @@ SIGNALS: Dict[str, str] = {
     ),
     "Sports": (
         r"\bsports?\b|sportiv|kampfsport|tournoi|turnier|badminton|\bbbc\b|zumba|\bdarts\b|"
-        r"\w*lauf\b|\w{4,}laf\b|marathon|yoga|qigong|\bivv\b|marche populaire|"
+        r"(?<!freien )\b(?!(?:kreis|ver|ab)lauf\b)\w*lauf\b|\b(?!kreesl)\w{4,}laf\b|(?<!hall de )(?<!salle de )gymnasti|pilates|stretching|aerobic|cornhole|"
+        r"marathon|yoga|qigong|\bivv\b|marche populaire|"
         r"marche internationale|futtball|foussball|fußball|\bfootball|handball|v[ée]lo\b"
     ),
     "Theatre": (
         r"theater|th[ée][âa]tre|kabaret|cabaret|spectacle|spektakel|comedy|sketch|"
-        r"\bkino|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|"
+        r"\bkino(?!stars?\b)|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|"
         r"lac des cygnes|casse-noisette|nutcracker|nussknacker"
     ),
     "Music": (

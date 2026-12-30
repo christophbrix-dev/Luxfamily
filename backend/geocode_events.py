@@ -30,7 +30,7 @@ from typing import Dict, Optional, Tuple
 from dotenv import load_dotenv
 from pymongo import MongoClient
 
-from event_places import ZIP, fold, street_queries
+from event_places import ZIP, fold, hall_address, street_queries, village_point
 from geo import haversine_km
 from geocoders import DEFAULT_COUNTRY, GeoResult, geocoder_for
 from town_names import is_commune
@@ -177,7 +177,8 @@ def believable(query: str, hit: GeoResult, centre: Optional[GeoResult]) -> bool:
 
 def resolve_venue(db, ev: dict, cache: Dict[str, Optional[dict]]) -> Optional[GeoResult]:
     """The building the source names, or None when it cannot be found."""
-    name, address = ev.get("venue") or "", ev.get("venue_address") or ""
+    name = ev.get("venue") or ""
+    address = ev.get("venue_address") or hall_address(name)
     if not (name or address):
         return None
     town = clean_town(ev)
@@ -191,6 +192,12 @@ def resolve_venue(db, ev: dict, cache: Dict[str, Optional[dict]]) -> Optional[Ge
 
     # No street, or none the service knows: perhaps the building is on our map.
     return lookup_local_place(db, name, town) if name else None
+
+
+def venue_village(ev: dict) -> Optional[GeoResult]:
+    """At least the village: "Centre Culturel Lieler" is not in Clervaux."""
+    point = village_point(ev.get("venue") or "", clean_town(ev))
+    return GeoResult(*point, "locality", "villages", ev["venue"]) if point else None
 
 
 def build_address_query(ev: dict) -> str:
@@ -266,6 +273,10 @@ def resolve(db, ev: dict, cache: Dict[str, Optional[dict]]) -> GeoResult:
     local = lookup_local_place(db, name, town)
     if local:
         return local
+
+    village = venue_village(ev)
+    if village:
+        return village
 
     country = (ev.get("country") or DEFAULT_COUNTRY).upper()
     geocoder = geocoder_for(country)

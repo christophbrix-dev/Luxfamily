@@ -166,6 +166,58 @@ PAGE = ('<div class="mec-wrap"></div><script type="application/ld+json">{"@conte
         '{"@type":"Place","name":"Salle des Fêtes Holzem","address":"5, route de Garnich, L-8277 Holzem"}}</script>')
 
 
+class TestTheVillageBehindTheHall:
+    """27 of the first 48 events of Wiltz and Clervaux stood in the wrong village."""
+
+    def clervaux(self, venue):
+        return event(town="Clervaux", canton="Clervaux", venue=venue)
+
+    def test_a_hall_known_by_name_is_asked_for_by_its_address(self, db, service):
+        stub = service(answers={"1, Driicht, 9764 Marnach": answer("1, Driicht 9764 Marnach", 50.0541, 6.0619)})
+        hit = geo.resolve_venue(db, self.clervaux("Cube 521"), {})
+        assert (hit.lat, hit.precision) == (50.0541, "address") and len(stub.asked) == 1
+
+    def test_the_hall_says_the_village_when_the_service_is_down(self, db, service):
+        service(down=True)
+        hit = geo.resolve(db, self.clervaux("Club Haus op der Heed"), {})
+        assert (round(hit.lat, 2), hit.precision) == (50.1, "locality")
+
+    @pytest.mark.parametrize("venue, town, lat", [
+        ("Parking Centre Culturel Lieler", "Clervaux", 50.1244),
+        ("Eltereforum Marnach", "Clervaux", 50.0539),
+        ("Kiirch zu Eeschwëller", "Wiltz", 49.9940),
+        ("Am Pëtz zu Wegdichen", "Wiltz", 49.9728),
+        ('Hall polyvalent "Am Pëtz" à Weidingen', "Wiltz", 49.9728),
+    ])
+    def test_named_after_its_village(self, db, service, venue, town, lat):
+        service()
+        assert geo.resolve(db, event(town=town, venue=venue), {}).lat == lat
+
+    @pytest.mark.parametrize("venue, town", [
+        ("Pavillon Clervaux", "Clervaux"), ("Restaurant Reiff", "Clervaux"), ("", "Clervaux"),
+        ("Restaurant X, 12, route de Marnach", "Clervaux"), ("Schlass Clervaux (Chorale Marnach)", "Clervaux"),
+        ("Harmonie Eschweiler, Schlass Wiltz", "Wiltz"), ("Galerie Röder", "Clervaux"),
+        # Another Marnach is not ours to place.
+        ("Salle Marnach", "Mamer"),
+    ])
+    def test_nothing_said_is_nothing(self, venue, town):
+        assert geo.venue_village(event(town=town, venue=venue)) is None
+
+    def test_a_place_named_in_the_title_is_closer_than_its_village(self, db, service):
+        service()
+        db.places.insert_one({"name": "Robbesscheier", "commune": "Clervaux", "lat": 50.0328, "lng": 6.0382})
+        hit = geo.resolve(db, {**self.clervaux("Munshausen"), "title": {"de": "Robbesscheier — Kutschfahrt"}}, {})
+        assert (hit.lat, hit.precision) == (50.0328, "address")
+
+    @pytest.mark.parametrize("down", [True, False])
+    def test_the_repair_never_trades_a_door_for_a_village(self, db, service, down):
+        service(down=down)
+        door = {**self.clervaux("Cube 521"), "geocode_source": "geoportail.lu", "lat": 50.0541, "lng": 6.0619}
+        assert fix.build_plan(db, [door], {}, Counter()) == []
+        (_, new), = fix.build_plan(db, [{**door, "geocode_precision": "locality", "lat": 50.056, "lng": 6.027}], {}, Counter())
+        assert new["lat"] == 50.0539
+
+
 class TestTheRepair:
     def plan(self, db, docs, page=PAGE):
         read = []

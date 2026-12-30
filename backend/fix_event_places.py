@@ -43,7 +43,7 @@ from event_places import Venue, declared_venue
 from event_times import uses_mec
 from fix_event_times import PLAN_MAX_AGE_SECONDS, apply_plan
 from geo import haversine_km
-from geocode_events import clean_town, commune_centre, resolve, resolve_venue
+from geocode_events import clean_town, commune_centre, resolve, resolve_venue, venue_village
 from geocoders import DEFAULT_COUNTRY, geocoder_for
 from importers import _extract_jsonld_events
 from town_names import is_commune
@@ -110,6 +110,9 @@ def point_change(db, doc: dict, cache: dict) -> Optional[dict]:
     if hit is None and never_was_exact(doc):
         hit = commune_centre(db, clean_town(doc)) if down else resolve(
             db, {**doc, "venue": "", "venue_address": ""}, cache)
+    if hit is None and doc.get("geocode_precision") not in ("address", "street"):
+        # Never in place of a door that was found before.
+        hit = venue_village(doc)
     if hit is None:
         return None
     if (hit.precision == doc.get("geocode_precision")

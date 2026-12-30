@@ -166,7 +166,7 @@ def read_agenda_page(html: str, link: AgendaLink) -> Optional[AgendaPage]:
         # The file in the page is the blurred preview; <source> has the real one.
         frame = picture.find_parent("picture")
         large = [s.get("data-srcset") or s.get("srcset") or "" for s in frame.find_all("source")] if frame else []
-        image = next((s for s in reversed(large) if s.endswith(".jpg")), "")
+        image = next((s for s in reversed(large) if s.lower().endswith((".jpg", ".jpeg", ".png"))), "")
 
     return AgendaPage(
         title=title, text=text, end_date=_last_day(facts["when"], link.day),
