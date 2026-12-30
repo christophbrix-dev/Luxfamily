@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Lang } from "@/src/data/places";
+import { foldSeries, soldOut } from "@/src/utils/eventLists";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { MONTHS } from "@/src/i18n/dates";
@@ -175,9 +176,12 @@ export default function EventsTab() {
     return rankForProfile(filtered, userProfile, todayIso());
   }, [filtered, userProfile, personalizationOn]);
 
+  const series = useMemo(() => foldSeries(others), [others]);
+  const laterOf = useMemo(() => new Map(series.map((s) => [s.event.id, s.later])), [series]);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const groups = useMemo(
-    () => groupEvents(others, lang, t("alwaysOpen", lang)),
-    [others, lang],
+    () => groupEvents(series.map((s) => s.event), lang, t("alwaysOpen", lang)),
+    [series, lang],
   );
   // A radius is counted only when it is actually in effect: without a position
   // it narrows nothing, and a badge that counts it would be claiming otherwise.
@@ -327,9 +331,11 @@ export default function EventsTab() {
             <View key={g.label} style={styles.group}>
               <Text style={styles.groupLabel}>{g.label.toUpperCase()}</Text>
               <View style={styles.groupItems}>
-                {g.items.map((ev) => (
+                {g.items.flatMap((ev) => [ev, ...(opened.has(ev.id) ? laterOf.get(ev.id) ?? [] : [])]).map((ev) => (
                   <EventRow
                     key={ev.id}
+                    later={opened.has(ev.id) ? 0 : laterOf.get(ev.id)?.length ?? 0}
+                    onLater={() => setOpened((now) => new Set(now).add(ev.id))}
                     event={ev}
                     lang={lang}
                     onPress={() => router.push(`/event/${ev.id}`)}
@@ -348,10 +354,15 @@ function EventRow({
   event,
   lang,
   onPress,
+  later = 0,
+  onLater,
 }: {
   event: ApiEventSummary;
   lang: Lang;
   onPress: () => void;
+  /** How many more days the same thing is on. */
+  later?: number;
+  onLater?: () => void;
 }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
@@ -366,85 +377,104 @@ function EventRow({
   const monthShort = MONTHS[lang]?.[date.getMonth()]?.slice(0, 3).toUpperCase()
                     ?? date.toLocaleDateString(undefined, { month: "short" });
 
+  // The button beside the row, not in it: a screen reader takes a row as one thing.
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      onPress={onPress}
-      style={styles.row}
-      testID={`event-row-${event.id}`}
-    >
-      {venue ? (
-        <View style={[styles.dateBox, styles.venueBox]}>
-          <Ionicons name="location" size={22} color={palette.primaryDark} />
-        </View>
-      ) : (
-        <View style={styles.dateBox}>
-          <Text style={styles.dateDay}>{day}</Text>
-          <Text style={styles.dateMonth}>{monthShort}</Text>
-        </View>
-      )}
-      {event.image ? (
-        <Image source={{ uri: event.image }} style={styles.thumb} contentFit="cover" />
-      ) : (
-        <View style={[styles.thumb, styles.thumbPlaceholder]}>
-          <Ionicons name="image-outline" size={20} color={palette.textMuted} />
-        </View>
-      )}
-      <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text style={styles.title} numberOfLines={1}>
+    <View>
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={onPress}
+        style={styles.row}
+        testID={`event-row-${event.id}`}
+      >
+        {venue ? (
+          <View style={[styles.dateBox, styles.venueBox]}>
+            <Ionicons name="location" size={22} color={palette.primaryDark} />
+          </View>
+        ) : (
+          <View style={styles.dateBox}>
+            <Text style={styles.dateDay}>{day}</Text>
+            <Text style={styles.dateMonth}>{monthShort}</Text>
+          </View>
+        )}
+        {event.image ? (
+          <Image source={{ uri: event.image }} style={styles.thumb} contentFit="cover" />
+        ) : (
+          <View style={[styles.thumb, styles.thumbPlaceholder]}>
+            <Ionicons name="image-outline" size={20} color={palette.textMuted} />
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title} numberOfLines={2}>
             {pickLang(event.title, lang) ?? event.title.en}
           </Text>
-          {event.status ? (
-            <View style={[featuredStyles.badge, featuredStyles.calledOff]} testID={`event-status-${event.id}`}>
-              <Text style={[featuredStyles.txt, { color: "#fff" }]}>{optionLabel(event.status, lang)}</Text>
-            </View>
-          ) : null}
-          {event.featured ? (
-            <View style={featuredStyles.badge}>
-              <Ionicons name="star" size={9} color="#92400E" />
-              <Text style={featuredStyles.txt}>{t("sponsored", lang)}</Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.metaRow}>
-          <Ionicons name="location-outline" size={11} color={palette.textSecondary} />
-          <Text style={styles.metaTxt} numberOfLines={1}>
-            {event.town} · {event.canton}
-          </Text>
-        </View>
-        <View style={styles.metaRow}>
-          <Ionicons name="time-outline" size={11} color={palette.textSecondary} />
-          <Text style={styles.metaTxt} numberOfLines={1}>
-            {venue ? t("alwaysOpen", lang) : (event.time || "—")}
-          </Text>
-        </View>
-        {/* Only for an entry that began before today — see dateNote.
-            "Runs until" is in the accent because it is good news and we know
-            it: the entry states an end and it has not passed. "Started" stays
-            muted, because all we know is when it began. */}
-        {note.kind !== "none" ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+            {soldOut(event.title) ? (
+              <View style={[featuredStyles.badge, featuredStyles.calledOff]} testID={`event-soldout-${event.id}`}>
+                <Text style={[featuredStyles.txt, { color: "#fff" }]}>{t("soldOut", lang)}</Text>
+              </View>
+            ) : null}
+            {event.status ? (
+              <View style={[featuredStyles.badge, featuredStyles.calledOff]} testID={`event-status-${event.id}`}>
+                <Text style={[featuredStyles.txt, { color: "#fff" }]}>{optionLabel(event.status, lang)}</Text>
+              </View>
+            ) : null}
+            {event.featured ? (
+              <View style={featuredStyles.badge}>
+                <Ionicons name="star" size={9} color="#92400E" />
+                <Text style={featuredStyles.txt}>{t("sponsored", lang)}</Text>
+              </View>
+            ) : null}
+          </View>
           <View style={styles.metaRow}>
-            <Ionicons
-              name={note.kind === "runsUntil" ? "hourglass-outline" : "play-outline"}
-              size={11}
-              color={note.kind === "runsUntil" ? palette.primaryDark : palette.textSecondary}
-            />
-            <Text
-              style={[
-                styles.metaTxt,
-                note.kind === "runsUntil" && { color: palette.primaryDark, fontWeight: "700" },
-              ]}
-              numberOfLines={1}
-            >
-              {t(note.kind === "runsUntil" ? "runsUntil" : "startedOn", lang)}{" "}
-              {shortDate(note.date, lang)}
+            <Ionicons name="location-outline" size={11} color={palette.textSecondary} />
+            <Text style={styles.metaTxt} numberOfLines={1}>
+              {event.town} · {event.canton}
             </Text>
           </View>
-        ) : null}
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
-    </TouchableOpacity>
+          <View style={styles.metaRow}>
+            <Ionicons name="time-outline" size={11} color={palette.textSecondary} />
+            <Text style={styles.metaTxt} numberOfLines={1}>
+              {venue ? t("alwaysOpen", lang) : (event.time || t("timeNotStated", lang))}
+            </Text>
+          </View>
+          {/* Only for an entry that began before today — see dateNote.
+              "Runs until" is in the accent because it is good news and we know
+              it: the entry states an end and it has not passed. "Started" stays
+              muted, because all we know is when it began. */}
+          {note.kind !== "none" ? (
+            <View style={styles.metaRow}>
+              <Ionicons
+                name={note.kind === "runsUntil" ? "hourglass-outline" : "play-outline"}
+                size={11}
+                color={note.kind === "runsUntil" ? palette.primaryDark : palette.textSecondary}
+              />
+              <Text
+                style={[
+                  styles.metaTxt,
+                  note.kind === "runsUntil" && { color: palette.primaryDark, fontWeight: "700" },
+                ]}
+                numberOfLines={1}
+              >
+                {t(note.kind === "runsUntil" ? "runsUntil" : "startedOn", lang)}{" "}
+                {shortDate(note.date, lang)}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
+      </TouchableOpacity>
+      {later > 0 ? (
+        <TouchableOpacity
+          onPress={onLater}
+          hitSlop={8}
+          style={styles.laterBtn}
+          accessibilityRole="button"
+          testID={`event-later-${event.id}`}
+        >
+          <Text style={styles.laterTxt}>{t(later === 1 ? "oneMoreDate" : "moreDates", lang).replace("{n}", String(later))}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
   );
 }
 
@@ -459,7 +489,7 @@ const featuredStyles = StyleSheet.create({
     backgroundColor: "#FEF3C7",
   },
   calledOff: { backgroundColor: "#B91C1C" },
-  txt: { fontSize: 9, fontWeight: "800", color: "#92400E", letterSpacing: 0.4 },
+  txt: { fontSize: 11, fontWeight: "800", color: "#92400E", letterSpacing: 0.4 },
 });
 
 function FilterChip({
@@ -560,8 +590,10 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center",
   },
   title: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
+  laterBtn: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 16 },
+  laterTxt: { fontSize: 13, fontWeight: "700", color: palette.primaryDark },
   metaRow: { flexDirection: "row", gap: 4, alignItems: "center", marginTop: 2 },
-  metaTxt: { fontSize: 11, color: palette.textSecondary },
+  metaTxt: { fontSize: 12, color: palette.textSecondary },
   chipsRow: {
     paddingHorizontal: 20,
     paddingBottom: 12,

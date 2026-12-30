@@ -93,12 +93,25 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return said[0] == said[1] or min(map(len, said)) < _SAYS_SOMETHING
 
 
+_FULL = r"(?:ausgebucht|ausverkauft|ausverkaaft|complet|fully booked|sold[ -]?out)"
+# Set apart: in brackets, in capitals, or behind a dash. "Petit-déjeuner complet"
+# is a breakfast. The app reads titles the same way, see eventLists.ts.
+_SOLD_OUT = re.compile(
+    rf"\((?:[^)]*\s)?(?i:{_FULL})(?:\s[^)]*)?\)|\b(?:AUSGEBUCHT|AUSVERKAUFT|AUSVERKAAFT|COMPLET|FULLY BOOKED|SOLD[ -]?OUT)\b"
+    rf"|(?:^|[-–|:·]\s*)(?i:{_FULL})\s*(?:$|[-–|:·!])")
+
+
+def _sold_out(row: Dict[str, Any]) -> bool:
+    return any(_SOLD_OUT.search(str(v)) for v in (row.get("title") or {}).values())
+
+
 def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
     """Entries whose titles differ because the language does.
 
     Same site, day, time, end, town and picture. When one language appears
     twice there are at least two events behind the picture and no way to tell
-    which belongs to which — then none of them are folded.
+    which belongs to which — then none of them are folded. Unless the titles tell:
+    a workshop that is sold out and one that is not, each in three languages.
     """
     groups = defaultdict(list)
     for row in rows:
@@ -106,10 +119,14 @@ def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
         if lang and row.get("image"):
             groups[(site, row.get("time"), row.get("end_date"), row.get("town"),
                     row["image"])].append((lang, row))
-    return [
-        [row for _, row in group] for group in groups.values()
-        if len(group) > 1 and len({lang for lang, _ in group}) == len(group)
-    ]
+    out = []
+    for group in groups.values():
+        apart = [[(lang, row) for lang, row in group if _sold_out(row) is full] for full in (False, True)]
+        # One page of three may be the only one that says "sold out" yet.
+        for part in ([group] if len({lang for lang, _ in group}) == len(group) else apart):
+            if len(part) > 1 and len({lang for lang, _ in part}) == len(part):
+                out.append([row for _, row in part])
+    return out
 
 
 def _quality(row: Dict[str, Any]) -> Tuple[Any, ...]:

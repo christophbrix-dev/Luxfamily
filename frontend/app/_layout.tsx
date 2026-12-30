@@ -1,4 +1,4 @@
-import { Stack, useRouter, useSegments } from "expo-router";
+import { type Href, Stack, usePathname, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AppProvider, useApp } from "@/src/contexts/AppContext";
+import { rememberLink } from "@/src/utils/pendingLink";
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 
 // Keep the native splash visible from cold start until icon fonts register.
@@ -23,6 +24,7 @@ function OnboardingGate() {
   const { ready, hasOnboarded, user, langPicked } = useApp();
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!ready) return;
@@ -31,6 +33,7 @@ function OnboardingGate() {
     // don't loop, and skips deep-linked routes if the user is already inside
     // the tabs (which shouldn't happen on a truly fresh install).
     if (!langPicked && currentTop !== "pick-language") {
+      if (pathname.startsWith("/event/")) rememberLink(pathname as Href);
       router.replace("/pick-language");
       return;
     }
@@ -43,9 +46,10 @@ function OnboardingGate() {
       currentTop !== "login" &&
       currentTop !== "pick-language"
     ) {
+      if (pathname.startsWith("/event/")) rememberLink(pathname as Href);
       router.replace("/onboarding");
     }
-  }, [ready, hasOnboarded, user, langPicked, segments, router]);
+  }, [ready, hasOnboarded, user, langPicked, segments, pathname, router]);
 
   return null;
 }

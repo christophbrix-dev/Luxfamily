@@ -81,7 +81,7 @@ check("the view is state, not only a ref",
   /const \[view, setView\] = useState<MapView \| null>\(null\)/.test(screen), true);
 check("and it is set when the map moves", /setView\(view\);/.test(screen), true);
 check("the filter recomputes when the view changes",
-  /\[events, narrowed, canton, groups, query, lang, view\]/.test(screen), true);
+  /\[events, narrowed, canton, groups, query, lang, view, filters\.age\]/.test(screen), true);
 check("the count says when it is following the map", /t\("inThisView", lang\)/.test(screen), true);
 
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
@@ -185,7 +185,7 @@ check("and that place is the near-me button",
   /const onNearMe = useCallback\(async \(\) => \{(?:(?!\n {2}\},)[\s\S])*requestLocation\(\)/.test(screen), true);
 check("a radius is not cut down to the view either",
   /const narrowed = [^;]*radiusFrom !== null;/.test(screen), true);
-check("a known town does not reload the calendar", /\}, \[filters, radiusFrom\]\);/.test(screen), true);
+check("a known town does not reload the calendar", /\}, \[category, date, distance, radiusFrom\]\);/.test(screen), true);
 
 console.log(failures === 0
   ? "  test-viewport: all checks passed"

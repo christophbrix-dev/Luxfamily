@@ -1,19 +1,19 @@
 /**
- * "Wat brauch Dir haut?" — four doors on the start page.
+ * "Wat brauchs du haut?" — four doors on the start page.
  *
  * Parents do not think "category: culture". They think "it is raining, where
  * do we go now?". What the sky is doing decides which door comes first.
  */
-import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { listOrder, PICK_SIGNS, type PickList } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
+import { useWeather } from "@/src/hooks/useWeather";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii } from "@/src/theme";
-import { fetchLuxembourgWeather } from "@/src/utils/weather";
 
 export const PICK_LABELS: Record<PickList, string> = {
   rain: "pickRain", sun: "pickSun", wheelchair: "wheelchair", calm: "pickCalm",
@@ -24,27 +24,15 @@ export function PickTiles() {
   const styles = useMemo(() => makeStyles(palette), [palette]);
   const router = useRouter();
   const { lang } = useApp();
+  const { snap } = useWeather();
   // Undefined while the forecast is on its way: the doors must not change
-  // places under a thumb that is already coming down.
-  const [code, setCode] = useState<number | null | undefined>(undefined);
-
-  // On every visit to the start page, not only the first: it may have started
-  // to rain since breakfast. The answer is kept for ten minutes.
-  useFocusEffect(useCallback(() => {
-    let alive = true;
-    fetchLuxembourgWeather().then((now) => {
-      if (alive) setCode(now?.weatherCode ?? null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []));
-
-  // But nobody waits long for a forecast.
+  // places under a thumb that is already coming down. But nobody waits long.
+  const [late, setLate] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setCode((now) => (now === undefined ? null : now)), 1500);
+    const timer = setTimeout(() => setLate(true), 1500);
     return () => clearTimeout(timer);
   }, []);
+  const code = snap === undefined && !late ? undefined : snap?.weatherCode ?? null;
 
   return (
     <View style={styles.wrap}>

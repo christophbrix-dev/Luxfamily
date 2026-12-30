@@ -142,7 +142,6 @@ check("the predicate was found at all", start > 0 && predicate.length > 40, true
 
 for (const [what, pattern] of [
   ["category", /filters\.category/],
-  ["age", /filters\.age/],
   ["type", /filters\.type/],
   ["the family-needs switches", /filters\.(wheelchair|sensoryFriendly|freeParking)/],
 ]) {
@@ -150,8 +149,11 @@ for (const [what, pattern] of [
 }
 check("but it still applies the canton, because the pill counts need it",
   /canton && e\.canton !== canton/.test(predicate), true);
-check("and the search box, which would cost a request per keystroke",
-  /hay\.includes\(q\)/.test(predicate), true);
+// The server answers one span of ages; a family with a three- and a nine-year-old
+// asks for two. So the app asks for every age and sieves here, both or neither.
+check("ages are sieved in the app", /suitsAges\(e, filters\.age\)/.test(predicate), true);
+check("and no longer asked of the server", /ageWindow/.test(explore), false);
+check("the search box too, which would cost a request per keystroke", /found\(e, query/.test(predicate), true);
 
 // No upcoming event said whether it is indoors (December 2026), so a chip for it can only empty the list.
 check("the sheet does not offer indoor/outdoor",
@@ -181,7 +183,7 @@ for (const [screen, file] of [
     /radiusWindow\(\s*(filters\.)?distance\s*,\s*coords\s*\)/.test(src)
       // Explore passes it under a name that is null while no radius is set.
       || (/const radiusFrom = filters\.distance !== "Anywhere" \? coords : null;/.test(src)
-        && /radiusWindow\(filters\.distance, radiusFrom\)/.test(src)), true);
+        && /radiusWindow\((?:filters\.)?distance, radiusFrom\)/.test(src)), true);
 
   // A badge counting a radius that narrows nothing is the date-chip bug again.
   check(`${screen} counts a radius only when a position exists`,

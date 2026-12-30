@@ -34,6 +34,8 @@ export type KidsAges = readonly (readonly [number, number])[] | null;
 /** How close a canton is to home: 3 the reader's own, 1 next to it, 0 unknown. */
 export type Nearness = (canton: string) => number;
 
+const EVENING = /^(19|2\d):/;
+
 const TEEN = 15;
 
 /** The answers from the onboarding: "0-3", "4-8", "9-14", "15+". */
@@ -121,7 +123,7 @@ function kidsBonus(p: Pickable, ages: KidsAges): number {
 
 /** With small children the evening is over before a play at eight begins. */
 function tooLate(p: Pickable, ages: KidsAges): boolean {
-  return Boolean(ages?.some(([from]) => from < 9)) && /^(19|2\d):/.test(p.time ?? "");
+  return Boolean(ages?.some(([from]) => from < 9)) && EVENING.test(p.time ?? "");
 }
 
 function score(
@@ -159,6 +161,8 @@ export function homePicks<T extends Pickable>(
   };
   return all
     .filter((p) => !p.status && within(p, ...span))
+    // "Spillowend" from seven to half past ten is a games night for grown-ups.
+    .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages))
     .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
     .map((p) => ({ p, s: score(p, today, photo, ages, nearness) }))
