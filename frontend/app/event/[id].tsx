@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MapPreview } from "@/src/components/MapPreview";
+import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut, writtenIn } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
@@ -235,6 +236,8 @@ export default function EventDetail() {
           {shared === "copied" || shared === "failed" ? (
             <Text style={styles.locTxt} testID="event-shared">{t(shared === "copied" ? "copied" : "shareFailed", lang)}</Text>
           ) : null}
+
+          {over ? null : <EssentialsCard title={ev.title.de || ev.title.en} text={text} lang={lang} />}
 
           <View style={styles.statsGrid}>
             <Stat

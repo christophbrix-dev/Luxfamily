@@ -11,7 +11,7 @@
     "web": "expo start --web",
     "lint": "eslint app src --ext .ts,.tsx --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "check": "yarn typecheck && yarn lint && yarn test-hours && yarn test-photo && yarn test-api-errors && yarn test-confirm && yarn test-event-query && yarn test-map-honesty && yarn test-open-maps && yarn test-contrast && yarn test-event-dates && yarn test-viewport && yarn test-event-groups && yarn test-detail-routes && yarn test-place-precision && yarn test-one-door && yarn test-only-known && yarn test-portuguese && yarn test-picks && yarn test-home-picks",
+    "check": "yarn typecheck && yarn lint && yarn test-hours && yarn test-photo && yarn test-api-errors && yarn test-confirm && yarn test-event-query && yarn test-map-honesty && yarn test-open-maps && yarn test-contrast && yarn test-event-dates && yarn test-viewport && yarn test-event-groups && yarn test-detail-routes && yarn test-place-precision && yarn test-one-door && yarn test-only-known && yarn test-essentials && yarn test-portuguese && yarn test-picks && yarn test-home-picks",
     "test-picks": "node --experimental-strip-types --no-warnings scripts/test-picks.mjs",
     "test-portuguese": "node --experimental-strip-types --no-warnings scripts/test-portuguese.mjs",
     "lb-coverage": "node scripts/lb-coverage.mjs",
@@ -29,6 +29,7 @@
     "test-detail-routes": "node --experimental-strip-types --no-warnings scripts/test-detail-routes.mjs",
     "test-place-precision": "node --experimental-strip-types --no-warnings scripts/test-place-precision.mjs",
     "test-one-door": "node --experimental-strip-types --no-warnings scripts/test-one-door.mjs",
+    "test-essentials": "node --experimental-strip-types --no-warnings scripts/test-essentials.mjs",
     "test-only-known": "node --experimental-strip-types --no-warnings scripts/test-only-known.mjs",
     "test-home-picks": "node --experimental-strip-types --no-warnings scripts/test-home-picks.mjs"
   },
