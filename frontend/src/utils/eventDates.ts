@@ -96,6 +96,56 @@ export function whenLabel(
   return begins ? `${label} · ${begins}` : label;
 }
 
+const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/;
+const ONLY_BEGINS = /^(\d{1,2}):(\d{2})$/;
+
+type Timed = DatedEntry & { time?: string };
+
+const nextDay = (iso: IsoDate) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const minutes = (h: string, m: string) => Number(h) * 60 + Number(m);
+const clockOf = (now: Date) => now.getHours() * 60 + now.getMinutes();
+
+/** From when to when, in minutes; `night` when it ends after midnight. */
+function range(time: string | undefined): { from: number; to: number; night: boolean } | null {
+  const m = RANGE.exec((time ?? "").trim());
+  if (!m) return null;
+  const from = minutes(m[1], m[2]), to = minutes(m[3], m[4]);
+  return { from, to, night: to <= from };
+}
+
+/**
+ * The last day it can be gone to. A New Year's party "21:00 - 03:00" from the
+ * 31st to the 1st is one night, not something still on the next afternoon.
+ */
+export function lastDay(entry: Timed): IsoDate | null {
+  if (!entry.end_date) return null;
+  return range(entry.time)?.night && entry.end_date === nextDay(entry.start_date) ? entry.start_date : entry.end_date;
+}
+
+/** It is over. Only where that is known: without a stated end nothing is claimed. */
+export function isOver(entry: Timed, now: Date): boolean {
+  const today = todayIso(now);
+  if (!entry.end_date && entry.start_date < today) return false;
+  const last = lastDay(entry) ?? entry.start_date;
+  const hours = range(entry.time);
+  const ends = hours?.night ? nextDay(last) : last;
+  return ends < today || (ends === today && hours !== null && hours.to <= clockOf(now));
+}
+
+/**
+ * Too late to suggest for today; it may well be open again tomorrow. Of one day
+ * without a stated end, two hours after it began: it may still be on, but nobody
+ * should set out for it on our advice.
+ */
+export function tooLateToday(entry: Timed, now: Date): boolean {
+  const hours = range(entry.time);
+  if (hours) return isOver(entry, now) || (!hours.night && hours.to <= clockOf(now));
+  const begins = ONLY_BEGINS.exec((entry.time ?? "").trim());
+  const last = lastDay(entry);
+  if (!begins || (last && last !== entry.start_date)) return false;
+  return minutes(begins[1], begins[2]) + 120 <= clockOf(now);
+}
+
 /**
  * Today's date in the reader's own calendar, as YYYY-MM-DD.
  *

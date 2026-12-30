@@ -26,6 +26,10 @@ export function weekendSpan(today: string): Span {
   return { from: saturday, to: plusDays(saturday, 1) };
 }
 
+export function tomorrowSpan(today: string): Span {
+  return { from: plusDays(today, 1), to: plusDays(today, 1) };
+}
+
 export function weekSpan(today: string): Span {
   return { from: today, to: plusDays(today, 6) };
 }

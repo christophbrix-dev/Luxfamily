@@ -116,7 +116,7 @@ export const CATEGORIES = [
 
 /** The same groups the onboarding asks for; several may be ticked. */
 export const AGE_OPTIONS = ["0-3", "4-8", "9-14", "15+"] as const;
-export const DATE_OPTIONS = ["Today", "This weekend", "Next 7 days", "Anytime"] as const;
+export const DATE_OPTIONS = ["Today", "Tomorrow", "This weekend", "Next 7 days", "Anytime"] as const;
 
 // How far from the user the list may reach. "Anywhere" is the default, because
 // the app has to work for somebody who has not shared a position and for

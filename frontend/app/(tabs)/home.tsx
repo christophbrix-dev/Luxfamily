@@ -13,7 +13,8 @@ import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
-import { todayIso } from "@/src/utils/eventDates";
+import { isOver, todayIso, tooLateToday } from "@/src/utils/eventDates";
+import { useNow } from "@/src/hooks/useNow";
 import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom } from "@/src/utils/homePicks";
 import { cantonAffinity } from "@/src/utils/cantons";
 import { soldOut } from "@/src/utils/eventLists";
@@ -43,6 +44,9 @@ function kidsLine(kids: NonNullable<KidsAges>, lang: Lang): string {
   return lang === "lb" && /^[09]/.test(ages) ? line.replace(" vu ", " vun ") : line;
 }
 
+const dated = (p: { startDate?: string; endDate?: string | null; time?: string }) =>
+  ({ start_date: p.startDate ?? "", end_date: p.endDate, time: p.time });
+
 export default function Home() {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
@@ -57,10 +61,11 @@ export default function Home() {
     [userProfile.persona, userProfile.childAgeGroups],
   );
 
+  const now = useNow();
   const featured = useMemo(
-    () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(), hasOwnPhoto, 4, ages,
-      (canton) => cantonAffinity(canton, userProfile.preferredCantons)),
-    [chip, places, ages, userProfile.preferredCantons],
+    () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(now), hasOwnPhoto, 4, ages,
+      (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(dated(p), now)),
+    [chip, places, ages, userProfile.preferredCantons, now],
   );
   // What the suggestions go by, in words: whoever sees it can correct it.
   const audience = !ages ? null
@@ -77,10 +82,10 @@ export default function Home() {
   const nearYou = useMemo(() => {
     if (!hasLocation) return [];
     return (places ?? [])
-      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages))
+      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages) && !isOver(dated(p), now))
       .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
       .slice(0, 3);
-  }, [places, hasLocation, ages]);
+  }, [places, hasLocation, ages, now]);
   const initial = (user?.name?.[0] ?? "U").toUpperCase();
 
   return (

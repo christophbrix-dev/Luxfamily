@@ -62,6 +62,12 @@ export function dateWindow(
     return { dateFrom: iso(start), dateTo: iso(start) };
   }
 
+  if (option === "Tomorrow") {
+    const next = new Date(start);
+    next.setDate(start.getDate() + 1);
+    return { dateFrom: iso(next), dateTo: iso(next) };
+  }
+
   if (option === "This weekend") {
     const day = start.getDay();              // 0 Sunday … 6 Saturday
     const saturday = new Date(start);

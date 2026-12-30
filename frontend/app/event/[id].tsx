@@ -23,7 +23,7 @@ import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { addressForMaps, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
-import { todayIso } from "@/src/utils/eventDates";
+import { isOver, todayIso } from "@/src/utils/eventDates";
 import { ageLabel } from "@/src/utils/toPlace";
 import { openMaps } from "@/src/utils/openMaps";
 import { isPrecise } from "@/src/utils/placePrecision";
@@ -100,8 +100,10 @@ export default function EventDetail() {
 
   const weather = pickLang(ev.weather_fit, lang);
   // "Great for today" is about today, not about a concert in March.
-  const today = todayIso();
-  const onToday = ev.start_date <= today && (ev.end_date || ev.start_date) >= today;
+  const now = new Date();
+  const today = todayIso(now);
+  const over = isOver(ev, now);
+  const onToday = !over && ev.start_date <= today && (ev.end_date || ev.start_date) >= today;
   const age = ageLabel(ev.age_min, ev.age_max, ev.age_source === "event");
   const access = pickLang(ev.accessibility, lang);
   const tips = pickLang(ev.preparation_tips, lang);
@@ -188,6 +190,12 @@ export default function EventDetail() {
             <View style={styles.calledOff} testID="event-status">
               <Ionicons name="alert-circle" size={20} color="#fff" />
               <Text style={styles.calledOffTxt}>{optionLabel(ev.status, lang)}</Text>
+            </View>
+          ) : null}
+          {over ? (
+            <View style={styles.calledOff} testID="event-over">
+              <Ionicons name="time-outline" size={20} color="#fff" />
+              <Text style={styles.calledOffTxt}>{t("eventOver", lang)}</Text>
             </View>
           ) : null}
           {weather && onToday ? (

@@ -101,12 +101,12 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
                 : item.town}
             </Text>
           </View>
-          {/* An age only when somebody stated one; the event's own page says so
-              when nobody did. */}
-          {item.ageStated === false || !item.age ? null : (
+          {/* Without a word here an ice bath stood under "for children 0-3"
+              and looked as if somebody had checked. */}
+          {item.ageStated !== false && !item.age ? null : (
             <View style={styles.metaItem}>
               <Ionicons name="people-outline" size={12} color={palette.textSecondary} />
-              <Text style={styles.metaText}>{item.age}</Text>
+              <Text style={styles.metaText}>{item.ageStated === false ? t("ageNotStated", lang) : item.age}</Text>
             </View>
           )}
           {item.rating != null ? (
@@ -188,7 +188,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 10,
   },
-  metaItem: { flexDirection: "row", gap: 4, alignItems: "center" },
-  metaText: { fontSize: 11, color: palette.textSecondary, fontWeight: "500" },
+  metaItem: { flexDirection: "row", gap: 4, alignItems: "center", flexShrink: 1 },
+  metaText: { flexShrink: 1, fontSize: 11, color: palette.textSecondary, fontWeight: "500" },
 });

@@ -71,16 +71,24 @@ function suits(p: Pickable, ages: KidsAges): boolean {
   return !ages?.length || ages.some(([from, to]) => p.ageMin <= to && p.ageMax >= from);
 }
 
-export type HomeChip = "All" | "Today" | "This weekend" | "Kids" | "Nature" | "Workshops";
-export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "This weekend", "Kids", "Nature", "Workshops"];
+export type HomeChip = "All" | "Today" | "Tomorrow" | "This weekend" | "Kids" | "Nature" | "Workshops";
+export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "This weekend", "Kids", "Nature", "Workshops"];
 
 const KIDS =
   /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter/i;
 // In running text only the plain words count: a cast list says "matspillen",
 // and a play about growing up says "enfance".
-const KIDS_IN_TEXT = /\bkanner\b|\bkinder\b|\benfants\b|\bchildren\b|\bfamil(ies|ien|les|jen|y)\b/i;
+// And a family that is invited, not one that a play is about: "La famille est
+// quelque part ici" is a line from a concert.
+const KIDS_IN_TEXT = new RegExp([
+  "\\bkanner\\b", "\\bkinder\\b", "\\benfants\\b", "\\bchildren\\b", "\\bfamil(?:ies|ien|les|jen|y)\\b", "\\bfamilienst[üu]ck",
+  "(?:ganze|mit der|für die) familie\\b", "(?:toute la|en|pour la) famille\\b", "(?:ganz|mat der|fir d['’]) ?famill\\b",
+  "gro(?:ß|ss) und klein\\b", "petits et grands\\b", "grouss a kleng\\b",
+].join("|"), "i");
 // Nothing wrong with them, but not what a family is after this evening.
-const GROWN_UP = /après-?ski|clubbing|\bdj\b|afterwork|glühw|glüwäi|\bwine\b|late night|nightlife|metal|bal\b/i;
+const GROWN_UP = /après-?ski|clubbing|\bdj\b|afterwork|glühw|glüwäi|\bwine\b|late night|nightlife|metal\b|\b(?!cannibal|global|verbal|tribal|handbal|basketbal|volleybal|foussbal|fussbal)\w*bal\b|äisbued|eisbad|bain glac|senior|chicken wings|d[iî]ner-spectacle/i;
+// Programmes a class books with its teacher.
+const FOR_SCHOOLS = /zooschule|schulklass|(?:groupes?|classes?) scolaires?\b/i;
 
 const DAY = 86_400_000;
 const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
@@ -91,7 +99,7 @@ export function isForKids(p: Pickable): boolean {
   // An upper limit is one, even when it was set for the whole house and is not
   // printed on the card: Parc Merveilleux is for children. Unknown is 99.
   if (p.ageMax <= 17) return true;
-  return KIDS.test(`${p.title.de} ${p.title.fr}`) || KIDS_IN_TEXT.test(p.short.de);
+  return KIDS.test(`${p.title.de} ${p.title.fr}`.normalize("NFC")) || KIDS_IN_TEXT.test(p.short.de.normalize("NFC"));
 }
 
 /** Saturday and Sunday ahead; on a Sunday, what is left of it. */
@@ -104,12 +112,34 @@ export function weekend(today: string): [string, string] {
 
 function within(p: Pickable, from: string, to: string): boolean {
   if (!p.startDate) return false;
-  return p.startDate <= to && (p.endDate || p.startDate) >= from;
+  return from <= to && p.startDate <= to && (p.endDate || p.startDate) >= from;
 }
 
 /** Only an age the event states itself rules it out. Estimates do not. */
 export function notRuledOut(p: Pickable, ages: KidsAges): boolean {
   return !p.ageStated || suits(p, ages);
+}
+
+// Some feeds write "ü" as two characters, and then no word with one matches.
+const words = (p: Pickable) => `${p.title.de} ${p.title.fr} ${p.short.de}`.normalize("NFC");
+
+/** "Gletzbal", but not "Kannerfuesbal", nor mulled wine beside a craft table. */
+const forGrownUps = (p: Pickable) => GROWN_UP.test(words(p)) && !isForKids(p);
+
+/** Somebody to take along who is not a teenager yet. */
+const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) => from < TEEN));
+
+/**
+ * What "for you" may hold for a family. Living nearby and liking culture made
+ * it a pensioners' coffee and a hike of twelve kilometres. So it has to be meant
+ * for children, or state an age that fits; without children everything may.
+ */
+export function forReader(p: Pickable, ages: KidsAges): boolean {
+  if (!notRuledOut(p, ages)) return false;
+  if (!withChildren(ages)) return true;
+  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p))) return false;
+  if (p.ageStated) return p.ageMin < TEEN;
+  return isForKids(p) && !tooLate(p, ages);
 }
 
 function kidsBonus(p: Pickable, ages: KidsAges): number {
@@ -130,22 +160,28 @@ function score(
   p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges, nearness: Nearness,
 ): number {
   const days = Math.max(0, (at(p.startDate as string) - at(today)) / DAY);
-  const text = `${p.title.de} ${p.short.de}`;
   // An exhibition open until January can wait; tonight's nativity play cannot.
   const running = (p.startDate as string) < today ? 1.5 : 0;
-  const wrongCrowd = ages?.length !== 0 && GROWN_UP.test(text);
+  const wrongCrowd = ages?.length !== 0 && forGrownUps(p);
+  // To a family, a good picture from around the corner is no reason by itself.
+  const notForThem = withChildren(ages) && !isForKids(p) && !p.ageStated;
   return kidsBonus(p, ages) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
-    - (wrongCrowd ? 4 : 0) - (tooLate(p, ages) ? 6 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
+    - (wrongCrowd ? 4 : 0) - (notForThem ? 4 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
 }
 
-/** The best few for this chip, soonest first. */
+/** Nine before nineteen, and what states no time after those that do. */
+const clock = (p: Pickable) => (/^\d{1,2}:\d{2}/.exec(p.time ?? "")?.[0] ?? "99:99").padStart(5, "0");
+
+/** The best few for this chip, soonest first. `late`: too late for it today. */
 export function homePicks<T extends Pickable>(
   all: readonly T[], chip: HomeChip, today: string, photo: (url?: string) => boolean, count = 4,
   ages: KidsAges = null, nearness: Nearness = () => 0,
+  late: (p: T) => boolean = () => false,
 ): T[] {
   const [saturday, sunday] = weekend(today);
   const span: [string, string] =
     chip === "Today" ? [today, today]
+    : chip === "Tomorrow" ? [plus(today, 1), plus(today, 1)]
     : chip === "This weekend" ? [saturday, sunday]
     : chip === "All" ? [today, plus(today, 7)]
     : [today, plus(today, 45)];
@@ -160,7 +196,9 @@ export function homePicks<T extends Pickable>(
     return !known;
   };
   return all
-    .filter((p) => !p.status && within(p, ...span))
+    // Closed for today, an exhibition is still a suggestion for tomorrow.
+    .filter((p) => !p.status && within(p, late(p) && span[0] === today ? plus(today, 1) : span[0], span[1]))
+    .filter((p) => !(withChildren(ages) && (forGrownUps(p) || FOR_SCHOOLS.test(words(p)))))
     // "Spillowend" from seven to half past ten is a games night for grown-ups.
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages))
@@ -169,6 +207,9 @@ export function homePicks<T extends Pickable>(
     .sort((a, b) => b.s - a.s)
     .filter(({ p }) => isNew(p))
     .slice(0, count)
-    .sort((a, b) => ((a.p.startDate as string) < (b.p.startDate as string) ? -1 : 1))
+    .sort((a, b) => {
+      const [x, y] = [a.p, b.p].map((p) => `${p.startDate} ${clock(p)}`);
+      return x < y ? -1 : x > y ? 1 : 0;
+    })
     .map(({ p }) => p);
 }
