@@ -1,8 +1,7 @@
-// Open-Meteo: free, no API key required. Used for the Luxembourg City forecast widget.
+// Open-Meteo: free, no API key required. For the start page.
 import type { LocalizedString } from "@/src/data/places";
 
-const LUX_LAT = 49.6116;
-const LUX_LON = 6.1319;
+const CITY = { lat: 49.6116, lng: 6.1319 };
 
 export type WeatherSnapshot = {
   temperature: number;
@@ -45,11 +44,13 @@ export const WEATHER_DESCRIPTIONS: Record<number, LocalizedString & { icon: stri
 
 // Two parts of the start page ask, at the same moment. One request answers both,
 // and it is good for ten minutes; a failure is not kept.
-let asked: { at: number; answer: Promise<WeatherSnapshot | null> } | null = null;
+let asked: { at: number; where: string; answer: Promise<WeatherSnapshot | null> } | null = null;
 
-export function fetchLuxembourgWeather(): Promise<WeatherSnapshot | null> {
-  if (!asked || Date.now() - asked.at > 600_000) {
-    const mine = { at: Date.now(), answer: loadWeather() };
+/** The weather in the middle of a canton: in the north it snows while the city has rain. */
+export function fetchWeather(point: { lat: number; lng: number } = CITY): Promise<WeatherSnapshot | null> {
+  const where = `latitude=${point.lat}&longitude=${point.lng}`;
+  if (!asked || asked.where !== where || Date.now() - asked.at > 600_000) {
+    const mine = { at: Date.now(), where, answer: loadWeather(where) };
     asked = mine;
     void mine.answer.then((snap) => {
       if (!snap && asked === mine) asked = null;
@@ -58,8 +59,8 @@ export function fetchLuxembourgWeather(): Promise<WeatherSnapshot | null> {
   return asked.answer;
 }
 
-async function loadWeather(): Promise<WeatherSnapshot | null> {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${LUX_LAT}&longitude=${LUX_LON}&current=temperature_2m,weather_code,is_day&timezone=Europe%2FLuxembourg`;
+async function loadWeather(where: string): Promise<WeatherSnapshot | null> {
+  const url = `https://api.open-meteo.com/v1/forecast?${where}&current=temperature_2m,weather_code,is_day&timezone=Europe%2FLuxembourg`;
   try {
     const res = await fetch(url);
     if (!res.ok) return null;

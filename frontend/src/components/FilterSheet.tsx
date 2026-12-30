@@ -17,7 +17,8 @@ import { onAccent, type Palette, radii, shadowFor, spacing } from "@/src/theme";
 // one event says so. "Rollstull" then answers "0", and a family reads that as
 // "nothing here is for us" when the truth is that nobody has told us.
 export type Filters = {
-  age: string;
+  /** Any of AGE_OPTIONS; none is every age. */
+  age: string[];
   category: string[];
   date: string;
   /** One of DISTANCE_OPTIONS. "Anywhere" by default — see below. */
@@ -25,7 +26,7 @@ export type Filters = {
 };
 
 export const DEFAULT_FILTERS: Filters = {
-  age: "All",
+  age: [],
   category: [],
   date: "Anytime",
   // Not a radius by default. Defaulting to "10 km" would mean the app either
@@ -100,8 +101,13 @@ export function FilterSheet({
               <Chip
                 key={a}
                 label={optionLabel(a, lang)}
-                active={filters.age === a}
-                onPress={() => onChange({ ...filters, age: a })}
+                active={filters.age.includes(a)}
+                onPress={() =>
+                  onChange({
+                    ...filters,
+                    age: filters.age.includes(a) ? filters.age.filter((x) => x !== a) : [...filters.age, a],
+                  })
+                }
                 testID={`filter-age-${a}`}
               />
             ))}

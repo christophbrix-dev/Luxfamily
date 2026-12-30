@@ -81,7 +81,7 @@ check("the view is state, not only a ref",
   /const \[view, setView\] = useState<MapView \| null>\(null\)/.test(screen), true);
 check("and it is set when the map moves", /setView\(view\);/.test(screen), true);
 check("the filter recomputes when the view changes",
-  /\[events, narrowed, canton, groups, query, lang, view\]/.test(screen), true);
+  /\[events, narrowed, canton, groups, query, lang, view, filters\.age\]/.test(screen), true);
 check("the count says when it is following the map", /t\("inThisView", lang\)/.test(screen), true);
 
 const strings = readFileSync("src/i18n/strings.ts", "utf8");

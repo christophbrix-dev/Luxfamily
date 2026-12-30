@@ -49,6 +49,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
+from event_ics import event_ics
 from duplicates import FIELDS as DUPLICATE_FIELDS, without_duplicates
 from geo import MAX_RADIUS_KM, bounding_box, near_query, within_radius
 from importer_run import (
@@ -1357,6 +1358,16 @@ async def get_event(event_id: str):
     if not doc:
         raise HTTPException(status_code=404, detail="Event not found")
     return _event_to_response(doc)
+
+
+@app.get("/api/events/{event_id}/calendar.ics")
+async def get_event_calendar(event_id: str, lang: str = "de"):
+    """The event as a file every phone's own calendar opens."""
+    doc = await db.events.find_one({"id": event_id, "published": True}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return Response(event_ics(doc, lang), media_type="text/calendar",
+                    headers={"Content-Disposition": 'inline; filename="event.ics"'})
 
 
 def _hash_ip(ip: str) -> str:

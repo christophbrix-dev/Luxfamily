@@ -1,28 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { fetchLuxembourgWeather, WeatherSnapshot, WEATHER_DESCRIPTIONS } from "@/src/utils/weather";
+import { useWeather } from "@/src/hooks/useWeather";
+import { WEATHER_DESCRIPTIONS } from "@/src/utils/weather";
 
 export function WeatherWidget({ testID }: { testID?: string }) {
   const { lang } = useApp();
   const { gradient } = useAppPalette();
-  const [snap, setSnap] = useState<WeatherSnapshot | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    fetchLuxembourgWeather().then((r) => {
-      if (alive) setSnap(r);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const { snap, canton } = useWeather();
 
   const desc = snap ? WEATHER_DESCRIPTIONS[snap.weatherCode] : null;
   const label = desc ? pickLang(desc, lang) : "...";
@@ -41,7 +32,7 @@ export function WeatherWidget({ testID }: { testID?: string }) {
         {snap ? `${snap.temperature}°C` : "--°C"}
       </Text>
       <Text style={styles.desc} numberOfLines={1}>
-        · {label} · {t("countryName", lang)}
+        · {label} · {canton ?? t("countryName", lang)}
       </Text>
     </LinearGradient>
   );

@@ -45,6 +45,15 @@ class TestOneEventOneCard:
         b = row("Atelier pour tous", "https://casino.lu/fr/y", image="p.jpg", time="16:00")
         assert shown(a, b) == [a["id"]]
 
+    def test_a_workshop_sold_out_and_one_that_is_not(self):
+        """The Casino's winter birds stood there six times: two workshops, three languages."""
+        open_ = [row(t, f"https://casino.lu/{lang}/1", image="p.jpg", time="11:00 - 12:00")
+                 for lang, t in (("de", "Wintervögel"), ("fr", "Oiseaux d'hiver"), ("en", "Winter Birds"))]
+        full = [row(f"{t} ({mark})", f"https://casino.lu/{lang}/2", image="p.jpg", time="11:00 - 12:00")
+                for lang, t, mark in (("de", "Wintervögel", "AUSGEBUCHT"), ("fr", "Oiseaux d'hiver", "COMPLET"),
+                                      ("en", "Winter Birds", "FULLY BOOKED"))]
+        assert shown(*open_, *full) == [open_[0]["id"], full[0]["id"]]
+
     def test_a_sister_site_in_the_same_source(self):
         a = row("Fontaines D.C.", "https://rockhal.lu/shows/f/", time="19:00")
         b = row("Fontaines D.C.", "https://rocklab.lu/shows/f/", time="19:00")

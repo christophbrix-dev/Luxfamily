@@ -14,6 +14,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MapPreview } from "@/src/components/MapPreview";
+import { languageName } from "@/src/i18n/languageNames";
+import { soldOut, writtenIn } from "@/src/utils/eventLists";
+import { shareText } from "@/src/utils/shareEvent";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { optionLabel } from "@/src/i18n/optionLabels";
@@ -47,6 +50,7 @@ export default function EventDetail() {
   // "gone" is an answer; "offline" is none, and can be asked again.
   const [err, setErr] = useState<"gone" | "offline" | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [shared, setShared] = useState<"shared" | "copied" | "failed" | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -102,6 +106,19 @@ export default function EventDetail() {
   const access = pickLang(ev.accessibility, lang);
   const tips = pickLang(ev.preparation_tips, lang);
   const page = originalPage(ev);
+
+  const text = pickLang(ev.description, lang) ?? "";
+  // Families who came from elsewhere asked themselves whether they were meant.
+  const written = writtenIn(text);
+  const foreign = written && written !== lang ? written : null;
+  const share = async () => {
+    const lines = [
+      pickLang(ev.title, lang) || ev.title.en,
+      [dateRange(ev.start_date, ev.end_date), ev.time].filter(Boolean).join(" · "),
+      [ev.venue, ev.town].filter(Boolean).join(", "), page,
+    ];
+    setShared(await shareText(lines.filter(Boolean).join("\n")));
+  };
 
   const price = priceNote(ev);
   const priceText =
@@ -181,6 +198,31 @@ export default function EventDetail() {
             </View>
           ) : null}
 
+          {soldOut(ev.title) ? (
+            <View style={styles.calledOff} testID="event-soldout">
+              <Ionicons name="alert-circle" size={20} color="#fff" />
+              <Text style={styles.calledOffTxt}>{t("soldOut", lang)}</Text>
+            </View>
+          ) : null}
+          <View style={styles.actions}>
+            <TouchableOpacity onPress={() => void share()} style={styles.action} accessibilityRole="button" testID="event-share">
+              <Ionicons name="share-outline" size={18} color={palette.primaryDark} />
+              <Text style={styles.actionTxt}>{t("share", lang)}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => void Linking.openURL(api.calendarUrl(ev.id, lang))}
+              style={styles.action}
+              accessibilityRole="button"
+              testID="event-calendar"
+            >
+              <Ionicons name="calendar-outline" size={18} color={palette.primaryDark} />
+              <Text style={styles.actionTxt}>{t("toCalendar", lang)}</Text>
+            </TouchableOpacity>
+          </View>
+          {shared === "copied" || shared === "failed" ? (
+            <Text style={styles.locTxt} testID="event-shared">{t(shared === "copied" ? "copied" : "shareFailed", lang)}</Text>
+          ) : null}
+
           <View style={styles.statsGrid}>
             <Stat
               icon="calendar-outline"
@@ -257,6 +299,11 @@ export default function EventDetail() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("about", lang)}</Text>
+            {foreign ? (
+              <Text style={styles.locTxt} testID="event-language">
+                {t("textIn", lang).replace("{language}", languageName(foreign, lang))}
+              </Text>
+            ) : null}
             {pickLang(ev.description, lang) ? (
               <Text style={styles.about}>{pickLang(ev.description, lang)}</Text>
             ) : null}
@@ -379,6 +426,12 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 14 },
   tag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: palette.surfaceMuted },
   tagTxt: { fontSize: 11, fontWeight: "600", color: palette.textSecondary },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
+  action: {
+    flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 16,
+    borderRadius: 999, backgroundColor: palette.primaryLight,
+  },
+  actionTxt: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
   footer: {
     position: "absolute",
     left: 0,

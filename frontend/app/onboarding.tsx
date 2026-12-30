@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { takeLink } from "@/src/utils/pendingLink";
 import { useApp, type UserProfile } from "@/src/contexts/AppContext";
 import {
   BUDGET_OPTIONS,
@@ -79,7 +80,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
 
   const leave = useCallback(() => {
     if (editing && router.canGoBack()) router.back();
-    else router.replace("/");
+    else router.replace(takeLink() ?? "/");
   }, [editing, router]);
 
   const goBack = useCallback(() => {

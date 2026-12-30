@@ -114,7 +114,8 @@ export const CATEGORIES = [
   "Food",
 ] as const;
 
-export const AGE_OPTIONS = ["0-3", "4-6", "7-12", "All"] as const;
+/** The same groups the onboarding asks for; several may be ticked. */
+export const AGE_OPTIONS = ["0-3", "4-8", "9-14", "15+"] as const;
 export const DATE_OPTIONS = ["Today", "This weekend", "Next 7 days", "Anytime"] as const;
 
 // How far from the user the list may reach. "Anywhere" is the default, because

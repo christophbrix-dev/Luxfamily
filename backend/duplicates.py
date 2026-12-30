@@ -93,19 +93,27 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return said[0] == said[1] or min(map(len, said)) < _SAYS_SOMETHING
 
 
+_SOLD_OUT = re.compile(r"\b(ausgebucht|ausverkauft|complet|fully booked|sold[ -]?out)\b", re.I)
+
+
+def _sold_out(row: Dict[str, Any]) -> bool:
+    return any(_SOLD_OUT.search(str(v)) for v in (row.get("title") or {}).values())
+
+
 def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
     """Entries whose titles differ because the language does.
 
     Same site, day, time, end, town and picture. When one language appears
     twice there are at least two events behind the picture and no way to tell
-    which belongs to which — then none of them are folded.
+    which belongs to which — then none of them are folded. Unless the titles tell:
+    a workshop that is sold out and one that is not, each in three languages.
     """
     groups = defaultdict(list)
     for row in rows:
         site, _, lang = _page(row)
         if lang and row.get("image"):
             groups[(site, row.get("time"), row.get("end_date"), row.get("town"),
-                    row["image"])].append((lang, row))
+                    row["image"], _sold_out(row))].append((lang, row))
     return [
         [row for _, row in group] for group in groups.values()
         if len(group) > 1 and len({lang for lang, _ in group}) == len(group)

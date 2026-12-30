@@ -80,6 +80,11 @@ check("no home, an unknown one, and half the country",
 check("two cantons stay two places", homePoints(["Wiltz", "Remich"]),
   [{ lat: 49.9663, lng: 5.9333 }, { lat: 49.5453, lng: 6.3667 }]);
 
+check("no games night among the children's events",
+  homePicks([event("Spillowend", TODAY, { time: "19:00 - 22:30" }), event("Spillnomëtteg", TODAY, { time: "14:00" })],
+    "Kids", TODAY, photo).map((p) => p.title.de), ["Spillnomëtteg"]);
+check("nothing that is sold out", picks([event("Atelier (COMPLET)", TODAY)]), []);
+
 const preset = (id) => PERSONAS.find((p) => p.id === id).defaultInterests;
 check("interests ticked in advance change with the persona",
   interestsFor("couple", "family", [...preset("family")].reverse()), preset("couple"));

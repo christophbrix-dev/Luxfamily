@@ -398,6 +398,8 @@ export const api = {
     if (opts.skip) q.set("skip", String(opts.skip));
     return apiFetch<ApiPlace[]>(`/api/places?${q.toString()}`);
   },
+  /** For the phone's own calendar to open. */
+  calendarUrl: (id: string, lang: string) => `${BASE}/api/events/${id}/calendar.ics?lang=${lang}`,
   pingView: (id: string) =>
     apiFetch<void>(`/api/events/${id}/view`, { method: "POST" }),
   /**

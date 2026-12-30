@@ -24,6 +24,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
+import { ageKnown, found, soldOut, suitsAges } from "@/src/utils/eventLists";
 import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
@@ -38,13 +39,16 @@ import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
-import { ageWindow, dateWindow, radiusWindow } from "@/src/utils/eventQuery";
+import { dateWindow, radiusWindow } from "@/src/utils/eventQuery";
 import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventWhen } from "@/src/utils/eventWhen";
 import { eventHref } from "@/src/utils/toPlace";
 import {
   FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "@/src/utils/viewport";
+
+/** How many rows a list grows by. */
+const PAGE = 30;
 
 export default function Explore() {
   const { palette, shadow, effective } = useAppPalette();
@@ -100,7 +104,6 @@ export default function Explore() {
     try {
       const rows = await api.publicEvents({
         category: filters.category,
-        ...ageWindow(filters.age),
         ...dateWindow(filters.date),
         ...radiusWindow(filters.distance, radiusFrom),
       });
@@ -124,7 +127,6 @@ export default function Explore() {
   // One function for the list and for the numbers in both pickers, so a number
   // beside a choice is the number of events that choice leads to.
   const select = useCallback((by: { canton: boolean; groups: boolean }): ApiEventSummary[] => {
-    const q = query.trim().toLowerCase();
     return (events ?? []).filter((e) => {
       if (by.canton && canton && e.canton !== canton) return false;
       if (by.groups && !inGroups(e.category, groups)) return false;
@@ -138,22 +140,25 @@ export default function Explore() {
       // everything in the canton that was not beside it. And not when counting
       // the cantons, because choosing one leaves the view.
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
-      if (q) {
-        const hay = `${pickLang(e.title, lang) ?? ""} ${pickLang(e.short, lang) ?? ""} ${e.town ?? ""} ${e.canton ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+      return suitsAges(e, filters.age) && found(e, query, e.category.map((c) => optionLabel(c, lang)));
     });
-  }, [events, narrowed, canton, groups, query, lang, view]);
+  }, [events, narrowed, canton, groups, query, lang, view, filters.age]);
 
-  const filtered = useMemo(() => select({ canton: true, groups: true }), [select]);
+  const filtered = useMemo(() => {
+    const rows = select({ canton: true, groups: true });
+    // Those that say who they are for come first; the others may suit as well.
+    return filters.age.length ? [...rows.filter(ageKnown), ...rows.filter((e) => !ageKnown(e))] : rows;
+  }, [select, filters.age]);
+  const [shown, setShown] = useState(PAGE);
+  // A new question starts at the top again.
+  useEffect(() => setShown(PAGE), [filters, query, canton, groups]);
   const perCanton = useMemo(() => select({ canton: false, groups: true }), [select]);
   const perGroup = useMemo(() => select({ canton: true, groups: false }), [select]);
   /** Before the events are here a count is unknown, not zero. */
   const count = (rows: ApiEventSummary[]) => (events === null ? "" : rows.length);
 
   const activeFilterCount =
-    (filters.age !== "All" ? 1 : 0) +
+    filters.age.length +
     filters.category.length +
     (filters.date !== "Anytime" ? 1 : 0) +
     // Counted only when it is actually in effect. Counting a radius the app
@@ -799,7 +804,7 @@ export default function Explore() {
             ) : null}
           </View>
         ) : (
-          filtered.slice(0, 30).map((e) => (
+          filtered.slice(0, shown).map((e) => (
             <TouchableOpacity
               key={e.id}
               onPress={() => router.push(eventHref(e.id))}
@@ -811,17 +816,30 @@ export default function Explore() {
                 <Text style={styles.groupSign}>{lookOf(e.category, groups).sign}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.resultTitle} numberOfLines={1}>
+                <Text style={styles.resultTitle} numberOfLines={2}>
                   {pickLang(e.title, lang) ?? e.title.en}
                 </Text>
                 <Text style={styles.resultSub} numberOfLines={1}>
-                  {[eventWhen(e, lang), e.town || e.canton].filter(Boolean).join(" · ")}
+                  {[
+                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), e.town || e.canton,
+                    filters.age.length && !ageKnown(e) ? t("ageNotStated", lang) : null,
+                  ].filter(Boolean).join(" · ")}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
             </TouchableOpacity>
           ))
         )}
+        {!loadError && filtered.length > shown ? (
+          <TouchableOpacity
+            onPress={() => setShown((n) => n + PAGE)}
+            style={styles.emptyBtn}
+            accessibilityRole="button"
+            testID="explore-more"
+          >
+            <Text style={styles.emptyBtnTxt}>{t("showMore", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
         </> : null}
       </ScrollView>
 
@@ -1054,6 +1072,7 @@ function PlaceResults({
   onPick: (id: string) => void;
   onCloser: () => void;
 }) {
+  const [shown, setShown] = useState(PAGE);
   const { lang } = useApp();
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
@@ -1081,7 +1100,7 @@ function PlaceResults({
           {t(mode === "routes" ? "nearestTrails" : "nearestPlaces", lang)}
         </Text>
       ) : null}
-      {(rows ?? []).slice(0, 30).map((p) => {
+      {(rows ?? []).slice(0, shown).map((p) => {
         const look = lookOfPlace(p.kind, p.group);
         const kind = kindLabel(p.kind);
         return (
@@ -1104,6 +1123,16 @@ function PlaceResults({
           </TouchableOpacity>
         );
       })}
+      {(rows ?? []).length > shown ? (
+        <TouchableOpacity
+          onPress={() => setShown((n) => n + PAGE)}
+          style={styles.emptyBtn}
+          accessibilityRole="button"
+          testID="explore-places-more"
+        >
+          <Text style={styles.emptyBtnTxt}>{t("showMore", lang)}</Text>
+        </TouchableOpacity>
+      ) : null}
     </>
   );
 }
