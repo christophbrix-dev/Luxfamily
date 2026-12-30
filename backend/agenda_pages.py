@@ -55,6 +55,7 @@ class AgendaPage(NamedTuple):
     end_date: Optional[str]
     time: str
     place: str
+    price: str
     image: str
 
 
@@ -169,6 +170,6 @@ def read_agenda_page(html: str, link: AgendaLink) -> Optional[AgendaPage]:
 
     return AgendaPage(
         title=title, text=text, end_date=_last_day(facts["when"], link.day),
-        time=_times(facts["when"]), place=facts.get("where", ""),
+        time=_times(facts["when"]), place=facts.get("where", ""), price=price,
         image=urljoin(link.url, image) if image else "",
     )

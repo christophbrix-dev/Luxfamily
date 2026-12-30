@@ -24,16 +24,14 @@ const CENTRES: Record<string, Point> = {
 };
 
 /**
- * Where to measure from when the phone does not say: the middle of the chosen
- * cantons. For the order only. Nobody is told a distance from it, because
- * nobody said they were standing there.
+ * Where to measure from when the phone does not say: the chosen cantons, each
+ * for itself. Halfway between Clervaux and Remich lies neither. For the order
+ * only; nobody is told a distance, because nobody said they were standing there.
  */
-export function homePoint(preferred: readonly string[]): Point | null {
+export function homePoints(preferred: readonly string[]): Point[] {
   const points = preferred.map((id) => CENTRES[id]).filter(Boolean);
   // All over the country is not a corner of it.
-  if (!points.length || points.length > 4) return null;
-  const mean = (pick: (p: Point) => number) => points.reduce((sum, p) => sum + pick(p), 0) / points.length;
-  return { lat: mean((p) => p.lat), lng: mean((p) => p.lng) };
+  return points.length > 4 ? [] : points;
 }
 
 // Adjacent-canton map — if the user picked a canton, its neighbours count

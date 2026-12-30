@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 
 import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
-import { cantonAffinity, homePoint } from "../src/utils/cantons.ts";
+import { cantonAffinity, homePoints } from "../src/utils/cantons.ts";
 import { whenLabel } from "../src/utils/eventDates.ts";
 import { agesText, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
 
@@ -75,9 +75,10 @@ check("next door beats the capital too",
   near([event("Expo", TODAY, { canton: "Luxembourg" }), event("Atelier", TODAY, { canton: "Clervaux" })], 1), ["Atelier"]);
 check("a play at eight in the evening is not for a three-year-old",
   near([event("Kannerconcert", TODAY, { time: "20:00" }), event("Expo", TODAY, { time: "14:00" })], 1, kidsAges("family", ["0-3"])), ["Expo"]);
-check("the middle of nothing and of everything",
-  [homePoint([]), homePoint(["Atlantis"]), homePoint(["Wiltz", "Clervaux", "Vianden", "Diekirch", "Remich"])], [null, null, null]);
-check("around Wiltz", homePoint(["Wiltz"]), { lat: 49.9663, lng: 5.9333 });
+check("no home, an unknown one, and half the country",
+  [homePoints([]), homePoints(["Atlantis"]), homePoints(["Wiltz", "Clervaux", "Vianden", "Diekirch", "Remich"])], [[], [], []]);
+check("two cantons stay two places", homePoints(["Wiltz", "Remich"]),
+  [{ lat: 49.9663, lng: 5.9333 }, { lat: 49.5453, lng: 6.3667 }]);
 
 const preset = (id) => PERSONAS.find((p) => p.id === id).defaultInterests;
 check("interests ticked in advance change with the persona",

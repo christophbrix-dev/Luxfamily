@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PICK_LABELS } from "@/src/components/PickTiles";
 import { useApp } from "@/src/contexts/AppContext";
-import { homePoint } from "@/src/utils/cantons";
+import { homePoints } from "@/src/utils/cantons";
 import { isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
@@ -30,7 +30,7 @@ export default function Picks() {
   const params = useLocalSearchParams<{ list: string }>();
   const list: PickList = isPickList(params.list) ? params.list : "rain";
   const { coords, status, request } = useUserLocation();
-  const rows = useMemo(() => picksFor(list, todayIso(), coords, distanceKm, homePoint(userProfile.preferredCantons)),
+  const rows = useMemo(() => picksFor(list, todayIso(), coords, distanceKm, homePoints(userProfile.preferredCantons)),
     [list, coords, userProfile.preferredCantons]);
   const note = NOTES[list];
   // An old or mistyped link: the start page, not the rain list under a wrong name.

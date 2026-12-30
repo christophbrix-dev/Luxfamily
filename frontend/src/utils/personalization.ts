@@ -112,7 +112,7 @@ const BUDGET_LIMITS: Record<string, number | null | undefined> = {
 
 /**
  * Splits events into two lists:
- *   - `forYou`: score > 0, sorted best-first (max 8, with geographic guarantee)
+ *   - `forYou`: score > 0, the best 8 (with geographic guarantee), by date
  *   - `others`: everything else, kept in the caller's original order
  * If the profile has no useful signals, `forYou` is empty and `others`
  * equals the input.
@@ -128,14 +128,14 @@ const BUDGET_LIMITS: Record<string, number | null | undefined> = {
  */
 /**
  * What speaks against an event that matches: it is weeks away, or it begins
- * when small children sleep. Without this the list opened with a play on
- * 15 January at 20:15, and the coming weekend stood in seventh place.
+ * when small children sleep. Always less than one matching interest: it breaks
+ * ties, it does not push out what was asked for.
  */
 function inconvenience(ev: ApiEventSummary, profile: UserProfile, today: string): number {
   const days = (Date.parse(ev.start_date) - Date.parse(today)) / 86_400_000;
-  const wait = Number.isFinite(days) ? Math.min(3, Math.max(0, days - 2) * 0.12) : 0;
+  const wait = Number.isFinite(days) ? Math.min(0.5, Math.max(0, days - 2) * 0.02) : 0;
   const small = profile.persona === "family" && profile.childAgeGroups.some((g) => parseInt(g, 10) < 9);
-  return wait + (small && /^(19|2\d):/.test(ev.time ?? "") ? 2 : 0);
+  return wait + (small && /^(19|2\d):/.test(ev.time ?? "") ? 0.4 : 0);
 }
 
 const FOR_YOU_SLOTS = 8;
@@ -150,12 +150,11 @@ export function rankForProfile(
   const hasProfile = !!profile.persona && profile.persona !== "skipped";
   if (!hasProfile) return { forYou: [], others: events, isPersonalized: false };
 
-  const scored: { ev: ApiEventSummary; score: number }[] = events.map((ev) => ({
-    ev,
-    score: eventMatchScore(ev, profile) - inconvenience(ev, profile, today),
-  }));
-
-  const withHits = scored.filter((s) => s.score > 0);
+  // Whether it matches is decided before what speaks against it.
+  const withHits: { ev: ApiEventSummary; score: number }[] = events
+    .map((ev) => ({ ev, score: eventMatchScore(ev, profile) }))
+    .filter((s) => s.score > 0)
+    .map(({ ev, score }) => ({ ev, score: score - inconvenience(ev, profile, today) }));
   withHits.sort((a, b) => b.score - a.score);
 
   // Venue-fingerprint dedupe: two events refer to the same venue when their
@@ -240,6 +239,11 @@ export function rankForProfile(
     const isHome = hasPreferred && preferred.has(s.ev.canton);
     pushIfRoom(s.ev, isHome);
   }
+
+  // Chosen by fit, shown by date: the list used to open with a play in the
+  // middle of January and had the coming weekend in seventh place.
+  const from = (ev: ApiEventSummary) => (ev.start_date > today ? ev.start_date : today);
+  forYou.sort((a, b) => (from(a) < from(b) ? -1 : from(a) > from(b) ? 1 : 0));
 
   const forYouIds = new Set(forYou.map((e) => e.id));
   const others = events.filter((e) => !forYouIds.has(e.id));

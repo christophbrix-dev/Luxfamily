@@ -97,6 +97,45 @@ def test_the_importer_stores_once_and_says_when_the_calendar_is_empty(app_module
     assert run(importers._import_agenda(source, app_module.db)) == (0, 0, 0)
 
 
+def _one(app_module, run, monkeypatch, listing, page):
+    async def fetch(url, timeout=30.0):
+        return listing if url.endswith("/agenda") else page
+
+    monkeypatch.setattr(importers, "_fetch_text", fetch)
+    source = {"id": "s", "name": "S", "kind": "agenda", "url": "https://www.wiltz.lu/de/agenda",
+              "town_default": "Wiltz", "canton_default": "Wiltz", "category_default": ["Culture"]}
+    result = run(importers.run_source(source, app_module.db))
+    return result, run(app_module.db.events.find_one({"source_id": "s"}))
+
+
+LISTING = '<a href="/de/agenda/detail-event/2099-01-09/fest">x</a>'
+
+
+@pytest.mark.parametrize("tariff, prose, adult, free", [
+    ("Plein Tarif 26€, Cube Card 21€", "Abo: 80€ für 4 Termine", 26.0, False),
+    ("gratuit", "Repair Café", 0.0, True),
+    ("30€ par équipe", "30€ pro Team", None, False),
+])
+def test_the_labelled_price_counts(app_module, run, monkeypatch, tariff, prose, adult, free):
+    page = WILTZ.replace("1,50", tariff).replace("Promenade guidée.", prose)
+    _, stored = _one(app_module, run, monkeypatch, LISTING, page)
+    assert (stored["price_adult"], stored["price_free"]) == (adult, free)
+
+
+def test_a_redesigned_page_is_an_error_not_a_quiet_week(app_module, run, monkeypatch):
+    result, stored = _one(app_module, run, monkeypatch, LISTING, "<h1>Neues Design</h1>")
+    assert result["last_status"] == "error" and stored is None
+
+
+def test_a_calendar_that_links_each_day_gets_no_end_dates(app_module, run, monkeypatch):
+    page = WILTZ.replace("Samstag, 09 Januar 2027", "09 Januar 2099 - 11 Januar 2099")
+    _, stored = _one(app_module, run, monkeypatch, LISTING, page)
+    assert stored["end_date"] == "2099-01-11"
+    run(app_module.db.events.delete_many({}))
+    _, stored = _one(app_module, run, monkeypatch, LISTING + LISTING.replace("01-09", "01-10"), page)
+    assert stored["end_date"] is None
+
+
 def test_the_sources_are_created_once():
     import mongomock
 

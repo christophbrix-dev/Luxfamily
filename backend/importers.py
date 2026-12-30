@@ -24,6 +24,7 @@ import os
 import re
 import time
 import uuid
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
@@ -40,7 +41,7 @@ from age_hints import read_age
 from event_places import Venue, declared_venue
 from event_times import declared_times, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
-from price_hints import read_price
+from price_hints import read_tariff
 from town_names import canonical_town
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
@@ -610,6 +611,7 @@ def _build_event_doc(
     image: str = "",
     venue: Venue = Venue(),
     kind: str = "",
+    tariff: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Build the stored event, or None when it does not belong in a family app.
 
@@ -660,7 +662,7 @@ def _build_event_doc(
         return None
 
     age = read_age(title, description)
-    price = read_price(title, description)
+    price = read_tariff(tariff, title, description)
 
     now = _now_iso()
     return {
@@ -1426,7 +1428,8 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
     links = agenda_links(await _fetch_text(source["url"]), source["url"])
     known_ids = await _known_external_ids(source, db)
     deadline = _fetch_deadline()
-    inserted = blocked = read = 0
+    inserted = blocked = read = unreadable = 0
+    days_of = Counter(link.series for link in links)
     # Everything the calendar lists counts as seen: a week without anything new
     # is not a calendar that stopped working.
     skipped = 0
@@ -1448,7 +1451,7 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
             continue
         if page is None:
             logger.warning("Source %s: no labelled facts on %s", source.get("name"), link.url)
-            skipped += 1
+            unreadable += 1
             continue
         doc = _build_event_doc(
             source=source,
@@ -1456,12 +1459,14 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
             title=page.title,
             description=page.text,
             start_date=link.day,
-            end_date=page.end_date,
+            # A calendar that links every day by itself has said how long it lasts.
+            end_date=None if days_of[link.series] > 1 else page.end_date,
             time_str=page.time,
             town=canonical_town(source.get("town_default", "Luxembourg")),
             lat=float(source.get("lat_default", 49.6116)),
             lng=float(source.get("lng_default", 6.1319)),
             image=page.image,
+            tariff=page.price,
             venue=declared_venue(split_place(page.place)),
         )
         if doc is None:
@@ -1471,6 +1476,10 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
         known_ids.add(link.url)
         inserted += 1
 
+    if unreadable and unreadable == read:
+        # Not "skipped": the calendar still lists events and none can be read,
+        # which is what a redesigned page looks like from here.
+        raise RuntimeError(f"{unreadable} event page(s), none with the labels this reader knows")
     return inserted, skipped, blocked
 
 

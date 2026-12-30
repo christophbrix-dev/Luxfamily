@@ -11,7 +11,7 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -26,7 +26,7 @@ import { Chip } from "@/src/components/Chip";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { homePoint } from "@/src/utils/cantons";
+import { homePoints } from "@/src/utils/cantons";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
 import { openMaps } from "@/src/utils/openMaps";
@@ -65,9 +65,11 @@ export default function Places() {
   const { coords, status: locationStatus, request: requestLocation } = useUserLocation();
 
   const cantons = userProfile.preferredCantons;
-  // Without a position: around the cantons the reader chose, rather than the
-  // best-known places of the whole country. No distances then, see homePoint.
-  const centre = useMemo(() => coords ?? homePoint(cantons), [coords, cantons]);
+  // Without a position: around one of the cantons the reader chose, rather than
+  // the best-known places of the whole country. No distances then, see homePoints.
+  const [around, setAround] = useState(0);
+  const centre = useMemo(
+    () => coords ?? homePoints(cantons)[around] ?? null, [coords, cantons, around]);
 
   const [meta, setMeta] = useState<PlacesMeta | null>(null);
   const [group, setGroup] = useState<string | null>(null);
@@ -83,9 +85,15 @@ export default function Places() {
     api.placesMeta().then(setMeta).catch(() => setMeta(null));
   }, []);
 
+  // Only the latest question may answer. An older one arriving late would show
+  // kilometres from the canton as if they were kilometres from the phone.
+  const asked = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = ++asked.current;
     setError(null);
     setPlaces(null);
+    setMore(false);
     try {
       const rows = await api.osmPlaces({
         group: group ?? undefined,
@@ -93,9 +101,11 @@ export default function Places() {
         radiusKm: 15,
         limit: PAGE,
       });
+      if (mine !== asked.current) return;
       setPlaces(rows);
       setExhausted(rows.length < PAGE);
     } catch (e: unknown) {
+      if (mine !== asked.current) return;
       setError(e instanceof Error ? e.message : "Failed to load");
       setPlaces([]);
     }
@@ -108,6 +118,7 @@ export default function Places() {
   /** Append the next page. A short page means we have reached the end. */
   const loadMore = useCallback(async () => {
     if (more || exhausted || !places) return;
+    const mine = asked.current;
     setMore(true);
     try {
       const rows = await api.osmPlaces({
@@ -117,12 +128,13 @@ export default function Places() {
         limit: PAGE,
         skip: places.length,
       });
+      if (mine !== asked.current) return;
       setPlaces([...places, ...rows]);
       setExhausted(rows.length < PAGE);
     } catch {
       // Keep what is on screen; the button stays and can be pressed again.
     } finally {
-      setMore(false);
+      if (mine === asked.current) setMore(false);
     }
   }, [more, exhausted, places, group, centre]);
 
@@ -174,9 +186,17 @@ export default function Places() {
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {!coords && centre ? (
-          <Text style={styles.around} testID="places-around">
-            {t("aroundCantons", lang).replace("{cantons}", cantons.join(", "))}
-          </Text>
+          <View style={styles.aroundRow} testID="places-around">
+            {cantons.map((canton, index) => (
+              <Chip
+                key={canton}
+                label={t("aroundCantons", lang).replace("{cantons}", canton)}
+                active={index === around}
+                onPress={() => setAround(index)}
+                testID={`places-around-${canton}`}
+              />
+            ))}
+          </View>
         ) : null}
         {places === null && !error ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
@@ -288,7 +308,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   openNow: { color: palette.primaryDark },
   closedNow: { color: palette.textMuted },
   mapBtn: { padding: 8 },
-  around: { fontSize: 14, color: palette.textSecondary, marginBottom: 10 },
+  aroundRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   empty: { textAlign: "center", color: palette.textSecondary, marginTop: 40 },
   moreBtn: {
     alignItems: "center", justifyContent: "center", paddingVertical: 14,

@@ -142,17 +142,17 @@ export function isPickList(value: unknown): value is PickList {
 /**
  * One list, in the order a family can use it: open before closed for the
  * season, then nearest first, then those whose distance we do not know.
- * Without a position it goes by `home`, the middle of the cantons the reader
+ * Without a position it goes by `home`, the nearest of the cantons the reader
  * chose, and says no distance: that is where they live, not where they stand.
  * With neither it keeps the order it was written in.
  */
 export function picksFor(
   list: PickList, today: string, here: Point | null, distance: (a: Point, b: Point) => number,
-  home: Point | null = null,
+  home: readonly Point[] = [],
 ): PickRow[] {
-  const from = here ?? home;
-  const away = (p: HandPick) => (from && p.lat !== undefined && p.lng !== undefined
-    ? distance(from, { lat: p.lat, lng: p.lng }) : Infinity);
+  const from = here ? [here] : home;
+  const away = ({ lat, lng }: HandPick) => (lat === undefined || lng === undefined
+    ? Infinity : Math.min(...from.map((point) => distance(point, { lat, lng }))));
   return PICKS
     .filter((p) => p.lists.includes(list))
     .map((p) => ({
@@ -161,7 +161,7 @@ export function picksFor(
       distanceKm: here && Number.isFinite(away(p)) ? away(p) : undefined,
     }))
     .sort((a, b) => Number(a.closed) - Number(b.closed)
-      || (from ? away(a) - away(b) || 0 : 0));
+      || (from.length ? away(a) - away(b) || 0 : 0));
 }
 
 /** Rain in the forecast puts "rain" first; otherwise the order stands. */
