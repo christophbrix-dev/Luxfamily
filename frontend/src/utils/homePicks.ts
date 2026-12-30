@@ -13,6 +13,7 @@ export type Pickable = {
   endDate?: string | null;
   time?: string;
   town?: string;
+  canton?: string;
   image?: string;
   status?: string;
   title: { de: string; fr: string; en: string };
@@ -29,6 +30,9 @@ export type Pickable = {
  * families are asked, so a tourist or a grandparent did not say.
  */
 export type KidsAges = readonly (readonly [number, number])[] | null;
+
+/** How close a canton is to home: 3 the reader's own, 1 next to it, 0 unknown. */
+export type Nearness = (canton: string) => number;
 
 const TEEN = 15;
 
@@ -115,20 +119,27 @@ function kidsBonus(p: Pickable, ages: KidsAges): number {
   return suits(p, ages) ? 5 : 2;
 }
 
-function score(p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges): number {
+/** With small children the evening is over before a play at eight begins. */
+function tooLate(p: Pickable, ages: KidsAges): boolean {
+  return Boolean(ages?.some(([from]) => from < 9)) && /^(19|2\d):/.test(p.time ?? "");
+}
+
+function score(
+  p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges, nearness: Nearness,
+): number {
   const days = Math.max(0, (at(p.startDate as string) - at(today)) / DAY);
   const text = `${p.title.de} ${p.short.de}`;
   // An exhibition open until January can wait; tonight's nativity play cannot.
   const running = (p.startDate as string) < today ? 1.5 : 0;
   const wrongCrowd = ages?.length !== 0 && GROWN_UP.test(text);
   return kidsBonus(p, ages) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
-    - (wrongCrowd ? 4 : 0) - days * 0.6 - running;
+    - (wrongCrowd ? 4 : 0) - (tooLate(p, ages) ? 6 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
 }
 
 /** The best few for this chip, soonest first. */
 export function homePicks<T extends Pickable>(
   all: readonly T[], chip: HomeChip, today: string, photo: (url?: string) => boolean, count = 4,
-  ages: KidsAges = null,
+  ages: KidsAges = null, nearness: Nearness = () => 0,
 ): T[] {
   const [saturday, sunday] = weekend(today);
   const span: [string, string] =
@@ -150,7 +161,7 @@ export function homePicks<T extends Pickable>(
     .filter((p) => !p.status && within(p, ...span))
     .filter((p) => notRuledOut(p, ages))
     .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
-    .map((p) => ({ p, s: score(p, today, photo, ages) }))
+    .map((p) => ({ p, s: score(p, today, photo, ages, nearness) }))
     .sort((a, b) => b.s - a.s)
     .filter(({ p }) => isNew(p))
     .slice(0, count)

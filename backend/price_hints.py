@@ -25,6 +25,7 @@ Two things are deliberately not attempted:
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import NamedTuple, Optional
 
 
@@ -38,15 +39,18 @@ class PriceHint(NamedTuple):
 # free coffee inside a paid festival does not make the festival free.
 _FREE = re.compile(
     r"(?:"
-    r"entr[ée]e?\s+(?:est\s+)?(?:libre|gratuite?|entièrement gratuite)"
-    r"|fr[äa]ien?\s+entr[ée]e?"
+    r"\bentr[ée]e?\s+(?:est\s+)?(?:libre|gratuite?|entièrement gratuite)"
+    r"|\bfr[äa]i(?:en?)?\s+entr[ée]e?"
+    r"|entr[ée]e?\s+fr[äa]i\b"
     r"|eintritt\s+(?:ist\s+)?(?:frei|kostenlos|gratis)"
     r"|freier\s+eintritt"
     r"|admission\s+(?:is\s+)?free"
     r"|free\s+(?:entry|admission)"
-    r"|entr[ée]e?\s*:\s*(?:gratuit|frei|free|0\s*€)"
+    r"|entr[ée]e?\s*:\s*(?:gratuit|gratis|frei|fr[äa]i\b|free|0\s*€)"
     r"|participatioun\s+gratis"
-    r")",
+    # "Entrée fräi fir Kanner" leaves open what everybody else pays.
+    r")(?!\w*\s*(?:fir|für|pour|for)\s+(?:d'|all\s+|les\s+|alle\s+)?(?:kanner|kinder|enfant|children|jonk|jugend|jeune"
+    r"|sch[üé]ler|student|étudiant|member|memb|mitglied))",
     re.I,
 )
 
@@ -66,6 +70,23 @@ _NOT_A_FEE = re.compile(
 )
 
 
+# "30 € pro Team" is not what one visitor pays.
+_FOR_A_GROUP = re.compile(
+    r"\s*(?:\w+\s+)?(?:/|pro|par|per)\s*(?:team|[ée]quipe|grupp|groupe|group|famil|table|dësch|tisch)", re.I)
+_JUST_FREE = re.compile(r"\s*(?:gratuit|gratis|fr[äe]i|free|kostenlos)\w?\s*", re.I)
+
+
+def read_tariff(tariff: str, *text: Optional[str]) -> PriceHint:
+    """From a field that is labelled as the price, and the prose only failing that.
+
+    The first amount in the prose may be a subscription for four evenings.
+    """
+    if _JUST_FREE.fullmatch(tariff or ""):
+        return PriceHint(0.0, True, "event")
+    stated = read_price(tariff)
+    return stated if stated.source == "event" else read_price(*text)
+
+
 def read_price(*parts: Optional[str]) -> PriceHint:
     """The admission price stated in this text, or an honest "unknown".
 
@@ -73,7 +94,7 @@ def read_price(*parts: Optional[str]) -> PriceHint:
     a 30 € workshop is a free event with a paid extra, and the visitor's
     question is whether they can walk in.
     """
-    text = " ".join(p for p in parts if p)
+    text = unicodedata.normalize("NFC", " ".join(p for p in parts if p))
     if not text.strip():
         return PriceHint(None, False, "unknown")
 
@@ -84,7 +105,7 @@ def read_price(*parts: Optional[str]) -> PriceHint:
         # Skip amounts that are prize money, donations or budgets rather than
         # something a visitor pays to get in.
         window = text[max(0, match.start() - 60): match.end() + 30]
-        if _NOT_A_FEE.search(window):
+        if _NOT_A_FEE.search(window) or _FOR_A_GROUP.match(text, match.end()):
             continue
         whole = match.group(1) or match.group(3)
         cents = match.group(2) or match.group(4) or "0"

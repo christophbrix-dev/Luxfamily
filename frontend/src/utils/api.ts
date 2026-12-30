@@ -207,7 +207,7 @@ export type PlacesMeta = {
 export type ApiSource = {
   id: string;
   name: string;
-  kind: "ical" | "data_public_lu" | "html_scraper" | "json_ld" | "sitemap";
+  kind: "ical" | "data_public_lu" | "html_scraper" | "json_ld" | "sitemap" | "agenda";
   url: string;
   active: boolean;
   canton_default: string;

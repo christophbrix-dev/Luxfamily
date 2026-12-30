@@ -7,6 +7,8 @@ qualified; some cost 30 €.
 The half that matters here is what stays unknown. Filling the field in with a
 guess reproduces the original defect in a new disguise.
 """
+import unicodedata
+
 import pytest
 
 from price_hints import read_price
@@ -23,11 +25,29 @@ class TestFreeAdmission:
             "Fräien Entrée, ouni Umeldung",
             "Free entry all day",
             "Admission is free",
+            "Fräi Entrée",
+            "Entrée fräi | Brandbau",
+            "Entrée fräi fir jiddereen",
+            unicodedata.normalize("NFD", "Fräi Entrée"),
         ],
     )
     def test_recognised(self, text):
         hint = read_price(text)
         assert hint.is_free and hint.adult == 0.0 and hint.source == "event"
+
+    @pytest.mark.parametrize("text", [
+        "Barrierefräi Entrée",
+        "Entrée fräi fir Kanner bis 12 Joer",
+        "Eintritt frei für Kinder",
+        "Entrée gratuite pour les enfants",
+    ])
+    def test_free_for_some_is_not_free(self, text):
+        assert not read_price(text).is_free
+
+    def test_a_price_per_team_is_not_one_visitors(self):
+        assert read_price("Umeldung: 30 € pro Team").adult is None
+        assert read_price("Quizowend 2027 30€ Startgeld pro Equipe").adult is None
+        assert read_price("40€/personne").adult == 40.0
 
     def test_a_free_item_inside_a_paid_event_is_not_free_entry(self):
         """Real listing: the breakfast is free, the event is not.

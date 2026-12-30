@@ -24,8 +24,10 @@ import os
 import re
 import time
 import uuid
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 import httpx
 from bs4 import BeautifulSoup
@@ -33,12 +35,13 @@ from dateutil import parser as dateutil_parser
 from icalendar import Calendar
 
 import content_filter
+from agenda_pages import agenda_links, read_agenda_page, split_place, worth_reading
 from categorise import categorise
 from age_hints import read_age
 from event_places import Venue, declared_venue
 from event_times import declared_times, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
-from price_hints import read_price
+from price_hints import read_tariff
 from town_names import canonical_town
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
@@ -608,6 +611,7 @@ def _build_event_doc(
     image: str = "",
     venue: Venue = Venue(),
     kind: str = "",
+    tariff: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Build the stored event, or None when it does not belong in a family app.
 
@@ -658,7 +662,7 @@ def _build_event_doc(
         return None
 
     age = read_age(title, description)
-    price = read_price(title, description)
+    price = read_tariff(tariff, title, description)
 
     now = _now_iso()
     return {
@@ -1414,6 +1418,72 @@ def _collect_urls(node: Any, out: List[str]) -> None:
 
 
 IMPORTERS["json_ld"] = _import_json_ld
+
+
+# ---------------------------------------------------------------------------
+# Municipal calendar without declared data (see agenda_pages.py)
+# ---------------------------------------------------------------------------
+async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
+    """Follow the dated links of a calendar page and read each event's own."""
+    links = agenda_links(await _fetch_text(source["url"]), source["url"])
+    known_ids = await _known_external_ids(source, db)
+    deadline = _fetch_deadline()
+    inserted = blocked = read = unreadable = 0
+    days_of = Counter(link.series for link in links)
+    # Everything the calendar lists counts as seen: a week without anything new
+    # is not a calendar that stopped working.
+    skipped = 0
+
+    for link in worth_reading(links, datetime.now(ZoneInfo("Europe/Luxembourg")).date()):
+        if link.url in known_ids:
+            skipped += 1
+            continue
+        if _out_of_time(deadline, source.get("name", ""), read):
+            break
+        try:
+            read += 1
+            page = read_agenda_page(await _fetch_text(link.url), link)
+        except RobotsBlocked as rb:
+            logger.info("Skipping %s: %s", link.url, rb)
+            continue
+        except Exception as exc:
+            logger.warning("Event page %s failed: %s", link.url, describe_exception(exc))
+            continue
+        if page is None:
+            logger.warning("Source %s: no labelled facts on %s", source.get("name"), link.url)
+            unreadable += 1
+            continue
+        doc = _build_event_doc(
+            source=source,
+            external_id=link.url,
+            title=page.title,
+            description=page.text,
+            start_date=link.day,
+            # A calendar that links every day by itself has said how long it lasts.
+            end_date=None if days_of[link.series] > 1 else page.end_date,
+            time_str=page.time,
+            town=canonical_town(source.get("town_default", "Luxembourg")),
+            lat=float(source.get("lat_default", 49.6116)),
+            lng=float(source.get("lng_default", 6.1319)),
+            image=page.image,
+            tariff=page.price,
+            venue=declared_venue(split_place(page.place)),
+        )
+        if doc is None:
+            blocked += 1
+            continue
+        await db.events.insert_one(doc)
+        known_ids.add(link.url)
+        inserted += 1
+
+    if unreadable and unreadable == read:
+        # Not "skipped": the calendar still lists events and none can be read,
+        # which is what a redesigned page looks like from here.
+        raise RuntimeError(f"{unreadable} event page(s), none with the labels this reader knows")
+    return inserted, skipped, blocked
+
+
+IMPORTERS["agenda"] = _import_agenda
 
 
 # ---------------------------------------------------------------------------

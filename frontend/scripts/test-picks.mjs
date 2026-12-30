@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 
 import { isPickList, listOrder, PICK_LISTS, PICKS, picksFor } from "../src/data/picks.ts";
+import { homePoints } from "../src/utils/cantons.ts";
 import { distanceKm } from "../src/utils/viewport.ts";
 
 let failures = 0;
@@ -68,6 +69,10 @@ const strings = readFileSync("src/i18n/strings.ts", "utf8");
 for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
+
+const northern = picksFor("rain", "2026-12-30", null, distanceKm, homePoints(["Wiltz"]));
+check("a family from Wiltz sees what is there first", ids(northern).slice(0, 2).sort(), ["migo", "plomm"]);
+check("and no distance from a place it is not at", northern.every((p) => p.distanceKm === undefined), true);
 
 console.log(failures === 0
   ? `  test-picks: all checks passed (${PICKS.length} places)`
