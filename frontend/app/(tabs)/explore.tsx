@@ -24,6 +24,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
+import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
@@ -299,6 +300,10 @@ export default function Explore() {
   const kindLabel = useCallback(
     (kind: string) => labelOf(placesMeta?.categories?.[kind]), [labelOf, placesMeta],
   );
+  const nameOf = useCallback(
+    (p: ApiPlace) => placeName(p.name, placesMeta?.categories?.[p.kind]?.label_de, kindLabel(p.kind)),
+    [placesMeta, kindLabel],
+  );
   // "Wanderen & Weeër" would promise the trails, which have their own view.
   // What is left of that group here is its fitness trails.
   const placeGroupLabel = (id: string) =>
@@ -351,7 +356,7 @@ export default function Explore() {
         id: p.id,
         lat: p.lat,
         lng: p.lng,
-        name: p.name,
+        name: nameOf(p),
         ...lookOfPlace(p.kind, p.group),
         kindLabel: kindLabel(p.kind),
         btnLabel: t("openInMaps", lang),
@@ -362,7 +367,7 @@ export default function Explore() {
       // Keep whatever is on the map; a failed request is not an empty country.
       if (seq === placesSeq.current) setPlacesError(true);
     }
-  }, [lang, kindLabel, mode, trails, placeGroup]);
+  }, [lang, kindLabel, nameOf, mode, trails, placeGroup]);
 
   // Tapping a place opens it where the rest of the app opens places — there is
   // no detail screen for an OSM entry, and inventing one here would promise
@@ -747,6 +752,7 @@ export default function Explore() {
             cut={placesCut}
             mode={mode}
             kindLabel={kindLabel}
+            nameOf={nameOf}
             onPick={(id) => {
               mapRef.current?.showPlace(id);
               scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -1035,7 +1041,7 @@ export default function Explore() {
  * hold a name and a position, not a page.
  */
 function PlaceResults({
-  rows, tooFar, failed, onRetry, cut, mode, kindLabel, onPick, onCloser,
+  rows, tooFar, failed, onRetry, cut, mode, kindLabel, nameOf, onPick, onCloser,
 }: {
   rows: ApiPlace[] | null;
   tooFar: boolean;
@@ -1044,6 +1050,7 @@ function PlaceResults({
   cut: boolean;
   mode: "places" | "routes";
   kindLabel: (kind: string) => string;
+  nameOf: (p: ApiPlace) => string;
   onPick: (id: string) => void;
   onCloser: () => void;
 }) {
@@ -1090,8 +1097,8 @@ function PlaceResults({
               <Text style={styles.groupSign}>{look.sign}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.resultTitle} numberOfLines={1}>{p.name || kind || t("places", lang)}</Text>
-              {p.name && kind ? <Text style={styles.resultSub} numberOfLines={1}>{kind}</Text> : null}
+              <Text style={styles.resultTitle} numberOfLines={1}>{nameOf(p) || kind || t("places", lang)}</Text>
+              {p.name && kind && !nameOf(p).startsWith(kind) ? <Text style={styles.resultSub} numberOfLines={1}>{kind}</Text> : null}
             </View>
             <Ionicons name="locate-outline" size={18} color={palette.textMuted} />
           </TouchableOpacity>

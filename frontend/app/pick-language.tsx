@@ -10,6 +10,9 @@ import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { ONBOARDING_COPY } from "@/src/data/onboarding";
+import { pickLang } from "@/src/i18n/pickLang";
+import { t } from "@/src/i18n/strings";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -71,9 +74,9 @@ export default function PickLanguage() {
       </LinearGradient>
 
       <View style={styles.card}>
-        <Text style={styles.title}>Choose your language</Text>
+        <Text style={styles.title}>{t("chooseLanguage", selected)}</Text>
         <Text style={styles.sub}>
-          Wielt är Sprooch · Wähle deine Sprache · Choisissez votre langue · Escolha o seu idioma
+          Wiel deng Sprooch · Wähle deine Sprache · Choisissez votre langue · Escolha o seu idioma
         </Text>
 
         {/* The list scrolls and the button does not. Five languages are taller
@@ -112,7 +115,7 @@ export default function PickLanguage() {
         </ScrollView>
 
         <TouchableOpacity onPress={onConfirm} style={styles.cta} testID="lang-continue">
-          <Text style={styles.ctaTxt}>Continue</Text>
+          <Text style={styles.ctaTxt}>{pickLang(ONBOARDING_COPY.next, selected)}</Text>
           <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
