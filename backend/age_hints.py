@@ -24,6 +24,7 @@ with a toddler and made a crime play look like one for children.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import NamedTuple, Optional
 
 YEARS = r"(?:joer|jahren?|jahre|ans|années?|years?|yrs?)"
@@ -68,50 +69,63 @@ _NOT_AN_AGE = re.compile(
 )
 
 
-_MONEY = r"(?:\d{1,3}(?:[.,]\d{1,2})?\s*(?:€|eur(?:os?)?\b)|€\s*\d)"
+_MONEY = r"(?:\d{1,3}(?:[.,](?:\d{1,2}|-+))?\s*(?:€|eur(?:os?)?\b)|(?:€|\beur)\s*\d)"
+_WHO = (r"(?:kanner|kinder|enfants?|children|jonker|jugendliche|jeunes"
+        r"|sch[üé]ler|studenten|étudiants?|students?)")
 
 # What stands right before the age: "5 € fir Kanner vu 6 bis 12 Joer",
-# "5€ (bis 12 Joer)". Not "170 € Ab 16 Jahren", where the next fact begins.
+# "5€ (bis 12 Joer)", "5 € enfants (6-12 ans)". Not "170 € Ab 16 Jahren", where
+# the next fact begins.
 _PRICE_BEFORE = re.compile(
-    rf"{_MONEY}\s*[/:-]?\s*(?:\(|(?:fir|für|pour|for)\b)\s*(?:(?:all|les|d')\s*)?"
-    r"(?:(?:kanner|kinder|enfants?|children|jonker|jugendliche|jeunes)\s*)?\(?\s*$",
+    rf"{_MONEY}\s*[/:-]?\s*(?:"
+    rf"(?:\(|(?:fir|für|pour|for)\b)\s*(?:(?:all|les|d')\s*)?(?:{_WHO}\s*)?\(?|{_WHO}\s*\()\s*$",
     re.I,
 )
 # Or right after it: "(6-12 Jahre): 6 €", "(ab 13 Jahren) mit Ausweis: 9 €".
+# The words in between belong to the ticket only without a comma or a bar.
 _PRICE_AFTER = re.compile(
-    rf"\s*(?:\)\s*[:=/-]?|[:=/])\s*{_MONEY}|(?P<label>[^.;!?\n€]{{0,45}}?):\s*{_MONEY}", re.I)
-# "ab 6 Joer, Präis: 10 €" are two facts, the audience and what it costs.
+    rf"\s*(?:\)\s*[:=/-]?|[:=/])\s*{_MONEY}|(?P<label>[^.,;!?|•·–\n€-]{{0,45}}?):\s*{_MONEY}", re.I)
+# "ab 6 Joer Präis: 10 €" are two facts, the audience and what it costs.
 _NEW_FACT = re.compile(
-    r"pr[äe]is|prix|price|tarif|entr[ée]e|eintritt|k[äo]sch?ten|co[ûu]t|cost|fee|beitrag|participation", re.I)
-# "bis 12 Joer gratis" is a ticket as well. "Vun 8 Joer un. Gratis" is not.
-_FREE_AFTER = re.compile(r"\s*\)?\s*[:=-]?\s*(?:gratis|gratuit|kostenlos|kostenfrei|fr[äe]i|free)\b", re.I)
+    r"pr[äe]is|prix|price|tarif|entr[ée]e|eintritt|k[äo]sch?ten|co[ûu]t|cost|fee|beitrag|participation"
+    r"|teilnahme|material|ticket|vvk|billj|inscription|[au][nm]meldung|keess|kasse|caisse", re.I)
+_FREE = r"(?:gratis|gratuit|kostenlos|kostenfrei|fr[äe]i|free)\b"
+# "bis 12 Joer gratis", "(4-12 Joer): gratis". Not "Vun 8 Joer un. Gratis".
+_FREE_AFTER = re.compile(rf"\s*\)?\s*[:=-]?\s*{_FREE}", re.I)
+_FREE_IN_LIST = re.compile(rf"\s*\)\s*:\s*{_FREE}", re.I)
 
 
 def _is_ticket(match: "re.Match[str]", text: str) -> bool:
     after = _PRICE_AFTER.match(text, match.end())
     if after and not _NEW_FACT.search(after.group("label") or ""):
         return True
-    if match.re is _UPTO and _FREE_AFTER.match(text, match.end()):
+    free = _FREE_AFTER if match.re is _UPTO else _FREE_IN_LIST
+    if free.match(text, match.end()):
         return True
     return bool(_PRICE_BEFORE.search(text[max(0, match.start() - 60):match.start()]))
 
 
 def _without_tickets(text: str) -> str:
-    # Taken out whole, and ranges first: what is left of "6 bis 12 Joer" would
-    # otherwise be read as "bis 12 Joer".
-    for pattern in (_RANGE, _FROM, _UPTO):
-        text = pattern.sub(
-            lambda m, whole=text: " " if _is_ticket(m, whole) else m.group(0), text)
+    # A range is judged as a whole: "bis 12 Joer" inside "vu 6 bis 12 Joer" is
+    # not an age of its own, neither to read nor to take away.
+    ranges = list(_RANGE.finditer(text))
+    others = [m for pattern in (_FROM, _UPTO) for m in pattern.finditer(text)
+              if not any(m.start() < r.end() and r.start() < m.end() for r in ranges)]
+    spans = [m.span() for m in ranges + others if _is_ticket(m, text)]
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + " " + text[end:]
     return text
 
 
 def read_age(*parts: Optional[str], tickets: bool = False) -> AgeHint:
     """The age range this text states, or an honest "unstated".
 
-    `tickets=True` reads prices as ages too, the way it used to be. Only
-    fix_ticket_ages.py wants that, to recognise what was stored by mistake.
+    `tickets=True` reads prices as ages too. Only fix_ticket_ages.py wants
+    that, to recognise what was stored by mistake.
     """
-    text = " ".join(p for p in parts if p)
+    # A title and what follows it are two statements: "(6-12 Joer)" and then
+    # "10 € pro Kand" is no price list. NFC, because "ä" may arrive in two parts.
+    text = unicodedata.normalize("NFC", " · ".join(p for p in parts if p))
     if not text.strip():
         return AgeHint(None, None, "unknown")
 

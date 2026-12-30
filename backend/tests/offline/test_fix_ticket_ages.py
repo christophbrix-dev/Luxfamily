@@ -31,6 +31,16 @@ def test_what_changes(doc, source, expected):
     assert change(doc, source) == expected
 
 
+def test_a_short_cut_off_before_the_price_is_not_an_age():
+    """Wherever the importer cut, the copy must not outvote the whole text."""
+    for cut in range(1, len(TICKET)):
+        doc = _doc(TICKET, 0, 99, "unknown")
+        doc["short"] = {"de": TICKET[:cut]}
+        assert change(doc, WHOLE) is None, TICKET[:cut]
+        doc.update(_ages(6, 12, "event"))
+        assert change(doc, WHOLE) == _ages(0, 99, "unknown"), TICKET[:cut]
+
+
 def test_an_event_that_changed_since_is_skipped():
     db = mongomock.MongoClient().db
     db.events.insert_many([{"id": "a", **_ages(6, 12, "event")}, {"id": "b", **_ages(3, 12, "event")}])

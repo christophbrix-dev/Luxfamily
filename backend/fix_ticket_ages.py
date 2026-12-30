@@ -9,9 +9,11 @@ knows better now, but a stored event is never read again.
 
 Only events that are not over, and only two kinds of change: an age that is
 exactly the misread price goes back to what its source says, and an age the
-text states but nobody had read is filled in. An age an editor typed in matches
-neither, so it stays. The old values are kept in `age_before`. A plan older
-than a day is refused, and an event whose age changed since is skipped.
+text states but nobody had read is filled in. An age an editor typed in stays
+unless it happens to be the ticket's own numbers; nothing in the record tells
+those two apart, so read the list first. The old values are kept in
+`age_before`. A plan older than a day is refused, and an event whose age
+changed since is skipped.
 """
 from __future__ import annotations
 
@@ -30,9 +32,21 @@ PLAN_MAX_AGE_SECONDS = 24 * 3600
 FIELDS = ("age_min", "age_max", "age_source")
 
 
-def _text(doc: Dict[str, Any]) -> str:
-    return " ".join(v for field in ("title", "short", "description")
-                    for v in (doc.get(field) or {}).values() if isinstance(v, str))
+def _parts(doc: Dict[str, Any]) -> List[str]:
+    """Title, short and description, without a short that is only a cut-off copy.
+
+    Importers cut `short` out of the description after so many characters, and
+    "Kinder (6-12 Jahre)" without its ": 6 €" looks like an age.
+    """
+    def words(field: str, lang: str) -> str:
+        return " ".join(str((doc.get(field) or {}).get(lang) or "").split())
+
+    out = []
+    for lang in ("de", "fr", "en", "lb"):
+        title, short, description = (words(f, lang) for f in ("title", "short", "description"))
+        copied = description.startswith(short.rstrip(" .…"))
+        out += [title, "" if copied else short, description]
+    return [part for part in out if part]
 
 
 def _stored(low: Optional[int], high: Optional[int], source: str) -> Dict[str, Any]:
@@ -48,10 +62,10 @@ def _from_ticket(doc: Dict[str, Any], misread: AgeHint) -> bool:
 
 
 def change(doc: Dict[str, Any], source: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    text = _text(doc)
-    stated = read_age(text)
+    text = _parts(doc)
+    stated = read_age(*text)
     if doc.get("age_source") == "event":
-        if stated.source == "event" or not _from_ticket(doc, read_age(text, tickets=True)):
+        if stated.source == "event" or not _from_ticket(doc, read_age(*text, tickets=True)):
             return None
         low, high = source.get("age_min_default"), source.get("age_max_default")
         return _stored(low, high, "unknown" if is_whole_life(low, high) else "source")
