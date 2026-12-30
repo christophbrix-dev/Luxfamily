@@ -22,7 +22,12 @@ class TestStatedAges:
             ("Für Kinder ab 6 Jahren", 6, None),
             ("For children from 5 years", 5, None),
             ("conçu pour les enfants de 2 à 5 ans", 2, 5),
-            ("Kinder (6-12 Jahre) : 11 EUR", 6, 12),
+            ("Fir Kanner vu 7 - 9 Joer Dënschdeg, 14:30-16:30", 7, 9),
+            ("Vu 4 Joer un Gratis Umeldung: T 51 61 2", 4, None),
+            # What it costs stands beside the age, and is not about it.
+            ("Hemstal 170 € Ab 16 Jahren LU DE FR", 16, None),
+            ("Fir Kanner ab 6 Joer, Präis: 10 €", 6, None),
+            ("Für Kinder von 6 bis 10 Jahren. Kinder (6-12 Jahre): 5 €", 6, 10),
             ("vun 4 bis 10 Joer", 4, 10),
             ("jusqu'à 10 ans", None, 10),
         ],
@@ -62,6 +67,25 @@ class TestNumbersThatAreNotAges:
     def test_nothing_is_invented(self, text):
         hint = read_age(text)
         assert hint == (None, None, "unknown"), f"invented an age for {text!r}"
+
+
+class TestTicketsAreNotAges:
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Erwachsene: 21 EUR Schüler: 11 EUR Kinder (6-12 Jahre) : 11 EUR",
+            "Entrée: 10 € 5 € fir Kanner vu 6 bis 12 Joer. Reservatiounen",
+            "15€ Erwuessener / 5€ (bis 12 Joer) Mellt Iech un",
+            "15€ Adultes / 5€ (jusqu'à 12 ans) Inscrivez-vous",
+            "Schüler: 7 EUR Kinder (ab 6 Jahren): 4 EUR",
+            "Studenten (ab 13 Jahren) ab 18 mit Studentenausweis: 9 €* Kinder (6-12 Jahre): 6 €*",
+            "Entrée 12 €, Kanner bis 12 Joer gratis",
+            # And a pause is not an audience.
+            "Comeback nach einer Pause von 10 Jahren",
+        ],
+    )
+    def test_nothing_is_read(self, text):
+        assert read_age(text) == (None, None, "unknown")
 
 
 class TestInputHandling:
