@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
 import { LoadFailed } from "@/src/components/LoadFailed";
+import { LocationNote } from "@/src/components/LocationNote";
 import { PickTiles } from "@/src/components/PickTiles";
 import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
@@ -180,9 +181,8 @@ export default function Home() {
             <Ionicons name="location-outline" size={16} color={palette.primaryDark} />
             <Text style={styles.locationPromptTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
-        ) : !hasLocation ? (
-          <Text style={styles.locationOff} testID="home-location-off">{t("locationOff", lang)}</Text>
         ) : null}
+        <LocationNote />
 
         {nearYou.length > 0 ? (
           <>
@@ -271,7 +271,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     borderRadius: radii.md,
     backgroundColor: palette.primaryLight,
   },
-  locationOff: { fontSize: 14, lineHeight: 20, color: palette.textSecondary, textAlign: "center", marginHorizontal: 24, marginTop: 20 },
   locationPromptTxt: {
     fontSize: 13,
     fontWeight: "700",

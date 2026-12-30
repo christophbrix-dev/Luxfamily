@@ -43,10 +43,6 @@ export const STRINGS: Dict = {
     de: "Keine Altersangabe",
     fr: "Âge non indiqué",
   },
-  // Shown wherever an event carries no age. The organiser did not say, and
-  // the app used to fill the silence with "0-99" — which in a family app
-  // reads as "newborns welcome". Saying nothing was known, and leaving the
-  // judgement to the parent, is the honest version.
   priceNotStated: {
     en: "Price not stated",
     de: "Kein Preis angegeben",
@@ -330,10 +326,15 @@ export const STRINGS: Dict = {
     de: "Deine gemerkten Events sind vorbei oder nicht mehr gelistet.",
     fr: "Vos événements enregistrés sont passés ou ne sont plus listés.",
   },
+  locationNotFound: {
+    en: "We cannot find your location right now. Try again later.",
+    de: "Wir finden deinen Standort gerade nicht. Versuche es später noch einmal.",
+    fr: "Impossible de trouver votre position pour le moment. Réessayez plus tard.",
+  },
   locationOff: {
-    en: "Without your location we cannot sort by distance. You can allow it in the phone's settings.",
-    de: "Ohne Standort können wir nicht nach Entfernung sortieren. Du kannst ihn in den Handy-Einstellungen erlauben.",
-    fr: "Sans votre position, nous ne pouvons pas trier par distance. Vous pouvez l'autoriser dans les réglages du téléphone.",
+    en: "Without your location we cannot sort by distance. You can allow it in the settings.",
+    de: "Ohne Standort können wir nicht nach Entfernung sortieren. Du kannst ihn in den Einstellungen erlauben.",
+    fr: "Sans votre position, nous ne pouvons pas trier par distance. Vous pouvez l'autoriser dans les réglages.",
   },
   noPlacesHere: {
     en: "We know of no place like this here.",
@@ -400,7 +401,6 @@ export const STRINGS: Dict = {
     de: "Du siehst nur die nächsten. Zoome näher für mehr.",
     fr: "Seuls les plus proches sont affichés. Zoomez pour en voir plus.",
   },
-  placesFailed: { en: "Could not be loaded", de: "Konnte nicht geladen werden", fr: "Chargement impossible" },
   noMatch: {
     en: "Nothing found with these filters.",
     de: "Nichts gefunden mit diesen Filtern.",
@@ -414,16 +414,10 @@ export const STRINGS: Dict = {
     de: "Du bist gerade nicht in Luxemburg, darum zeigen wir das ganze Land.",
     fr: "Vous n'êtes pas au Luxembourg, nous montrons donc tout le pays.",
   },
-  noPosition: {
-    en: "We cannot see your location. You can allow it in your device settings.",
-    de: "Wir sehen deinen Standort nicht. Du kannst ihn in den Einstellungen erlauben.",
-    fr: "Votre position n'est pas disponible. Vous pouvez l'autoriser dans les réglages.",
-  },
   result:            { en: "result",            de: "Ergebnis",             fr: "résultat" },
   results:           { en: "results",           de: "Ergebnisse",           fr: "résultats" },
   openDetails:       { en: "Details",           de: "Details",              fr: "Détails" },
 
-  // ------- Booking flow -------
   back:              { en: "Back",              de: "Zurück",               fr: "Retour" },
 
   // ------- Sponsor flow -------
@@ -885,7 +879,8 @@ const LB_OVERRIDES: Record<string, string> = {
   stillRunning:          "Leeft nach",
   nothingInSpan:         "Fir dësen Zäitraum kenne mir keen Event.",
   savedAreOver:          "Deng gespäichert Eventer sinn eriwwer oder net méi opgelëscht.",
-  locationOff:           "Ouni Positioun kënne mir net no Distanz sortéieren. Du kanns se an den Astellunge vum Handy erlaben.",
+  locationNotFound:      "Mir fannen deng Positioun grad net. Probéier et méi spéit nach eemol.",
+  locationOff:           "Ouni Positioun kënne mir net no Distanz sortéieren. Du kanns se an den Astellungen erlaben.",
   noPlacesHere:          "Hei kenne mir keng esou Plaz.",
   bizMissing:            "Fëllt w.e.g. Numm, Betrib an E-Mail aus.",
   bizBadEmail:           "Dës E-Mail-Adress gesäit net komplett aus.",
@@ -907,13 +902,11 @@ const LB_OVERRIDES: Record<string, string> = {
   zoomForTrails:         "Zoom méi no, fir Weeër ze gesinn.",
   nearestPlaces:         "Du gesäis nëmmen déi noosten. Wiel eng Zort oder zoom méi no fir méi.",
   nearestTrails:         "Du gesäis nëmmen déi noosten. Zoom méi no fir méi.",
-  placesFailed:          "Konnt net geluede ginn",
   noMatch:               "Näischt fonnt mat dëse Filteren.",
   resetFilters:          "Filteren zerécksetzen",
   wholeCountry:          "Ganz Lëtzebuerg weisen",
   nearMe:                "Bei mir",
   abroad:                "Du bass grad net zu Lëtzebuerg, dofir weise mir dat ganzt Land.",
-  noPosition:            "Mir gesinn deng Positioun net. Du kanns se an den Astellungen erlaben.",
   anytime:               "Zu all Zäit",
   settings:              "Astellungen",
   appearance:            "Erscheinung",

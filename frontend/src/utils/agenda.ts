@@ -49,16 +49,20 @@ function byTime(a: Dated, b: Dated): number {
 }
 
 /**
- * What begins inside the span, by day, and apart from it what began before and
- * is still on. Only with a stated end: without one nobody knows.
+ * What begins inside the span, by day, and apart from it what is on already.
+ * Only with a stated end: without one nobody knows. An exhibition that opens in
+ * three weeks is not "still on" in the month after; there it stands under the
+ * first day of the span, like everything else one can go to that day.
  */
-export function agenda<T extends Dated>(all: readonly T[], span: Span): { days: [string, T[]][]; running: T[] } {
+export function agenda<T extends Dated>(all: readonly T[], span: Span, today: string): { days: [string, T[]][]; running: T[] } {
   const days = new Map<string, T[]>();
   const running: T[] = [];
   for (const p of all) {
     if (!p.startDate) continue;
     if (p.startDate < span.from) {
-      if (p.endDate && p.endDate >= span.from) running.push(p);
+      if (!p.endDate || p.endDate < span.from) continue;
+      if (p.startDate <= today) running.push(p);
+      else days.set(span.from, [...(days.get(span.from) ?? []), p]);
     } else if (p.startDate <= span.to) {
       days.set(p.startDate, [...(days.get(p.startDate) ?? []), p]);
     }

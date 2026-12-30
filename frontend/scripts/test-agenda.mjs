@@ -28,10 +28,15 @@ const got = agenda([
   e("sunday", "2027-01-03"), e("monday", "2027-01-04"), e("expo", "2026-10-01", { endDate: "2027-02-20" }),
   e("ends first", "2026-12-01", { endDate: "2027-01-02" }), e("over", "2026-12-01", { endDate: "2026-12-24" }),
   e("no end", "2026-12-01"), { name: "no date" },
-], weekendSpan("2026-12-30"));
+], weekendSpan("2026-12-30"), "2026-12-30");
 check("by day, nine before nineteen", got.days.map(([d, items]) => [d, items.map((p) => p.name)]),
   [["2027-01-02", ["morning", "evening", "no time"]], ["2027-01-03", ["sunday"]]]);
 check("what is still on, soonest to end first", got.running.map((p) => p.name), ["ends first", "expo"]);
+
+const ahead = agenda([e("market", "2026-12-31", { endDate: "2027-01-03" }), e("expo", "2027-01-20", { endDate: "2027-02-10" })],
+  weekendSpan("2026-12-30"), "2026-12-30");
+check("a market that opens tomorrow is not still on", [ahead.running, ahead.days.map(([d, i]) => [d, i.map((p) => p.name)])],
+  [[], [["2027-01-02", ["market"]]]]);
 
 if (failures) process.exit(1);
 console.log("  test-agenda: all checks passed");

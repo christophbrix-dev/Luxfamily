@@ -24,6 +24,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Chip } from "@/src/components/Chip";
 import { LoadFailed } from "@/src/components/LoadFailed";
+import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -184,6 +185,7 @@ export default function Places() {
           <Text style={styles.promptTxt}>{t("enableLocation", lang)}</Text>
         </TouchableOpacity>
       ) : null}
+      <LocationNote />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {!coords && centre ? (

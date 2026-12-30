@@ -29,15 +29,17 @@ export default function Calendar() {
   const span = chip === "weekend" ? weekendSpan(today) : chip === "7days" ? weekSpan(today)
     : months[Number(chip.slice(-1))];
   const { from, to } = span;
-  const { days, running } = useMemo(() => agenda(places ?? [], { from, to }), [places, from, to]);
+  const { days, running } = useMemo(() => agenda(places ?? [], { from, to }, today), [places, from, to, today]);
 
   // Names of our own: the browser's German stood in for Lëtzebuergesch here,
   // and "SAMSTAG, 2. JANUAR" is not what this app speaks.
   const dayLabel = (iso: string) => {
     const [y, m, d] = iso.split("-").map(Number);
     const weekday = WEEKDAYS_LONG[lang][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-    const dot = lang === "de" || lang === "lb" ? "." : "";
-    return `${weekday}, ${d}${dot} ${lang === "pt" ? "de " : ""}${MONTHS[lang][m - 1]}`;
+    const month = MONTHS[lang][m - 1];
+    if (lang === "fr") return `${weekday} ${d === 1 ? "1er" : d} ${month.toLowerCase()}`;
+    if (lang === "pt") return `${weekday}, ${d} de ${month.toLowerCase()}`;
+    return `${weekday}, ${d}${lang === "en" ? "" : "."} ${month}`;
   };
   const groups = [
     ...days.map(([day, items]) => ({ label: dayLabel(day), items })),

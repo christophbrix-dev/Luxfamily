@@ -23,7 +23,7 @@ import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
 import { boxDate, dateNote, relevantFrom, todayIso } from "@/src/utils/eventDates";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
-import { activeFill, onAccent, radii, type Palette, shadowFor } from "@/src/theme";
+import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, ApiEventSummary } from "@/src/utils/api";
@@ -140,15 +140,16 @@ export default function EventsTab() {
   // "wheelchair" there opened this tab on nothing, without touching a filter.
   const load = useCallback(async () => {
     try {
-      setError(null);
-      setEvents(await api.publicEvents({
+      const rows = await api.publicEvents({
         // Narrows only. The server keeps the date in charge, so a concert in
         // three months two streets away does not climb over tomorrow's fete.
         ...radiusWindow(distance, coords),
-      }));
+      });
+      setEvents(rows);
+      setError(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load events");
-      setEvents([]);
+      // What was loaded stays; without a connection it is still the best there is.
     }
   }, [distance, coords]);
 
@@ -191,7 +192,7 @@ export default function EventsTab() {
         <View>
           <Text style={styles.h1}>{t("events", lang)}</Text>
           <Text style={styles.sub}>
-            {error ? "" : events
+            {error ? (events ? t("loadFailed", lang) : "") : events
               ? activeFilterCount > 0
                 ? `${filtered.length} / ${events.length} (${t("filtered", lang)})`
                 : `${events.length} ${events.length === 1 ? t("activity", lang) : t("activities", lang)}`
@@ -258,7 +259,7 @@ export default function EventsTab() {
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={palette.primary} />
         </View>
-      ) : error ? (
+      ) : events === null ? (
         <LoadFailed onRetry={load} />
       ) : !events || events.length === 0 ? (
         <ScrollView
@@ -512,16 +513,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center",
   },
   loadingWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
-  errorWrap: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 10 },
-  errorTxt: { color: palette.textSecondary, textAlign: "center" },
-  retryBtn: {
-    marginTop: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: palette.primary,
-  },
-  retryTxt: { color: onAccent(mode), fontWeight: "700" },
   emptyWrap: { padding: 40, alignItems: "center", gap: 10, flexGrow: 1, justifyContent: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: palette.textPrimary, marginTop: 6 },
   emptyTxt: { color: palette.textSecondary, textAlign: "center", maxWidth: 280, lineHeight: 20 },

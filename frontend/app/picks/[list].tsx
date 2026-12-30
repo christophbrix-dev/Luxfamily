@@ -6,6 +6,7 @@ import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "r
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PICK_LABELS } from "@/src/components/PickTiles";
+import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { homePoints } from "@/src/utils/cantons";
 import { isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor } from "@/src/data/picks";
@@ -59,9 +60,8 @@ export default function Picks() {
             <Ionicons name="locate" size={18} color={palette.primaryDark} />
             <Text style={styles.nearTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
-        ) : !coords ? (
-          <Text style={styles.note} testID="picks-location-off">{t("locationOff", lang)}</Text>
         ) : null}
+        <LocationNote />
         {rows.map((p) => <PickCard key={p.id} pick={p} showAccess={list === "wheelchair"} />)}
       </ScrollView>
     </SafeAreaView>

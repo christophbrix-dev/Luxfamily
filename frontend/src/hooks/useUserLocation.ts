@@ -11,6 +11,7 @@
 
 import * as Location from "expo-location";
 import { useCallback, useEffect, useState } from "react";
+import { AppState } from "react-native";
 
 import { storage } from "@/src/utils/storage";
 
@@ -21,7 +22,7 @@ export type Coords = { lat: number; lng: number };
 export type LocationState = {
   coords: Coords | null;
   /** "granted" once we have a position, "denied" if refused, "unasked" before. */
-  status: "unasked" | "granted" | "denied" | "loading";
+  status: "unasked" | "granted" | "denied" | "unavailable" | "loading";
 };
 
 let cache: LocationState = { coords: null, status: "unasked" };
@@ -79,12 +80,14 @@ async function locate(interactive: boolean): Promise<void> {
 
     publish({
       coords: pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null,
-      status: pos ? "granted" : "denied",
+      status: pos ? "granted" : "unavailable",
     });
   } catch {
     // A device with location switched off, or a simulator with none set. Not an
     // error worth showing: the app simply carries on without distances.
-    publish({ coords: null, status: "denied" });
+    // Allowed but not found is not "denied": nothing is to be changed in the
+    // settings, and asking again may well work.
+    publish({ coords: null, status: "unavailable" });
   }
 }
 
@@ -95,7 +98,12 @@ export function useUserLocation() {
     listeners.add(setState);
     // Non-interactive: picks up a permission granted earlier, never prompts.
     void locate(false);
+    // Somebody who allows it in the settings comes back expecting it to work.
+    const back = AppState.addEventListener("change", (now) => {
+      if (now === "active" && !cache.coords && cache.status !== "loading") void locate(false);
+    });
     return () => {
+      back.remove();
       listeners.delete(setState);
     };
   }, []);
