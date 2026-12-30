@@ -149,6 +149,6 @@ def test_the_sources_are_created_once():
     db = mongomock.MongoClient().db
     rows = sources()
     assert [(r["town_default"], r["canton_default"]) for r in rows] == [
-        ("Wiltz", "Wiltz"), ("Clervaux", "Clervaux"), ("Winseler", "Wiltz")]
+        ("Wiltz", "Wiltz"), ("Clervaux", "Clervaux"), ("Winseler", "Wiltz"), ("Luxembourg", "Luxembourg")]
     assert all(r["kind"] in importers.IMPORTERS for r in rows)
-    assert len(create(db, rows)) == 3 and create(db, rows) == []
+    assert len(create(db, rows)) == 4 and create(db, rows) == []

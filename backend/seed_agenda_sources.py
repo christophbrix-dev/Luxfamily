@@ -42,6 +42,16 @@ def sources() -> List[Dict[str, Any]]:
             "geocode_precision_default": "commune", "selectors": None,
             "discovered_from": "seed_agenda_sources.py",
         })
+    out.append({
+        "name": "Eltereforum — Agenda", "kind": "eltereforum",
+        "url": "https://eltereforum.lu/de/notre-agenda", "homepage": "https://eltereforum.lu/",
+        # Ten towns; each meeting brings its own.
+        "canton_default": "Luxembourg", "town_default": "Luxembourg",
+        "category_default": ["Culture"], "age_min_default": 0, "age_max_default": 99,
+        "lat_default": 49.6116, "lng_default": 6.1319,
+        "geocode_precision_default": "commune", "selectors": None,
+        "discovered_from": "seed_agenda_sources.py",
+    })
     return out
 
 
