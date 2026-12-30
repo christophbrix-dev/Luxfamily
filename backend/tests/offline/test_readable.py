@@ -49,6 +49,8 @@ class TestNotices:
         "Assemblée générale – Harmonie Clemency", "Assemblee générale", "Generalversammlung Landjugend Furen",
         "Verre", "Pabeier – Papier", "Biooffäll – Biodéchets", "Déchets encombrants – Sperrmüll",
         "Asammele vu Chrëschtbeemercher", "Enlèvement des sapins de Noël", "Fermeture de fin d’année",
+        "Late Night Bus pour la nuit du 31 décembre", "Silvester / Late Night Bus", "Valorlux", "Versammlung für die lokalen Vereine",
+        "Programm Zooschule Sommersaison - C1 | Parc Merveilleux", "Veranstaltungen | Parc Merveilleux Bettembourg",
         "Horaires centres STEP", "SÉANCES D’INFORMATION JURIDIQUES GRATUITES",
     ])
     def test_not_an_outing(self, title):
@@ -57,6 +59,7 @@ class TestNotices:
     @pytest.mark.parametrize("title", [
         "10. VEINER PABEIER-A BEICHERDEEG", "Buergbrennen", "Repair Café", "Bicherbus", "Neijoerschpatt CSV Dippech",
         "Atelier papier mâché", "Chasse au trésor Fairtrade", "Info-Kaffee Demenz Balance Model",
+        "Night Bus Party", "Nightbus Tour – Lichter der Stadt", "Silvester 2026", "Amicale Carpe Vitam – Beemercher asammelen",
         "Late Glass: Verre et lumière", "Chrëschtbeemverkaf", "Bal de la St. Sylvestre",
     ])
     def test_an_outing(self, title):

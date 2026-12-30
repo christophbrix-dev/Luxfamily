@@ -455,36 +455,7 @@ def strip_site_tail(title: str, site: Optional[str] = None) -> str:
 
 def is_not_an_event(title: str, site: Optional[str] = None) -> bool:
     """True for a page that is a section of a website, not something happening."""
-    # "Veranstaltungen | Parc Merveilleux Bettembourg" signs with more than its name.
-    head = (title or "").split(" | ")[0]
-    return any(_NOT_AN_EVENT.match(t) for t in (strip_site_tail(title or "", site), head))
-
-
-# What a commune or a club puts in its calendar for its own people. By the
-# beginning of the title where the word alone would also hit a workshop about it.
-_NOTICE = re.compile(
-    # Rubbish: "Déchets encombrants – Sperrmüll", "Biooffäll – Biodéchets", "Valorlux".
-    r"^(?:collecte (?:de|des|du) |ramassage )?(?:d[ée]chets|biod[ée]chets|\w*off[äa]ll|sperrm[üu]ll|elektroschrott|valorlux|altpab[ée]ier)\b"
-    r"|^asammele vun de chr[ëe]schtbeemercher|\b(?:chr[ëe]scht)?beemercher asammelen|collecte des sapins"
-    # Closed: "Fermeture ECO-CENTER – 31.12.2026".
-    r"|^fermeture (?:exceptionnelle|annuelle|de fin d.ann[ée]e|eco|(?:de l|du |des ).{0,3}(?:eco|recycl|service|bureau|administration|commune))"
-    # A bus home is a good thing, and still nothing to go to.
-    r"|^(?:silvester\W+)?(?:late\s+)?night\s?bus\b"
-    # The council's sittings, but not the children's council.
-    r"|^(?:conseil communal|gemengerot|gemeinderat(?:ssitzung)?)\b(?!.*(?:kanner|kinder|enfant|jugend|jeune))"
-    # Members only.
-    r"|\b(?:generalversammlung|assembl[ée]e g[ée]n[ée]rale)\b(?!.*(?:\+|&|\b(?:mat|mit|avec|suivie?|duerno|anschl)).*(?:concert|konzert|fest|bal\b|theater))"
-    r"|^versammlung f[üu]r die lokalen vereine",
-    re.IGNORECASE,
-)
-# The zoo's programmes for school classes, one page for each age.
-_FOR_CLASSES = re.compile(r"/zooschule/", re.IGNORECASE)
-
-
-def is_notice(title: str, url: str = "") -> bool:
-    """Something to know, or for members or classes: nobody's afternoon out."""
-    name = unicodedata.normalize("NFC", title or "").strip()
-    return bool(_NOTICE.search(name) or _FOR_CLASSES.search(url or ""))
+    return bool(_NOT_AN_EVENT.match(strip_site_tail(title or "", site)))
 
 
 _HOLIDAY = (
@@ -699,9 +670,6 @@ def _build_event_doc(
                        source.get("name"), title[:60])
         return None
     title = strip_site_tail(title, site)
-    if is_notice(title, external_id):
-        logger.warning("Source %s: a notice, not an event, refused: %s", source.get("name"), title[:60])
-        return None
     if is_bare_holiday(title, _strip_markup(description or ""), time_str, venue.name, venue.address):
         logger.warning("Source %s: a bank holiday without an event, refused: %s", source.get("name"), title[:60])
         return None
@@ -1803,19 +1771,22 @@ def _extract_open_graph_event(html: str, *, page_url: str) -> Optional[Dict[str,
     if not start:
         start = _extract_date_from_url(page_url)
 
+    # The day somebody wrote about it is not the day it happens: a bus for New
+    # Year's Eve stood on the 30th that way.
+    written = og("article:published_time")
+    written_on = _to_iso_date(written) if written else None
+
     # 2. <time datetime="..."> tags (require a value that includes a year)
     if not start:
         for tag in soup.find_all("time"):
             dt = tag.get("datetime") or tag.get_text(strip=True)
             iso = _to_iso_date(dt) if dt else None
-            if iso and iso.startswith(("19", "20")):
+            if iso and iso != written_on and iso.startswith(("19", "20")):
                 start = iso
                 break
 
     # 3. Meta tags (some CMSes)
     if not start:
-        # Not article:published_time: the day somebody wrote about it is not the
-        # day it happens. A bus for New Year's Eve stood on the 30th that way.
         for prop in ("event:start_time", "event:start_date", "startDate"):
             dt = og(prop)
             iso = _to_iso_date(dt) if dt else None
@@ -1823,8 +1794,9 @@ def _extract_open_graph_event(html: str, *, page_url: str) -> Optional[Dict[str,
                 start = iso
                 break
 
-    # 4. Last resort: date-like strings in the visible page text
-    if not start:
+    # 4. Last resort: date-like strings in the visible page text. Not in an
+    #    article, where the first one is "Publié le" or the closing date.
+    if not start and not written_on:
         text_blob = soup.get_text(" ")[:5000]
         date_match = re.search(
             r"\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}"

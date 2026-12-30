@@ -76,18 +76,15 @@ _FOR_A_GROUP = re.compile(
 _JUST_FREE = re.compile(r"\s*(?:gratuit|gratis|fr[äe]i|free|kostenlos)\w?\s*", re.I)
 
 
-_WHOLE_COURSE = re.compile(r"\b(?:montant|prix|preis|tarif) (?:du|des|f[üu]r den) (?:cou?r?s|kurs)\b", re.I)
-_BARE_AMOUNT = re.compile(r"\s*(?:montant|beitrag)\b", re.I)
-# The same house writes "Montant du cours 135€" for yoga and "Montant 135€" for
-# pilates. No single evening in any of these calendars costs that much.
-_NO_ENTRANCE_FEE = 80.0
+_COURSE_FEE = re.compile(r"\b(?:montant|prix|preis|tarif) (?:du|f[üu]r den) (?:cou?r?s|kurs)\b", re.I)
+_ONCE = re.compile(r"(?:/|\bpar\b|\bpro\b|\bper\b)\s*(?:s[ée]ance|cours|stunde|stonn|termin|mol|mal|session)|essai|probe|schnupper", re.I)
 
 
 def is_course_price(tariff: str, amount: Optional[float]) -> bool:
-    """What is asked is for a course, not for coming once."""
-    text = unicodedata.normalize("NFC", tariff or "")
-    return bool(amount) and bool(
-        _WHOLE_COURSE.search(text) or (_BARE_AMOUNT.match(text) and amount >= _NO_ENTRANCE_FEE))
+    """What is asked is for a course, not for coming once. Only where it says so:
+    "Montant 135€" for pilates most likely is one too, and nobody wrote it."""
+    fee = unicodedata.normalize("NFC", tariff or "")
+    return bool(amount) and bool(_COURSE_FEE.search(fee)) and not _ONCE.search(fee)
 
 
 def read_tariff(tariff: str, *text: Optional[str]) -> PriceHint:

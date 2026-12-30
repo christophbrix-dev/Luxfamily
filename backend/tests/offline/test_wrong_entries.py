@@ -6,7 +6,7 @@ import pytest
 
 from fix_wrong_entries import apply_plan, event_change, place_change
 from event_places import Venue
-from importers import _build_event_doc, _extract_open_graph_event, is_bare_holiday, is_not_an_event, is_notice
+from importers import _build_event_doc, _extract_open_graph_event, is_bare_holiday
 from price_hints import is_course_price, read_tariff
 
 
@@ -72,50 +72,28 @@ def test_a_hidden_place_is_in_no_list(app_module, client, run):
         assert [p["id"] for p in answer.json()] == ["farm"]
 
 
-@pytest.mark.parametrize("title", [
-    "Déchets encombrants – Sperrmüll", "Déchets électriques – Elektroschrott", "Biooffäll – Biodéchets", "Reschtoffäll – Déchets ménagers",
-    "Valorlux", "Asammele vun de Chrëschtbeemercher | Collecte des sapins de Noël", "Amicale Carpe Vitam – Beemercher asammelen",
-    "Fermeture ECO-CENTER – 31.12.2026", "Fermeture de fin d’année", "Fermeture exceptionnelle des services communaux (après-midi)",
-    "Late Night Bus pour la nuit du 31 décembre 2026 au 1er janvier 2027", "Silvester / Late Night Bus",
-    "Conseil communal – Séance publique", "Generalversammlung", "Assemblée générale – Harmonie Clemency",
-    "Versammlung für die lokalen Vereine", unicodedata.normalize("NFD", "Déchets ménagers"),
-])
-def test_a_notice_is_no_event(title):
-    assert is_notice(title)
-
-
-@pytest.mark.parametrize("title", [
-    "Upcycling-Atelier: aus Offall gëtt Konscht", "Grouss Botz – Ëmweltkommissioun", "Fermeture du festival: grand concert",
-    "Bal mat Late Night Bus", "Conseil communal des enfants", "Generalversammlung mat Concert", "Silvester 2026", "Een Tour duerch d’Natur",
-    "Chrëschtbeemverbrennen", "Repair Café",
-])
-def test_and_these_are(title):
-    assert not is_notice(title)
-
-
-def test_the_zoos_programmes_for_classes_and_its_news_page():
-    assert is_notice("Programm Zooschule Sommersaison - C1", "https://www.parc-merveilleux.lu/zooschule/programm-c1")
-    assert is_not_an_event("Veranstaltungen | Parc Merveilleux Bettembourg")
-    assert not is_not_an_event("Een Tour duerch d’Natur | Balades nature")
-
-
-def test_the_stored_ones_are_hidden_and_the_course_is_named():
-    def stored(title, text="", **over):
-        return {"title": {"de": title}, "description": {"de": text or title}, "external_id": "https://x.lu/1", "price_source": "event", **over}
-    assert event_change(stored("Valorlux"))["published"] is False
-    assert event_change(stored("Yoga", "Ruhe. Tarif: Montant du cous 135€", price_adult=135.0)) == {"price_source": "course"}
-    assert event_change(stored("Theater", "Tarif: Plein Tarif 26€", price_adult=26.0)) is None
+def test_the_price_of_a_stored_course_is_named():
+    def stored(text, price):
+        return {"title": {"de": "Yoga"}, "description": {"de": text}, "external_id": "https://x.lu/1", "price_source": "event", "price_adult": price}
+    assert event_change(stored("Ruhe. Tarif: Montant du cous 135€", 135.0)) == {"price_source": "course"}
+    assert event_change(stored("Tarif: Plein Tarif 26€", 26.0)) is None
 
 
 @pytest.mark.parametrize("tariff, amount, course", [
-    ("Montant du cours 81€", 81.0, True), ("Montant 135€", 135.0, True), ("Beitrag 150€", 150.0, True),
-    ("Montant 55€", 55.0, False), ("Plein Tarif 135€", 135.0, False), ("Prix 50€", 50.0, False), ("Montant du cours", None, False),
+    ("Montant du cours 81€", 81.0, True), ("Montant 135€", 135.0, False), ("Plein Tarif 135€", 135.0, False),
+    ("Tarif du cours 12€ par séance", 12.0, False), ("Prix du cours d'essai 10€", 10.0, False), ("Montant du cours", None, False),
 ])
 def test_the_price_of_a_course(tariff, amount, course):
     assert is_course_price(tariff, amount) is course
     assert (read_tariff(tariff).source == "course") is course
 
 
-def test_the_day_an_article_was_written_is_not_the_day_it_happens():
-    html = '<meta property="og:title" content="Late Bus"><meta property="article:published_time" content="2026-12-30T08:00:00">'
-    assert _extract_open_graph_event(html, page_url="https://x.lu/actualites/late") is None
+@pytest.mark.parametrize("extra, day", [
+    ("", None), ('<time datetime="2026-12-30T08:00:00">30.12.</time>', None),
+    ("<p>Publié le 30 décembre 2026</p>", None), ('<time datetime="2027-01-20T19:00:00">x</time>', "2027-01-20"),
+])
+def test_the_day_an_article_was_written_is_not_the_day_it_happens(extra, day):
+    html = ('<meta property="og:title" content="Late Bus">'
+            '<meta property="article:published_time" content="2026-12-30T08:00:00">' + extra)
+    found = _extract_open_graph_event(html, page_url="https://x.lu/actualites/late")
+    assert (found or {}).get("startDate") == day
