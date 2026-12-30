@@ -418,7 +418,7 @@ export const STRINGS: Dict = {
   },
   hoursFromOsm: {
     en: "According to OpenStreetMap. May differ in the holidays.",
-    de: "Laut OpenStreetMap. In den Ferien oft anders.",
+    de: "Laut OpenStreetMap. In den Ferien vielleicht anders.",
     fr: "Selon OpenStreetMap. Peut changer pendant les vacances.",
   },
   reopens:           { en: "Closed. Opens again on", de: "Geschlossen. Wieder offen ab", fr: "Fermé. Réouverture le" },
@@ -958,7 +958,7 @@ const LB_OVERRIDES: Record<string, string> = {
   pickCalm:              "Méi roueg",
   checkOpen:             "Kuck virdrun no, ob op ass.",
   fromCanton:            "ongeféier {km} km vu {canton}, Loftlinn",
-  hoursFromOsm:          "Laut OpenStreetMap. An der Vakanz dacks anescht.",
+  hoursFromOsm:          "Laut OpenStreetMap. An der Vakanz vläicht anescht.",
   reopens:               "Zou. Erëm op ab dem",
   callFirst:             "W.e.g. virdrun uruffen",
   calmNote:              "Eis Empfeelung. All Kand ass anescht.",

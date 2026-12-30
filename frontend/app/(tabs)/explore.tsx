@@ -24,7 +24,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
-import { ageKnown, found, soldOut, suitsAges } from "@/src/utils/eventLists";
+import { ageKnown, asked, found, soldOut, suitsAges } from "@/src/utils/eventLists";
 import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
@@ -48,7 +48,7 @@ import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventWhen } from "@/src/utils/eventWhen";
 import { eventHref } from "@/src/utils/toPlace";
 import {
-  FOLLOW_FROM_ZOOM, CANTON_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
+  FOLLOW_FROM_ZOOM, CANTON_ZOOM, TOWN_ZOOM, untouched, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "@/src/utils/viewport";
 
 /** How many rows a list grows by. */
@@ -152,7 +152,7 @@ export default function Explore() {
       // the cantons, because choosing one leaves the view.
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
       return suitsAges(e, filters.age) && found(e, query,
-        [...e.category.map((c) => optionLabel(c, lang)), ...otherNames(e.town), ...otherNames(e.canton)]);
+        [...e.category.map((c) => optionLabel(c, lang)), ...asked(otherNames(e.town), query), ...asked(otherNames(e.canton), query)]);
     });
   }, [events, narrowed, canton, groups, query, lang, view, filters.age, over]);
 
@@ -485,28 +485,33 @@ export default function Explore() {
   // With events it waits for the first answer of the calendar, because how
   // close to look depends on what is on there.
   const opened = useRef(false);
+  // Nobody has moved or zoomed the map since it opened on their canton.
+  const cantonShown = useRef<{ lat: number; lng: number } | null>(null);
+  const stillAtCanton = useCallback(() => {
+    const seen = viewRef.current;
+    return cantonShown.current !== null && seen !== null
+      && untouched(seen, cantonShown.current);
+  }, []);
   const settled = mode !== "events" || events !== null || loadError;
   useEffect(() => {
     if (!mapReady || !coords || !settled || opened.current) return;
     opened.current = true;
     // The position may come a moment after the canton below was shown.
-    const justCanton = Date.now() - cantonAt.current < 5000;
-    if (awaitingHome.current || narrowed || (followsView(viewRef.current) && !justCanton)) return;
+    if (awaitingHome.current || narrowed || (followsView(viewRef.current) && !stillAtCanton())) return;
     goHome(coords);
-  }, [mapReady, coords, settled, narrowed, goHome]);
+  }, [mapReady, coords, settled, narrowed, goHome, stillAtCanton]);
 
   // Without a position, on the canton they said they live in. Two families from
-  // Wiltz zoomed into the middle of the country and landed in Helperknapp.
-  const cantonAt = useRef(0);
-  const askedCanton = useRef(false);
+  // Wiltz zoomed into the middle of the country and landed in Helperknapp. Of
+  // several it is the first; the map can only be in one place.
   const homeCanton = useMemo(() => homePoints(userProfile.preferredCantons)[0], [userProfile.preferredCantons]);
   useEffect(() => {
-    if (!mapReady || !settled || coords || !homeCanton || askedCanton.current) return;
-    askedCanton.current = true;
-    if (awaitingHome.current || narrowed || followsView(viewRef.current)) return;
-    cantonAt.current = Date.now();
-    goHome(homeCanton, CANTON_ZOOM);
-  }, [mapReady, settled, coords, homeCanton, narrowed, goHome]);
+    const shown = cantonShown.current;
+    if (!mapReady || !settled || coords || !homeCanton || (shown?.lat === homeCanton.lat && shown.lng === homeCanton.lng)) return;
+    const free = !awaitingHome.current && !narrowed && (!followsView(viewRef.current) || stillAtCanton());
+    cantonShown.current = homeCanton;
+    if (free) goHome(homeCanton, CANTON_ZOOM);
+  }, [mapReady, settled, coords, homeCanton, narrowed, goHome, stillAtCanton]);
 
   // Choosing a canton or typing takes the request back.
   useEffect(() => {

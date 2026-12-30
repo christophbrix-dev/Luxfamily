@@ -76,7 +76,7 @@ export default function Picks() {
           </TouchableOpacity>
         ) : null}
         {/* Sorted from their canton, it would be wrong to say it cannot be sorted. */}
-        {home.length ? null : <LocationNote />}
+        {home.length && status === "denied" ? null : <LocationNote />}
         {rows.map((p) => <PickCard key={p.id} pick={p} hours={p.closed ? "" : hours[p.osm ?? ""]} showAccess={list === "wheelchair"} />)}
       </ScrollView>
     </SafeAreaView>
@@ -96,7 +96,7 @@ function PickCard({ pick, hours, showAccess }: { pick: PickRow; hours?: string; 
           <Text style={styles.name}>{pick.name}</Text>
           <Text style={styles.what}>{WHAT[pick.what][lang]}</Text>
           <Text style={styles.meta}>
-            {[pick.town, pick.distanceKm !== undefined ? `${pick.distanceKm.toFixed(0)} km` : null]
+            {[pick.town, pick.distanceKm !== undefined ? `${pick.village ? "≈ " : ""}${pick.distanceKm.toFixed(0)} km` : null]
               .filter(Boolean).join(" · ")}
           </Text>
           {pick.fromHome && pick.fromHome.km >= 1.5 ? (

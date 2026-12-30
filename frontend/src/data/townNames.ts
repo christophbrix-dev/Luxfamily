@@ -99,5 +99,5 @@ const OTHER_NAMES: Record<string, readonly string[]> = {
 
 /** "Wiltz" is "Wolz" as well; for a town we have no other name for, nothing. */
 export function otherNames(town: string | null | undefined): readonly string[] {
-  return OTHER_NAMES[town ?? ""] ?? [];
+  return OTHER_NAMES[(town ?? "").normalize("NFC")] ?? [];
 }

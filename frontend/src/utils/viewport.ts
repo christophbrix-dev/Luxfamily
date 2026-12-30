@@ -46,6 +46,11 @@ export const TOWN_ZOOM = 12;
 /** The same for somebody who named their canton, not their town. */
 export const CANTON_ZOOM = 11;
 
+/** Still where the app put it when it opened on a canton. */
+export function untouched(view: View, at: Coords): boolean {
+  return view.zoom <= CANTON_ZOOM && distanceKm(view, at) < 1;
+}
+
 /** Fewer than this, and home is seen from a little further away. */
 const ENOUGH_NEARBY = 3;
 

@@ -23,6 +23,19 @@ export function found(event: Listed, question: string, more: readonly string[] =
   return words.every((word) => hay.includes(word));
 }
 
+/**
+ * Those of a town's other names the question means. From its beginning, or
+ * "esch" would find Fischbach, which is Fëschbech as well; and one of several
+ * words only as a whole, or "park" would find all of Park Hosingen.
+ */
+export function asked(names: readonly string[], question: string): string[] {
+  const all = plain(question), words = all.split(" ").filter((word) => word.length >= 3);
+  return names.filter((name) => {
+    const own = plain(name);
+    return own.includes(" ") ? all.includes(own) : words.some((word) => own.startsWith(word));
+  });
+}
+
 const FULL = "(?:ausgebucht|ausverkauft|ausverkaaft|complet|fully booked|sold[ -]?out)";
 const SOLD_OUT = [
   new RegExp(`\\((?:[^)]*\\s)?${FULL}(?:\\s[^)]*)?\\)`, "i"),
