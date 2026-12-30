@@ -186,7 +186,7 @@ CATEGORIES = {
     },
     "cave_rock": {
         "label_de": "Höhle / Fels", "label_fr": "Grotte / Rocher",
-        "label_lb": "Höhl / Fiels", "label_en": "Cave / Rock",
+        "label_lb": "Hiel / Fiels", "label_en": "Cave / Rock",
         "label_pt": "Gruta / Rochedo",
         "group": "nature", "base_score": 65,
         "filters": [

@@ -76,7 +76,7 @@ export default function PickLanguage() {
       <View style={styles.card}>
         <Text style={styles.title}>{t("chooseLanguage", selected)}</Text>
         <Text style={styles.sub}>
-          Wiel deng Sprooch · Wähle deine Sprache · Choisissez votre langue · Escolha o seu idioma
+          Choose your language · Wiel deng Sprooch · Wähle deine Sprache · Choisissez votre langue · Escolha o seu idioma
         </Text>
 
         {/* The list scrolls and the button does not. Five languages are taller

@@ -150,6 +150,12 @@ export default function Places() {
    * collection is, so re-sorting here would at best agree and at worst disagree.
    */
   const sorted = places ?? [];
+  /** Not twice: "Spillplaz, Winseler" says what it is. */
+  const kindOf = (p: ApiPlace) => {
+    const kind = meta?.categories[p.kind];
+    const own = kind ? label(kind, lang) : p.kind;
+    return nameOf(p).startsWith(own) ? null : own;
+  };
   const nameOf = (p: ApiPlace) => {
     const kind = meta?.categories[p.kind];
     return placeName(p.name, kind?.label_de, kind && label(kind, lang));
@@ -222,7 +228,7 @@ export default function Places() {
                 <Text style={styles.cardTitle} numberOfLines={1}>{nameOf(p)}</Text>
                 <Text style={styles.cardMeta} numberOfLines={1}>
                   {[
-                    meta?.categories[p.kind] ? label(meta.categories[p.kind], lang) : p.kind,
+                    kindOf(p),
                     coords && p.distance_km !== undefined ? `${p.distance_km.toFixed(1)} km` : null,
                     p.opening_hours ? readableHours(p.opening_hours, lang) : null,
                   ].filter(Boolean).join(" · ")}
