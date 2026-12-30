@@ -12,6 +12,7 @@
 
 import type { Href } from "expo-router";
 
+import { lastDay } from "@/src/utils/eventDates";
 import type { Canton, LocalizedString, Place } from "@/src/data/places";
 import type { ApiEventSummary, LocalizedString as ApiLocalizedString } from "@/src/utils/api";
 
@@ -63,7 +64,7 @@ export function toPlace(ev: ApiEventSummary): Place {
     id: hashId(ev.id),
     sourceId: ev.id,
     startDate: ev.start_date,
-    endDate: ev.end_date,
+    endDate: lastDay(ev),
     status: ev.status,
     title: withAll(ev.title),
     short: withAll(ev.short),

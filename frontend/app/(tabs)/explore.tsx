@@ -130,10 +130,13 @@ export default function Explore() {
   //
   // One function for the list and for the numbers in both pickers, so a number
   // beside a choice is the number of events that choice leads to.
+  // As text, so that ten more minutes without an ending redraw nothing.
   const now = useNow();
+  const overIds = (events ?? []).filter((e) => isOver(e, now)).map((e) => e.id).join(" ");
+  const over = useMemo(() => new Set(overIds.split(" ")), [overIds]);
   const select = useCallback((by: { canton: boolean; groups: boolean }): ApiEventSummary[] => {
     return (events ?? []).filter((e) => {
-      if (isOver(e, now)) return false;
+      if (over.has(e.id)) return false;
       if (by.canton && canton && e.canton !== canton) return false;
       if (by.groups && !inGroups(e.category, groups)) return false;
       // What the map is showing. Zooming to Esch-sur-Alzette used to leave
@@ -148,7 +151,7 @@ export default function Explore() {
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
       return suitsAges(e, filters.age) && found(e, query, e.category.map((c) => optionLabel(c, lang)));
     });
-  }, [events, narrowed, canton, groups, query, lang, view, filters.age, now]);
+  }, [events, narrowed, canton, groups, query, lang, view, filters.age, over]);
 
   const filtered = useMemo(() => {
     const rows = select({ canton: true, groups: true });

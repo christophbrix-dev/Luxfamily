@@ -86,10 +86,9 @@ const KIDS_IN_TEXT = new RegExp([
   "gro(?:ß|ss) und klein\\b", "petits et grands\\b", "grouss a kleng\\b",
 ].join("|"), "i");
 // Nothing wrong with them, but not what a family is after this evening.
-const GROWN_UP = /après-?ski|clubbing|\bdj\b|afterwork|glühw|glüwäi|\bwine\b|late night|nightlife|metal|bal\b|äisbued|eisbad|bain glac|senior|chicken wings|d[iî]ner-spectacle/i;
-const NAMES_CHILDREN = /kanner|kinder|enfant|\bkids?\b/i;
+const GROWN_UP = /après-?ski|clubbing|\bdj\b|afterwork|glühw|glüwäi|\bwine\b|late night|nightlife|metal\b|\b(?!cannibal|global|verbal|tribal|handbal|basketbal|volleybal|foussbal|fussbal)\w*bal\b|äisbued|eisbad|bain glac|senior|chicken wings|d[iî]ner-spectacle/i;
 // Programmes a class books with its teacher.
-const FOR_SCHOOLS = /zooschule|schulklass|scolaires?\b/i;
+const FOR_SCHOOLS = /zooschule|schulklass|(?:groupes?|classes?) scolaires?\b/i;
 
 const DAY = 86_400_000;
 const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
@@ -100,7 +99,7 @@ export function isForKids(p: Pickable): boolean {
   // An upper limit is one, even when it was set for the whole house and is not
   // printed on the card: Parc Merveilleux is for children. Unknown is 99.
   if (p.ageMax <= 17) return true;
-  return KIDS.test(`${p.title.de} ${p.title.fr}`) || KIDS_IN_TEXT.test(p.short.de);
+  return KIDS.test(`${p.title.de} ${p.title.fr}`.normalize("NFC")) || KIDS_IN_TEXT.test(p.short.de.normalize("NFC"));
 }
 
 /** Saturday and Sunday ahead; on a Sunday, what is left of it. */
@@ -121,10 +120,11 @@ export function notRuledOut(p: Pickable, ages: KidsAges): boolean {
   return !p.ageStated || suits(p, ages);
 }
 
-const words = (p: Pickable) => `${p.title.de} ${p.title.fr} ${p.short.de}`;
+// Some feeds write "ü" as two characters, and then no word with one matches.
+const words = (p: Pickable) => `${p.title.de} ${p.title.fr} ${p.short.de}`.normalize("NFC");
 
-/** "Gletzbal", but not "Kannerfuesbal". */
-const forGrownUps = (p: Pickable) => GROWN_UP.test(words(p)) && !NAMES_CHILDREN.test(`${p.title.de} ${p.title.fr}`);
+/** "Gletzbal", but not "Kannerfuesbal", nor mulled wine beside a craft table. */
+const forGrownUps = (p: Pickable) => GROWN_UP.test(words(p)) && !isForKids(p);
 
 /** Somebody to take along who is not a teenager yet. */
 const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) => from < TEEN));

@@ -44,8 +44,8 @@ function kidsLine(kids: NonNullable<KidsAges>, lang: Lang): string {
   return lang === "lb" && /^[09]/.test(ages) ? line.replace(" vu ", " vun ") : line;
 }
 
-const over = (p: { startDate?: string; endDate?: string | null; time?: string }, now: Date) =>
-  Boolean(p.startDate) && isOver({ start_date: p.startDate as string, end_date: p.endDate, time: p.time }, now);
+const dated = (p: { startDate?: string; endDate?: string | null; time?: string }) =>
+  ({ start_date: p.startDate ?? "", end_date: p.endDate, time: p.time });
 
 export default function Home() {
   const { palette, shadow } = useAppPalette();
@@ -64,7 +64,7 @@ export default function Home() {
   const now = useNow();
   const featured = useMemo(
     () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(now), hasOwnPhoto, 4, ages,
-      (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(p.time, now)),
+      (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(dated(p), now)),
     [chip, places, ages, userProfile.preferredCantons, now],
   );
   // What the suggestions go by, in words: whoever sees it can correct it.
@@ -82,7 +82,7 @@ export default function Home() {
   const nearYou = useMemo(() => {
     if (!hasLocation) return [];
     return (places ?? [])
-      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages) && !over(p, now))
+      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages) && !isOver(dated(p), now))
       .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
       .slice(0, 3);
   }, [places, hasLocation, ages, now]);
