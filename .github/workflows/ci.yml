@@ -138,6 +138,11 @@ jobs:
       - name: Only what is known
         run: yarn test-only-known
 
+      # Signing up, the number, the children's price: read out of a text, so a
+      # date must never become a telephone number.
+      - name: The essentials of an event
+        run: yarn test-essentials
+
       - name: Start page suggestions
         run: yarn test-home-picks
 
