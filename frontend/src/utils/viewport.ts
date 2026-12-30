@@ -43,6 +43,9 @@ export function followsView(view: View | null): view is View {
 /** Close enough to see one town and its neighbours, too far to see a street. */
 export const TOWN_ZOOM = 12;
 
+/** The same for somebody who named their canton, not their town. */
+export const CANTON_ZOOM = 11;
+
 /** Fewer than this, and home is seen from a little further away. */
 const ENOUGH_NEARBY = 3;
 

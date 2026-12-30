@@ -29,6 +29,8 @@ import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
+import { otherNames } from "@/src/data/townNames";
+import { homePoints } from "@/src/utils/cantons";
 import {
   EVENT_GROUPS, type EventGroup, PLACE_GROUPS, TRAILS, inGroups, lookOf, lookOfPlace, trailOf,
 } from "@/src/data/eventGroups";
@@ -46,7 +48,7 @@ import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventWhen } from "@/src/utils/eventWhen";
 import { eventHref } from "@/src/utils/toPlace";
 import {
-  FOLLOW_FROM_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
+  FOLLOW_FROM_ZOOM, CANTON_ZOOM, TOWN_ZOOM, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "@/src/utils/viewport";
 
 /** How many rows a list grows by. */
@@ -56,7 +58,7 @@ export default function Explore() {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
-  const { lang } = useApp();
+  const { lang, userProfile } = useApp();
   // Never prompts on mount — it picks up a permission granted earlier, and the
   // prompt only ever follows the user pressing a radius chip or "near me".
   const { coords, request: requestLocation } = useUserLocation();
@@ -149,7 +151,8 @@ export default function Explore() {
       // everything in the canton that was not beside it. And not when counting
       // the cantons, because choosing one leaves the view.
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
-      return suitsAges(e, filters.age) && found(e, query, e.category.map((c) => optionLabel(c, lang)));
+      return suitsAges(e, filters.age) && found(e, query,
+        [...e.category.map((c) => optionLabel(c, lang)), ...otherNames(e.town), ...otherNames(e.canton)]);
     });
   }, [events, narrowed, canton, groups, query, lang, view, filters.age, over]);
 
@@ -439,8 +442,8 @@ export default function Explore() {
     () => (events ?? []).filter((e) => e.lat && e.lng && inGroups(e.category, groups)),
     [events, groups],
   );
-  const guessedHome = useRef<{ lat: number; lng: number } | null>(null);
-  const goHome = useCallback((here: { lat: number; lng: number }) => {
+  const guessedHome = useRef<{ lat: number; lng: number; closest: number } | null>(null);
+  const goHome = useCallback((here: { lat: number; lng: number }, closest = TOWN_ZOOM) => {
     if (!nearLuxembourg(here)) {
       showCountry();
       return;
@@ -450,15 +453,15 @@ export default function Explore() {
     const reachAtTown = seen ? seen.reachKm * 2 ** (seen.zoom - TOWN_ZOOM) : 4;
     // Places are everywhere, and before the events are here we know nothing.
     const known = mode !== "events" || homeEvents.length > 0;
-    guessedHome.current = known ? null : here;
+    guessedHome.current = known ? null : { ...here, closest };
     mapRef.current?.focus(here.lat, here.lng,
-      mode === "events" && known ? homeZoom(here, homeEvents, reachAtTown) : TOWN_ZOOM);
+      Math.min(closest, mode === "events" && known ? homeZoom(here, homeEvents, reachAtTown) : TOWN_ZOOM));
   }, [showCountry, mode, homeEvents]);
   // "Near me" pressed while the calendar was still loading: look again once it
   // is here, or Clervaux would open on "0 results" after all.
   useEffect(() => {
     const here = guessedHome.current;
-    if (here && homeEvents.length > 0 && homeRef.current !== "no") goHome(here);
+    if (here && homeEvents.length > 0 && homeRef.current !== "no") goHome(here, here.closest);
   }, [homeEvents, goHome]);
 
   // Home, and out of whatever was chosen before.
@@ -486,9 +489,24 @@ export default function Explore() {
   useEffect(() => {
     if (!mapReady || !coords || !settled || opened.current) return;
     opened.current = true;
-    if (awaitingHome.current || narrowed || followsView(viewRef.current)) return;
+    // The position may come a moment after the canton below was shown.
+    const justCanton = Date.now() - cantonAt.current < 5000;
+    if (awaitingHome.current || narrowed || (followsView(viewRef.current) && !justCanton)) return;
     goHome(coords);
   }, [mapReady, coords, settled, narrowed, goHome]);
+
+  // Without a position, on the canton they said they live in. Two families from
+  // Wiltz zoomed into the middle of the country and landed in Helperknapp.
+  const cantonAt = useRef(0);
+  const askedCanton = useRef(false);
+  const homeCanton = useMemo(() => homePoints(userProfile.preferredCantons)[0], [userProfile.preferredCantons]);
+  useEffect(() => {
+    if (!mapReady || !settled || coords || !homeCanton || askedCanton.current) return;
+    askedCanton.current = true;
+    if (awaitingHome.current || narrowed || followsView(viewRef.current)) return;
+    cantonAt.current = Date.now();
+    goHome(homeCanton, CANTON_ZOOM);
+  }, [mapReady, settled, coords, homeCanton, narrowed, goHome]);
 
   // Choosing a canton or typing takes the request back.
   useEffect(() => {

@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 
 import { isPickList, listOrder, PICK_LISTS, PICKS, picksFor, WHAT } from "../src/data/picks.ts";
-import { homePoints } from "../src/utils/cantons.ts";
+import { homeCantons } from "../src/utils/cantons.ts";
 import { distanceKm } from "../src/utils/viewport.ts";
 
 let failures = 0;
@@ -42,8 +42,9 @@ none("dates are dates", PICKS.filter((p) => p.reopens !== undefined && !/^\d{4}-
 const wiltz = { lat: 49.9663, lng: 5.9333 };
 const rain = picksFor("rain", "2026-12-27", wiltz, distanceKm);
 check("nearest first: in Wiltz that is the children's museum, then MIGO", ids(rain).slice(0, 2), ["plomm", "migo"]);
-check("unknown distances come last", rain.at(-1).distanceKm, undefined);
-check("and claim no distance", rain.filter((p) => p.distanceKm === undefined).every((p) => p.address), true);
+check("the hostel at the lake is not behind the far south", ids(rain).indexOf("lultzhausen") < 6, true);
+check("the middle of a village is no address: the maps app gets the text",
+  PICKS.filter((p) => p.village).every((p) => p.address && p.lat === undefined), true);
 check("without a position the written order stands",
   ids(picksFor("rain", "2026-12-27", null, distanceKm)), ids(PICKS.filter((p) => p.lists.includes("rain"))));
 
@@ -66,15 +67,21 @@ check("and shows that page to the reader", /pick-access-/.test(screen), true);
 check("it calls the calmer list a recommendation", /calm: "calmNote"/.test(screen), true);
 check("the start page has the doors", /<PickTiles \/>/.test(readFileSync("app/(tabs)/home.tsx", "utf8")), true);
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
-for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
+for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
 
 none("every entry says what it is", PICKS.filter((p) => !WHAT[p.what]));
 check("and no word for it is unused", Object.keys(WHAT).filter((w) => !PICKS.some((p) => p.what === w)), []);
-const northern = picksFor("rain", "2026-12-30", null, distanceKm, homePoints(["Wiltz"]));
+const northern = picksFor("rain", "2026-12-30", null, distanceKm, homeCantons(["Wiltz"]));
 check("a family from Wiltz sees what is there first", ids(northern).slice(0, 2).sort(), ["migo", "plomm"]);
 check("and no distance from a place it is not at", northern.every((p) => p.distanceKm === undefined), true);
+const migo = northern.find((p) => p.id === "migo").fromHome;
+check("but how far from its canton's town, by name", [Math.round(migo.km), migo.canton], [3, "Wiltz"]);
+check("of two cantons the nearer one",
+  picksFor("rain", "2026-12-30", null, distanceKm, homeCantons(["Wiltz", "Clervaux"])).find((p) => p.id === "arkadium").fromHome.canton, "Clervaux");
+check("where the phone knows, only that counts", rain.every((p) => p.fromHome === undefined), true);
+none("an OpenStreetMap entry is one", PICKS.filter((p) => p.osm && !/^osm:(node|way|relation)\/\d+$/.test(p.osm)));
 
 console.log(failures === 0
   ? `  test-picks: all checks passed (${PICKS.length} places)`

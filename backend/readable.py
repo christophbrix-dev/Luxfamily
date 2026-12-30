@@ -34,7 +34,7 @@ _NOTICE = re.compile(
     r"|rafraîchissement du code de la route"
     r"|^(appel à candidatures|call for applications|ausschreibung)\b"
     # A ride home on New Year's Eve, not a party on a bus.
-    r"|^(silvester\W+)?(late\s+)?night\s?bus\b(?!.*(party|tour))"
+    r"|^(silvester\W+)?(late\s+)?night\s?(life\s?)?bus\b(?!.*(party|tour))"
     # The zoo's programmes for school classes, one page for each age, and its news page.
     r"|^programm zooschule\b|^veranstaltungen\s*\|"
     r"|^valorlux$|^versammlung für die lokalen vereine$",

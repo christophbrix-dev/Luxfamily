@@ -411,6 +411,16 @@ export const STRINGS: Dict = {
     de: "Bitte vorher prüfen, ob geöffnet ist.",
     fr: "Vérifiez avant de partir si c'est ouvert.",
   },
+  fromCanton: {
+    en: "about {km} km from {canton}, in a straight line",
+    de: "etwa {km} km von {canton}, Luftlinie",
+    fr: "à environ {km} km de {canton}, à vol d'oiseau",
+  },
+  hoursFromOsm: {
+    en: "According to OpenStreetMap. May differ in the holidays.",
+    de: "Laut OpenStreetMap. In den Ferien oft anders.",
+    fr: "Selon OpenStreetMap. Peut changer pendant les vacances.",
+  },
   reopens:           { en: "Closed. Opens again on", de: "Geschlossen. Wieder offen ab", fr: "Fermé. Réouverture le" },
   callFirst:         { en: "Please call first", de: "Bitte vorher anrufen", fr: "Appelez avant de venir" },
   calmNote: {
@@ -947,6 +957,8 @@ const LB_OVERRIDES: Record<string, string> = {
   pickSun:               "Bei Sonn",
   pickCalm:              "Méi roueg",
   checkOpen:             "Kuck virdrun no, ob op ass.",
+  fromCanton:            "ongeféier {km} km vu {canton}, Loftlinn",
+  hoursFromOsm:          "Laut OpenStreetMap. An der Vakanz dacks anescht.",
   reopens:               "Zou. Erëm op ab dem",
   callFirst:             "W.e.g. virdrun uruffen",
   calmNote:              "Eis Empfeelung. All Kand ass anescht.",

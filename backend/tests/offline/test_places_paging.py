@@ -106,3 +106,14 @@ class TestFiltersStillApply:
         run(add())
         rows = get(client, run, "group=nature&limit=10").json()
         assert [r["id"] for r in rows] == ["node/999"]
+
+
+def test_only_the_places_asked_for(seeded, client, run):
+    # An OSM id carries a colon and a slash, as "osm:node/6321752112" does.
+    async def ask():
+        async with client as c:
+            return (await c.get("/api/places", params={"ids": ["node/3", "node/7", "node/999"]}),
+                    await c.get("/api/places", params={"ids": ["x"] * 51}))
+    some, too_many = run(ask())
+    assert sorted(p["id"] for p in some.json()) == ["node/3", "node/7"]
+    assert too_many.status_code == 422

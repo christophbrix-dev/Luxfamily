@@ -169,7 +169,7 @@ check("a single event next door is not enough", homeZoom(ESCH, around(ESCH, 1, 1
 check("what lies beyond the upper edge of a wide map does not count",
   homeZoom(CLERVAUX, around(CLERVAUX, 6, 3), 4.7) < TOWN_ZOOM, true);
 check("near me pressed too early is looked at again",
-  /if \(here && homeEvents\.length > 0 && homeRef\.current !== "no"\) goHome\(here\);/.test(screen), true);
+  /if \(here && homeEvents\.length > 0 && homeRef\.current !== "no"\) goHome\(here, here\.closest\);/.test(screen), true);
 check("the home view waits for the calendar", /!settled \|\| opened\.current/.test(screen), true);
 
 // --- opening on the reader's town -------------------------------------------

@@ -374,6 +374,8 @@ export const api = {
    * park 10 km away, and a "10 km" search could answer with 13 km.
    */
   osmPlaces: (opts: {
+    /** Just these entries, by their id. */
+    ids?: readonly string[];
     group?: string;
     /** One category, such as "fitness_trail". */
     kind?: string;
@@ -393,6 +395,7 @@ export const api = {
       q.set("near_lng", String(opts.near.lng));
       q.set("radius_km", String(opts.radiusKm ?? 10));
     }
+    for (const id of opts.ids ?? []) q.append("ids", id);
     if (opts.geometry) q.set("geometry", "true");
     q.set("limit", String(opts.limit ?? 60));
     if (opts.skip) q.set("skip", String(opts.skip));

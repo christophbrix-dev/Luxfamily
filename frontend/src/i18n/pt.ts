@@ -159,6 +159,8 @@ export const PT: Record<string, string> = {
   pickSun: "Quando há sol",
   pickCalm: "Mais calmo",
   checkOpen: "Confirme antes de sair se está aberto.",
+  fromCanton: "a cerca de {km} km de {canton}, em linha reta",
+  hoursFromOsm: "Segundo o OpenStreetMap. Pode mudar nas férias.",
   reopens: "Fechado. Reabre a",
   callFirst: "Por favor, ligue antes",
   calmNote: "A nossa recomendação. Cada criança é diferente.",

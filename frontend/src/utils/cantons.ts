@@ -25,13 +25,18 @@ const CENTRES: Record<string, Point> = {
 
 /**
  * Where to measure from when the phone does not say: the chosen cantons, each
- * for itself. Halfway between Clervaux and Remich lies neither. For the order
- * only; nobody is told a distance, because nobody said they were standing there.
+ * for itself. Halfway between Clervaux and Remich lies neither. A
+ * distance from there names the town: nobody said they were standing in it.
  */
 export function homePoints(preferred: readonly string[]): Point[] {
-  const points = preferred.map((id) => CENTRES[id]).filter(Boolean);
+  return homeCantons(preferred).map(({ lat, lng }) => ({ lat, lng }));
+}
+
+/** The same points with the name of the canton's town, to say what they are. */
+export function homeCantons(preferred: readonly string[]): (Point & { canton: string })[] {
+  const known = preferred.filter((id) => CENTRES[id]).map((canton) => ({ ...CENTRES[canton], canton }));
   // All over the country is not a corner of it.
-  return points.length > 4 ? [] : points;
+  return known.length > 4 ? [] : known;
 }
 
 // Adjacent-canton map — if the user picked a canton, its neighbours count
