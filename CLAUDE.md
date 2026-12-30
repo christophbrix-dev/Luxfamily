@@ -9,17 +9,28 @@ oder was schon einmal schiefging.
 - Auf Deutsch, kurz, in einfachen Worten. Fachwörter erklären oder weglassen.
 - Ehrlich berichten. Was nicht geprüft wurde, wird auch so genannt.
 
-## Nie ohne ausdrückliches Ja
+## Selbst entscheiden, danach berichten
 
-- **In die Datenbank schreiben.** Es gibt nur eine, und sie ist die echte (Atlas).
-  Reparatur-Skripte laufen erst ohne `--write`; er sieht die Liste; dann entscheidet er.
+Der Besitzer will nicht jeden Schritt freigeben (30.12.2026). Ohne Nachfrage erlaubt,
+mit kurzem Bericht danach:
+
+- **Bauen, committen, pushen, mergen.** Pushen über das Remote `deploy` (Schlüssel nur
+  für dieses Projekt), nie mit `--force`. Nach `main` erst, wenn der `code-pruefer`
+  drübergeschaut hat und die GitHub-Prüfung des Branches grün ist.
+- **Das Backend auf dem Mac neu starten.**
+- **Daten ergänzen und berichtigen.** Es gibt nur eine Datenbank, und sie ist die echte
+  (Atlas). Deshalb erst ein Probelauf ohne `--write`, dann Stichproben durch den
+  `daten-pruefer`, dann schreiben und nachsehen. Alte Werte bleiben im Datensatz.
   **Nicht jedes Skript kennt `--write`:** `seed_*.py`, `geocode_events.py`,
   `fetch_venue_images.py`, `osm_ingest.py` und andere schreiben sofort, manche löschen
   zuerst. Vor jedem Start im Code nachsehen; im Zweifel gilt es als Schreiben.
-  Die einzige Ausnahme ist der geplante Crawler (05, 12 und 18 Uhr).
-- **Daten löschen.** Dafür braucht es eine klare Anweisung, die das Löschen nennt.
-- **Pushen oder mergen.** Das macht er selbst in GitHub Desktop; `git push` geht hier
-  im Terminal nicht. Den Themen-Branch ausgecheckt lassen, sonst sieht er keinen Knopf.
+
+## Nie ohne ausdrückliches Ja
+
+- **Daten endgültig löschen.** Dafür braucht es eine klare Anweisung, die das Löschen nennt.
+- Alles, was Geld kostet, die App veröffentlicht, andere Leute anschreibt, Konten anlegt
+  oder Bedingungen zustimmt.
+- Texte, für die der Besitzer rechtlich geradesteht (Datenschutz, Impressum).
 
 ## Immer
 
