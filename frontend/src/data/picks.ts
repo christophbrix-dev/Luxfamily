@@ -69,7 +69,7 @@ export const BABY = {
   smallest: { en: "Separate area for the smallest", de: "Eigener Bereich für die Kleinsten", fr: "Espace réservé aux tout-petits", lb: "Eegene Beräich fir déi Klengst", pt: "Espaço próprio para os mais pequenos" },
   fromZero: { en: "From age 0", de: "Ab 0 Jahren", fr: "Dès la naissance", lb: "Vun 0 Joer un", pt: "A partir dos 0 anos" },
   freeUnderTwo: { en: "Free under 2", de: "Unter 2 Jahren gratis", fr: "Gratuit avant 2 ans", lb: "Ënner 2 Joer gratis", pt: "Grátis antes dos 2 anos" },
-  pool: { en: "Baby pool", de: "Babybecken", fr: "Bassin pour bébés", lb: "Baseng fir Bëbeeën", pt: "Piscina para bebés" },
+  pool: { en: "Baby pool", de: "Babybecken", fr: "Bassin pour bébés", lb: "Basseng fir Bëbeeën", pt: "Piscina para bebés" },
 } as const satisfies Record<string, Words>;
 
 type Point = { lat: number; lng: number };
@@ -97,6 +97,8 @@ export type HandPick = {
   reopens?: string;
   /** Needs a booking and is not open every day. */
   bookAhead?: boolean;
+  /** Not a place that is open but something that happens on certain days. */
+  setDates?: boolean;
   /** Required on the baby list, and only there: what is said, and where. */
   baby?: { says: readonly (keyof typeof BABY)[]; sources: readonly string[] };
   /** Nobody says whether a family can simply turn up. */
@@ -209,21 +211,21 @@ export const PICKS: readonly HandPick[] = [
   // for January 2027. Their page names the town and no street.
   { id: "eltereforum-marnach", what: "parents", name: "Eltereforum Marnach", town: "Marnach", sign: "👶", lists: ["baby"],
     village: { lat: 50.05392, lng: 6.06636 }, address: "Eltereforum, Marnach", url: "https://eltereforum.lu/en/notre-agenda",
-    baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
+    setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
   { id: "eltereforum-ettelbruck", what: "parents", name: "Eltereforum Ettelbruck", town: "Ettelbruck", sign: "👶", lists: ["baby"],
     village: { lat: 49.84663, lng: 6.09948 }, address: "Eltereforum, Ettelbruck", url: "https://eltereforum.lu/en/notre-agenda",
-    baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
+    setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
   { id: "eltereforum-belval", what: "parents", name: "Eltereforum Esch-Belval", town: "Esch-sur-Alzette", sign: "👶", lists: ["baby"],
     village: { lat: 49.50003, lng: 5.94739 }, address: "Eltereforum, Esch-Belval", url: "https://eltereforum.lu/en/notre-agenda",
-    baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
+    setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
   { id: "baby-hotline-cafe", what: "parents", name: "Baby Hotline-Café", town: "Itzig", sign: "☕", lists: ["baby"],
     lat: 49.585675, lng: 6.174509, address: "20, rue de Contern, L-5955 Itzig",
     url: "https://www.liewensufank.lu/de/2025/10/06/willkommen-im-baby-hotline-cafe/",
-    baby: { says: ["group", "freeNoSignUp"], sources: ["https://www.liewensufank.lu/de/consultation/de-babyhotlinecafe/"] } },
+    setDates: true, baby: { says: ["group", "freeNoSignUp"], sources: ["https://www.liewensufank.lu/de/consultation/de-babyhotlinecafe/"] } },
   { id: "villa-vauban-bebes", what: "babyTour", name: "Parents & bébés, Villa Vauban", town: "Luxembourg", sign: "🖼️", lists: ["baby"],
     lat: 49.612985, lng: 6.122546, address: "18, avenue Emile Reuter, L-2420 Luxembourg",
     url: "https://www.luxembourg-city.com/en/place/other/visite-guidee-parents-bebes-wcd47j",
-    baby: { says: ["changing", "pushchairs"], sources: ["https://www.luxembourg-city.com/en/place/other/visite-guidee-parents-bebes-wcd47j"] } },
+    setDates: true, baby: { says: ["changing", "pushchairs"], sources: ["https://www.luxembourg-city.com/en/place/other/visite-guidee-parents-bebes-wcd47j"] } },
 ];
 
 export type PickRow = HandPick & {

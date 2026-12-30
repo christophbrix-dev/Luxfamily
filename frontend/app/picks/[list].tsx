@@ -116,6 +116,7 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
             <Text style={styles.warn}>{t("reopens", lang)} {day(pick.reopens)}</Text>
           ) : null}
           {pick.bookAhead ? <Text style={styles.warn}>{t("bookAhead", lang)}</Text> : null}
+          {pick.setDates ? <Text style={styles.warn}>{t("setDates", lang)}</Text> : null}
           {pick.callFirst ? <Text style={styles.warn}>{t("callFirst", lang)}</Text> : null}
         </View>
       </View>
@@ -146,7 +147,7 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
             style={styles.btn}
             onPress={() => void Linking.openURL(source).catch(() => {})}
             accessibilityRole="link"
-            accessibilityLabel={`${t("babySource", lang)}: ${pick.name}, ${pick.town}`}
+            accessibilityLabel={`${t("babySource", lang)}${all.length > 1 ? ` ${index + 1}` : ""}: ${pick.name}, ${pick.town}`}
             testID={`pick-source-${pick.id}-${index}`}
           >
             <Text style={styles.btnTxt}>{t("babySource", lang)}{all.length > 1 ? ` ${index + 1}` : ""}</Text>

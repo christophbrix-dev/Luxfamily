@@ -39,6 +39,11 @@ none("nobody is told to call without being told where", PICKS.filter((p) => p.ca
 none("the baby list carries what is said and the page that says it", PICKS.filter((p) => p.lists.includes("baby")
   && !(p.baby?.says.length && p.baby.sources.length && p.baby.sources.every((s) => s.startsWith("https://")))));
 none("and only the baby list does", PICKS.filter((p) => p.baby && !p.lists.includes("baby")));
+none("a meeting or a tour says that it has its days", PICKS.filter((p) => ["parents", "babyTour"].includes(p.what) && !p.setDates));
+check("PLOMM needs a booking, and the screen says both", [PICKS.find((p) => p.id === "plomm").bookAhead,
+  /pick\.bookAhead \?/.test(readFileSync("app/picks/[list].tsx", "utf8")), /pick\.setDates \?/.test(readFileSync("app/picks/[list].tsx", "utf8"))], [true, true, true]);
+check("the start page knows who has a baby",
+  /childAgeGroups\.includes\("0-3"\)[\s\S]*listOrder\(code \?\? null, baby\)/.test(readFileSync("src/components/PickTiles.tsx", "utf8")), true);
 check("no baby word is unused", Object.keys(BABY).filter((w) => !PICKS.some((p) => p.baby?.says.includes(w))), []);
 none("hours only where they were compared: MIGO, All In and PiKo had others on their own page",
   PICKS.filter((p) => p.osm && ["migo", "all-in", "piko"].includes(p.id)));
@@ -75,7 +80,7 @@ check("and shows that page to the reader", /pick-access-/.test(screen), true);
 check("it calls the calmer list a recommendation", /calm: "calmNote"/.test(screen), true);
 check("the start page has the doors", /<PickTiles \/>/.test(readFileSync("app/(tabs)/home.tsx", "utf8")), true);
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
-for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "pickBaby", "babyNote", "babySource", "bookAhead", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
+for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "pickBaby", "babyNote", "babySource", "setDates", "bookAhead", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
 
