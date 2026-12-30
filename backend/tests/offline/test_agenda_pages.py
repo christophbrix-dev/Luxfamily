@@ -33,6 +33,12 @@ def test_the_labelled_facts_of_wiltz():
     assert page.image == "https://www.wiltz.lu/thumbs/a.jpg"
 
 
+@pytest.mark.parametrize("name", ["a.jpeg", "a.png", "a.JPG"])
+def test_a_picture_need_not_end_in_jpg(name):
+    page = read_agenda_page(WILTZ.replace('"/thumbs/a.jpg"', f'"/thumbs/{name}"'), _link())
+    assert page.image == f"https://www.wiltz.lu/thumbs/{name}"
+
+
 def test_the_labelled_facts_of_clervaux():
     page = read_agenda_page(CLERVAUX, _link())
     assert (page.title, page.time, page.place) == ("Jahreskonzert", "20:00 - 23:45", "Centre Culturel Lieler")

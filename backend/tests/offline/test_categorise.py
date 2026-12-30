@@ -46,6 +46,20 @@ class TestSignals:
         assert expected in categorise(text)
 
 
+class TestWordsInsideWords:
+    @pytest.mark.parametrize("title, text, expected", [
+        ("Kreeslafschaf", "Am Kreeslaf bleiwen", ["Culture"]),
+        ("Mosaik", "der Fantasie freien Lauf lassen", ["Culture"]),
+        ("Lesekreis", "im Verlauf des Abends", ["Culture"]),
+        ("Liederabend mit Kinostars", "", ["Culture"]),
+        ("Gymnastik für Menschen ab 50", "Mit Musik", ["Sports"]),
+        ("Pilates für Anfänger", "", ["Sports"]),
+        ("Abendlauf", "", ["Sports"]), ("Wandern (12km)", "", ["Nature"]), ("Chrëschtduerf", "", ["Festivals"]), ("Duerflaf", "", ["Sports"]),
+    ])
+    def test_a_word_is_not_its_neighbour(self, title, text, expected):
+        assert categorise(title, text, default=["Culture"]) == expected
+
+
 class TestFallback:
     def test_no_signal_keeps_the_source_default(self):
         assert categorise("Gemeinderatssitzung", default=["Nature"]) == ["Nature"]

@@ -166,6 +166,43 @@ PAGE = ('<div class="mec-wrap"></div><script type="application/ld+json">{"@conte
         '{"@type":"Place","name":"Salle des Fêtes Holzem","address":"5, route de Garnich, L-8277 Holzem"}}</script>')
 
 
+class TestTheVillageBehindTheHall:
+    """27 of the first 48 events of Wiltz and Clervaux stood in the wrong village."""
+
+    def clervaux(self, venue):
+        return event(town="Clervaux", canton="Clervaux", venue=venue)
+
+    def test_a_hall_known_by_name_is_asked_for_by_its_address(self, db, service):
+        stub = service(answers={"1, Driicht, 9764 Marnach": answer("1, Driicht 9764 Marnach", 50.0541, 6.0619)})
+        hit = geo.resolve_venue(db, self.clervaux("Cube 521"), {})
+        assert (hit.lat, hit.precision) == (50.0541, "address") and len(stub.asked) == 1
+
+    def test_the_village_is_found_even_when_the_service_is_down(self, db, service):
+        service(down=True)
+        hit = geo.resolve_venue(db, self.clervaux("Club Haus op der Heed"), {})
+        assert (round(hit.lat, 2), hit.precision) == (50.1, "locality")
+
+    @pytest.mark.parametrize("venue, town, lat", [
+        ("Parking Centre Culturel Lieler", "Clervaux", 50.1244),
+        ("Eltereforum Marnach", "Clervaux", 50.0539),
+        ("Kiirch zu Eeschwëller", "Wiltz", 49.9940),
+        ("Am Pëtz zu Wegdichen", "Wiltz", 49.9728),
+        ('Hall polyvalent "Am Pëtz" à Weidingen', "Wiltz", 49.9728),
+    ])
+    def test_named_after_its_village(self, db, service, venue, town, lat):
+        service()
+        assert geo.resolve_venue(db, event(town=town, venue=venue), {}).lat == lat
+
+    @pytest.mark.parametrize("venue, town", [
+        ("Pavillon Clervaux", "Clervaux"), ("Restaurant Reiff", "Clervaux"),
+        # Another Marnach is not ours to place.
+        ("Salle Marnach", "Mamer"),
+    ])
+    def test_nothing_said_is_nothing(self, db, service, venue, town):
+        service()
+        assert geo.resolve_venue(db, event(town=town, venue=venue), {}) is None
+
+
 class TestTheRepair:
     def plan(self, db, docs, page=PAGE):
         read = []
