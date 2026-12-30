@@ -1,8 +1,11 @@
 """Bank holidays, boarding houses and the wrong canton: only what was found."""
+import unicodedata
+
 import mongomock
 import pytest
 
 from fix_wrong_entries import apply_plan, event_change, place_change
+from event_places import Venue
 from importers import _build_event_doc, is_bare_holiday
 
 
@@ -10,6 +13,8 @@ from importers import _build_event_doc, is_bare_holiday
     ("Neijoerschdag / Nouvel An", "", True),
     ("Nationalfeierdag / Fête Nationale", "Nationalfeierdag / Fête Nationale", True),
     ("Chrëschtdag", "", True),
+    (unicodedata.normalize("NFD", "Chrëschtdag / Noël"), "", True),
+    ("Jour de l’An", "", True),
     ("Nationalfeierdag / Fête Nationale", "Cortège um 10 Auer, duerno Concert vun der Musek.", False),
     ("Neijoerschconcert / Concert de Nouvel An", "", False),
     ("Virowend vun Nationalfeierdag", "", False),
@@ -25,6 +30,17 @@ def test_the_importer_does_not_take_it():
                   town="Beaufort", lat=49.8, lng=6.2)
     assert _build_event_doc(title="Neijoerschdag / Nouvel An", description="", **common) is None
     assert _build_event_doc(title="Neijoerschconcert", description="", **common) is not None
+    # A time or a place is somebody having planned something.
+    assert _build_event_doc(title="Nationalfeierdag", description="", **{**common, "time_str": "10:00"}) is not None
+    assert _build_event_doc(title="Nationalfeierdag", description="", venue=Venue("Centre culturel"), **common) is not None
+
+
+def test_the_stored_holiday_is_found_as_the_importer_wrote_it():
+    name = "Neijoerschdag / Nouvel An"
+    stored = {"title": {"de": name}, "description": {"de": name, "fr": name, "en": name}, "time": "", "venue": None}
+    assert event_change(stored)["published"] is False
+    assert event_change({**stored, "time": "10:00"}) is None
+    assert event_change({**stored, "description": {"de": name, "fr": "Cortège à dix heures"}}) is None
 
 
 def test_what_is_changed_and_what_is_not():

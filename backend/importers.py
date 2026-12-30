@@ -23,6 +23,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
@@ -467,14 +468,18 @@ _HOLIDAY = (
 _BARE_HOLIDAY = re.compile(rf"\s*{_HOLIDAY}(?:\s*[/|–-]\s*{_HOLIDAY})*\s*", re.I)
 
 
-def is_bare_holiday(title: str, description: str = "") -> bool:
+def is_bare_holiday(title: str, *said: str) -> bool:
     """A bank holiday somebody noted in the calendar, with nothing going on.
 
-    Only the name of the day, and no text beyond it. "Nationalfeierdag" with a
-    procession at ten is an event; so is "Neijoerschconcert".
+    Only the name of the day, and nothing said beyond it: `said` is whatever else
+    is known, the text in each language, the time, the venue. "Nationalfeierdag"
+    at ten in the cultural centre is an event; so is "Neijoerschconcert".
     """
-    said = re.sub(r"\W+", " ", description or "").strip().casefold()
-    return bool(_BARE_HOLIDAY.fullmatch(title or "")) and said in ("", re.sub(r"\W+", " ", title).strip().casefold())
+    def plain(text: str) -> str:
+        return re.sub(r"\W+", " ", unicodedata.normalize("NFC", text or "")).strip().casefold()
+
+    name = unicodedata.normalize("NFC", title or "").replace("’", "'")
+    return bool(_BARE_HOLIDAY.fullmatch(name)) and all(plain(text) in ("", plain(title)) for text in said)
 
 
 def _normalise_text(text: str) -> str:
@@ -665,7 +670,7 @@ def _build_event_doc(
                        source.get("name"), title[:60])
         return None
     title = strip_site_tail(title, site)
-    if is_bare_holiday(title, _strip_markup(description or "")):
+    if is_bare_holiday(title, _strip_markup(description or ""), time_str, venue.name, venue.address):
         logger.warning("Source %s: a bank holiday without an event, refused: %s", source.get("name"), title[:60])
         return None
 

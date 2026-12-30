@@ -35,12 +35,14 @@ TOWNS = {
 }
 
 
-def _text(value: Any) -> str:
-    return " ".join(str(v) for v in value.values() if v) if isinstance(value, dict) else str(value or "")
+def _said(doc: Dict[str, Any]) -> List[str]:
+    """Everything known beside the title, each language for itself."""
+    texts = [str(v or "") for field in ("description", "short") for v in (doc.get(field) or {}).values()]
+    return texts + [str(doc.get(field) or "") for field in ("time", "venue", "venue_address")]
 
 
 def event_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    if is_bare_holiday((doc.get("title") or {}).get("de") or "", _text(doc.get("description"))):
+    if is_bare_holiday((doc.get("title") or {}).get("de") or "", *_said(doc)):
         return {"published": False, "hidden_reason": "a bank holiday, not an event"}
     return TOWNS.get(str(doc.get("external_id") or ""))
 

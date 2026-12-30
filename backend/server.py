@@ -1998,7 +1998,7 @@ async def list_places(
 
 @app.get("/api/places/{place_id}")
 async def get_place(place_id: str):
-    doc = await db.places.find_one({"id": place_id}, {"_id": 0})
+    doc = await db.places.find_one({"id": place_id, "hidden": {"$ne": True}}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Place not found")
     return doc

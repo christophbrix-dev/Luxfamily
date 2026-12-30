@@ -84,7 +84,8 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.885965, lng: 5.983132, url: `${VISIT}all-in-family-fun-center-heiderscheid` },
   { id: "arkadium", what: "arcade", name: "Arkadium", town: "Huldange", sign: "🎳", lists: ["rain"],
     lat: 50.18082, lng: 6.02273, url: `${VISIT}arkadium` },
-  // Their own page could not be read, and nothing is claimed beyond that they exist.
+  // Their own page could not be read. That it is an indoor playground is what a
+  // family from here says; nothing else is claimed.
   { id: "yoyo", what: "indoorPlay", name: "YOYO", town: "Howald", sign: "🛝", lists: ["rain"],
     address: "105 Rue des Bruyères, L-1274 Howald", url: "https://www.yoyo.lu/" },
   { id: "fun-city", what: "indoorPlay", name: "Fun City / Gold Rush", town: "Pétange", sign: "🛝", lists: ["rain"],
