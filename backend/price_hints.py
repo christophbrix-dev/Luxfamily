@@ -32,7 +32,7 @@ from typing import NamedTuple, Optional
 class PriceHint(NamedTuple):
     adult: Optional[float]      # None when the page does not say
     is_free: bool
-    source: str                 # "event" when read from the page, else "unknown"
+    source: str                 # "event" from the page, "course" for a whole course, else "unknown"
 
 
 # Admission is free. Each alternative pairs the word with what is free, so a
@@ -76,6 +76,17 @@ _FOR_A_GROUP = re.compile(
 _JUST_FREE = re.compile(r"\s*(?:gratuit|gratis|fr[äe]i|free|kostenlos)\w?\s*", re.I)
 
 
+_COURSE_FEE = re.compile(r"\b(?:montant|prix|preis|tarif) (?:du|f[üu]r den) (?:cou?r?s|kurs)\b", re.I)
+_ONCE = re.compile(r"(?:/|\bpar\b|\bpro\b|\bper\b)\s*(?:s[ée]ance|cours|stunde|stonn|termin|mol|mal|session)|essai|probe|schnupper", re.I)
+
+
+def is_course_price(tariff: str, amount: Optional[float]) -> bool:
+    """What is asked is for a course, not for coming once. Only where it says so:
+    "Montant 135€" for pilates most likely is one too, and nobody wrote it."""
+    fee = unicodedata.normalize("NFC", tariff or "")
+    return bool(amount) and bool(_COURSE_FEE.search(fee)) and not _ONCE.search(fee)
+
+
 def read_tariff(tariff: str, *text: Optional[str]) -> PriceHint:
     """From a field that is labelled as the price, and the prose only failing that.
 
@@ -84,6 +95,8 @@ def read_tariff(tariff: str, *text: Optional[str]) -> PriceHint:
     if _JUST_FREE.fullmatch(tariff or ""):
         return PriceHint(0.0, True, "event")
     stated = read_price(tariff)
+    if is_course_price(tariff, stated.adult):
+        return stated._replace(source="course")
     return stated if stated.source == "event" else read_price(*text)
 
 

@@ -6,13 +6,15 @@ import pytest
 
 from fix_wrong_entries import apply_plan, event_change, place_change
 from event_places import Venue
-from importers import _build_event_doc, is_bare_holiday
+from importers import _build_event_doc, _extract_open_graph_event, is_bare_holiday
+from price_hints import is_course_price, read_tariff
 
 
 @pytest.mark.parametrize("title, text, bare", [
     ("Neijoerschdag / Nouvel An", "", True),
     ("Nationalfeierdag / Fête Nationale", "Nationalfeierdag / Fête Nationale", True),
     ("Chrëschtdag", "", True),
+    ("Éischte Mee / Premier Mai", "", True),
     (unicodedata.normalize("NFD", "Chrëschtdag / Noël"), "", True),
     ("Jour de l’An", "", True),
     ("Nationalfeierdag / Fête Nationale", "Cortège um 10 Auer, duerno Concert vun der Musek.", False),
@@ -68,3 +70,30 @@ def test_a_hidden_place_is_in_no_list(app_module, client, run):
 
     for answer in run(ask()):
         assert [p["id"] for p in answer.json()] == ["farm"]
+
+
+def test_the_price_of_a_stored_course_is_named():
+    def stored(text, price):
+        return {"title": {"de": "Yoga"}, "description": {"de": text}, "external_id": "https://x.lu/1", "price_source": "event", "price_adult": price}
+    assert event_change(stored("Ruhe. Tarif: Montant du cous 135€", 135.0)) == {"price_source": "course"}
+    assert event_change(stored("Tarif: Plein Tarif 26€", 26.0)) is None
+
+
+@pytest.mark.parametrize("tariff, amount, course", [
+    ("Montant du cours 81€", 81.0, True), ("Montant 135€", 135.0, False), ("Plein Tarif 135€", 135.0, False),
+    ("Tarif du cours 12€ par séance", 12.0, False), ("Prix du cours d'essai 10€", 10.0, False), ("Montant du cours", None, False),
+])
+def test_the_price_of_a_course(tariff, amount, course):
+    assert is_course_price(tariff, amount) is course
+    assert (read_tariff(tariff).source == "course") is course
+
+
+@pytest.mark.parametrize("extra, day", [
+    ("", None), ('<time datetime="2026-12-30T08:00:00">30.12.</time>', None),
+    ("<p>Publié le 30 décembre 2026</p>", None), ('<time datetime="2027-01-20T19:00:00">x</time>', "2027-01-20"),
+])
+def test_the_day_an_article_was_written_is_not_the_day_it_happens(extra, day):
+    html = ('<meta property="og:title" content="Late Bus">'
+            '<meta property="article:published_time" content="2026-12-30T08:00:00">' + extra)
+    found = _extract_open_graph_event(html, page_url="https://x.lu/actualites/late")
+    assert (found or {}).get("startDate") == day

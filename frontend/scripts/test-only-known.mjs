@@ -35,6 +35,7 @@ function code(path) {
 const same = (v) => ({ en: v, de: v, fr: v });
 check("free", priceNote({ price_free: true, price_adult: 0 }), { kind: "free" });
 check("an amount", priceNote({ price_adult: 14, price_label: same("14.00 €") }), { kind: "amount", text: "14.00 €" });
+check("a whole course", priceNote({ price_adult: 135, price_source: "course" }), { kind: "course", text: "135.00 €" });
 check("nobody said", priceNote({ price_adult: null, price_label: same("Price not stated") }), { kind: "unknown" });
 check("a bare zero is not free", priceNote({ price_adult: 0 }), { kind: "unknown" });
 const byHand = { en: "Donation", de: "Spende", fr: "Don" };

@@ -464,7 +464,7 @@ _HOLIDAY = (
     r"|lundi de p[âa]ques|päischten|päischtm[ée]indeg|pfingsten|pfingstmontag|pentec[ôo]te|lundi de pentec[ôo]te"
     r"|(?:christi )?himmelfaart|christi himmelfahrt|ascension|l[ée]iffrawëschdag|maria himmelfahrt|assomption"
     r"|all[ée]rhellgen|allerheiligen|toussaint|nationalfeierdag|nationalfeiertag|f[êe]te nationale"
-    r"|dag vun der aarbecht|tag der arbeit|f[êe]te du travail|europadag|europatag|journ[ée]e de l'europe)")
+    r"|(?:[ée]ischte|1\.?) m[ée]e|(?:1er|premier) mai|1\. mai|dag vun der aarbecht|tag der arbeit|f[êe]te du travail|europadag|europatag|journ[ée]e de l'europe)")
 _BARE_HOLIDAY = re.compile(rf"\s*{_HOLIDAY}(?:\s*[/|–-]\s*{_HOLIDAY})*\s*", re.I)
 
 
@@ -1771,27 +1771,32 @@ def _extract_open_graph_event(html: str, *, page_url: str) -> Optional[Dict[str,
     if not start:
         start = _extract_date_from_url(page_url)
 
+    # The day somebody wrote about it is not the day it happens: a bus for New
+    # Year's Eve stood on the 30th that way.
+    written = og("article:published_time")
+    written_on = _to_iso_date(written) if written else None
+
     # 2. <time datetime="..."> tags (require a value that includes a year)
     if not start:
         for tag in soup.find_all("time"):
             dt = tag.get("datetime") or tag.get_text(strip=True)
             iso = _to_iso_date(dt) if dt else None
-            if iso and iso.startswith(("19", "20")):
+            if iso and iso != written_on and iso.startswith(("19", "20")):
                 start = iso
                 break
 
     # 3. Meta tags (some CMSes)
     if not start:
-        for prop in ("event:start_time", "article:published_time",
-                      "event:start_date", "startDate"):
+        for prop in ("event:start_time", "event:start_date", "startDate"):
             dt = og(prop)
             iso = _to_iso_date(dt) if dt else None
             if iso and iso.startswith(("19", "20")):
                 start = iso
                 break
 
-    # 4. Last resort: date-like strings in the visible page text
-    if not start:
+    # 4. Last resort: date-like strings in the visible page text. Not in an
+    #    article, where the first one is "Publié le" or the closing date.
+    if not start and not written_on:
         text_blob = soup.get_text(" ")[:5000]
         date_match = re.search(
             r"\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}"

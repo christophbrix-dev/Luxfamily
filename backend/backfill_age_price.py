@@ -96,7 +96,7 @@ async def run(write: bool) -> int:
                 update["age_max"] = age.maximum if age.maximum is not None else 99
             tally[f"age -> {age.source}"] += 1
 
-        if ev.get("price_source") != price.source or ev.get("price_adult") != price.adult:
+        if ev.get("price_source") != "course" and (ev.get("price_source") != price.source or ev.get("price_adult") != price.adult):
             update["price_adult"] = price.adult
             update["price_child"] = price.adult if price.is_free else None
             update["price_free"] = price.is_free

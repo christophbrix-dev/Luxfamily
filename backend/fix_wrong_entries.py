@@ -4,10 +4,11 @@
     PYTHONPATH=. python3 fix_wrong_entries.py            # look, and write a plan
     PYTHONPATH=. python3 fix_wrong_entries.py --write    # apply exactly that plan
 
-Three kinds. Bank holidays that a commune entered in its calendar without a
+Bank holidays that a commune entered in its calendar without a
 word about anything happening. Boarding houses for cats and dogs that stood
 among the farms. And events whose own text names another town than the commune
-that announced them. Nothing is deleted: an entry is hidden with the reason
+that announced them. And the price of a course that looked like an entrance
+fee. Nothing is deleted: an entry is hidden with the reason
 beside it, or corrected with the old values in `wrong_before`. A plan older
 than a day is refused, and an entry that changed since is skipped.
 """
@@ -15,12 +16,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import time
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from importers import is_bare_holiday
+from price_hints import is_course_price
 
 PLAN = Path(__file__).with_name("fix_wrong_entries.plan.json")
 PLAN_MAX_AGE_SECONDS = 24 * 3600
@@ -44,6 +47,9 @@ def _said(doc: Dict[str, Any]) -> List[str]:
 def event_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if is_bare_holiday((doc.get("title") or {}).get("de") or "", *_said(doc)):
         return {"published": False, "hidden_reason": "a bank holiday, not an event"}
+    stated = re.search(r".*\bTarif: (.*)$", str((doc.get("description") or {}).get("de") or ""), re.S)
+    if stated and doc.get("price_source") == "event" and is_course_price(stated.group(1), doc.get("price_adult")):
+        return {"price_source": "course"}
     return TOWNS.get(str(doc.get("external_id") or ""))
 
 
@@ -100,7 +106,7 @@ def main() -> int:
             title = (doc.get("title") or {}).get("de") if collection == "events" else doc.get("name")
             plan.append({"collection": collection, "id": doc["id"], "title": title,
                          "url": doc.get("external_id") or doc.get("source_ref"), "old": old, "new": new})
-            print(f"{collection:7} {doc.get('start_date', ''):10}  {str(title)[:52]:52}  {new}")
+            print(f"{collection:7} {doc.get('start_date', ''):10}  {str(title)[:60]:60}  {new.get('hidden_reason') or new}")
     PLAN.write_text(json.dumps(plan, ensure_ascii=False, indent=1))
     print(f"\n{len(plan)} Einträge würden sich ändern. Nichts gespeichert.")
     return 0

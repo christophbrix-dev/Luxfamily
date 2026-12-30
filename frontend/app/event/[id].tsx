@@ -127,6 +127,7 @@ export default function EventDetail() {
   const priceText =
     price.kind === "free" ? t("freeEntry", lang)
     : price.kind === "amount" ? price.text
+    : price.kind === "course" ? `${price.text} ${t("coursePrice", lang)}`
     : price.kind === "label" ? pickLang(price.label, lang)
     : t("priceNotStated", lang);
 
