@@ -143,6 +143,7 @@ export const PT: Record<string, string> = {
   noPlacesHere: "Não conhecemos nenhum local destes aqui.",
   bizMissing: "Indique o seu nome, o estabelecimento e um e-mail.",
   bizBadEmail: "Este endereço de e-mail parece incompleto.",
+  chooseLanguage: "Escolha o seu idioma",
   homeNeed: "De que precisa hoje?",
   pickRain: "Quando chove",
   pickSun: "Quando há sol",

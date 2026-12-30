@@ -28,6 +28,7 @@ import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
+import { placeName, readableHours } from "@/src/utils/placeWords";
 import { homePoints } from "@/src/utils/cantons";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
@@ -149,6 +150,16 @@ export default function Places() {
    * collection is, so re-sorting here would at best agree and at worst disagree.
    */
   const sorted = places ?? [];
+  /** Not twice: "Spillplaz, Winseler" says what it is. */
+  const kindOf = (p: ApiPlace) => {
+    const kind = meta?.categories[p.kind];
+    const own = kind ? label(kind, lang) : p.kind;
+    return nameOf(p).startsWith(own) ? null : own;
+  };
+  const nameOf = (p: ApiPlace) => {
+    const kind = meta?.categories[p.kind];
+    return placeName(p.name, kind?.label_de, kind && label(kind, lang));
+  };
 
   const groups = meta ? Object.entries(meta.groups) : [];
 
@@ -214,12 +225,12 @@ export default function Places() {
                 <Ionicons name={GROUP_ICONS[p.group] ?? "location-outline"} size={18} color="#fff" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{p.name}</Text>
+                <Text style={styles.cardTitle} numberOfLines={1}>{nameOf(p)}</Text>
                 <Text style={styles.cardMeta} numberOfLines={1}>
                   {[
-                    meta?.categories[p.kind] ? label(meta.categories[p.kind], lang) : p.kind,
+                    kindOf(p),
                     coords && p.distance_km !== undefined ? `${p.distance_km.toFixed(1)} km` : null,
-                    p.opening_hours || null,
+                    p.opening_hours ? readableHours(p.opening_hours, lang) : null,
                   ].filter(Boolean).join(" · ")}
                 </Text>
                 <View style={styles.badgeRow}>
@@ -244,7 +255,7 @@ export default function Places() {
               </View>
               {p.lat && p.lng ? (
                 <TouchableOpacity
-                  onPress={() => openMaps(p.lat as number, p.lng as number, p.name)}
+                  onPress={() => openMaps(p.lat as number, p.lng as number, nameOf(p))}
                   style={styles.mapBtn}
                   testID={`place-map-${p.id}`}
                 >
