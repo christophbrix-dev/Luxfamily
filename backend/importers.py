@@ -457,6 +457,26 @@ def is_not_an_event(title: str, site: Optional[str] = None) -> bool:
     return bool(_NOT_AN_EVENT.match(strip_site_tail(title or "", site)))
 
 
+_HOLIDAY = (
+    r"(?:neijoerschdag|neijoersdag|neujahr(?:stag)?|nouvel an|jour de l'an|chr[ëe]schtdag|weihnachten|weihnachtstag|no[ëe]l"
+    r"|stiefesdag|stephanstag|saint-[ée]tienne|ouschterm[ée]indeg|ouschtersonndeg|ouschteren|ostern|ostermontag|p[âa]ques"
+    r"|lundi de p[âa]ques|päischten|päischtm[ée]indeg|pfingsten|pfingstmontag|pentec[ôo]te|lundi de pentec[ôo]te"
+    r"|(?:christi )?himmelfaart|christi himmelfahrt|ascension|l[ée]iffrawëschdag|maria himmelfahrt|assomption"
+    r"|all[ée]rhellgen|allerheiligen|toussaint|nationalfeierdag|nationalfeiertag|f[êe]te nationale"
+    r"|dag vun der aarbecht|tag der arbeit|f[êe]te du travail|europadag|europatag|journ[ée]e de l'europe)")
+_BARE_HOLIDAY = re.compile(rf"\s*{_HOLIDAY}(?:\s*[/|–-]\s*{_HOLIDAY})*\s*", re.I)
+
+
+def is_bare_holiday(title: str, description: str = "") -> bool:
+    """A bank holiday somebody noted in the calendar, with nothing going on.
+
+    Only the name of the day, and no text beyond it. "Nationalfeierdag" with a
+    procession at ten is an event; so is "Neijoerschconcert".
+    """
+    said = re.sub(r"\W+", " ", description or "").strip().casefold()
+    return bool(_BARE_HOLIDAY.fullmatch(title or "")) and said in ("", re.sub(r"\W+", " ", title).strip().casefold())
+
+
 def _normalise_text(text: str) -> str:
     """Collapse padding to single spaces and trim the ends."""
     if not text:
@@ -645,6 +665,9 @@ def _build_event_doc(
                        source.get("name"), title[:60])
         return None
     title = strip_site_tail(title, site)
+    if is_bare_holiday(title, _strip_markup(description or "")):
+        logger.warning("Source %s: a bank holiday without an event, refused: %s", source.get("name"), title[:60])
+        return None
 
     # Markup first: a shortcode can sit inside a tag, and the page builders
     # that emit one usually emit the other.

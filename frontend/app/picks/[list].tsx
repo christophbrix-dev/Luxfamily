@@ -9,7 +9,7 @@ import { PICK_LABELS } from "@/src/components/PickTiles";
 import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { homePoints } from "@/src/utils/cantons";
-import { isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor } from "@/src/data/picks";
+import { isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
@@ -79,6 +79,7 @@ function PickCard({ pick, showAccess }: { pick: PickRow; showAccess: boolean }) 
         <Text style={styles.sign}>{pick.sign}</Text>
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{pick.name}</Text>
+          <Text style={styles.what}>{WHAT[pick.what][lang]}</Text>
           <Text style={styles.meta}>
             {[pick.town, pick.distanceKm !== undefined ? `${pick.distanceKm.toFixed(0)} km` : null]
               .filter(Boolean).join(" · ")}
@@ -143,6 +144,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     cardTop: { flexDirection: "row", gap: 12 },
     sign: { fontSize: 28 },
     name: { fontSize: 17, fontWeight: "700", color: palette.textPrimary },
+    what: { fontSize: 14, lineHeight: 20, color: palette.textPrimary, marginTop: 2 },
     meta: { fontSize: 14, color: palette.textSecondary, marginTop: 2 },
     warn: { fontSize: 14, fontWeight: "700", color: palette.textPrimary, marginTop: 4 },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

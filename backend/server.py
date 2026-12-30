@@ -1928,7 +1928,8 @@ async def list_places(
     `family_score` ordering is still what a caller who did not ask about
     distance gets.
     """
-    query: Dict[str, Any] = {"family_score": {"$gte": min_score}}
+    # `hidden`: looked at and found to be no place to go, see fix_wrong_entries.py.
+    query: Dict[str, Any] = {"family_score": {"$gte": min_score}, "hidden": {"$ne": True}}
     if kind:
         query["kind"] = kind
     if group:
