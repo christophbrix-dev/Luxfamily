@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { isPickList, listOrder, PICK_LISTS, PICKS, picksFor, WHAT } from "../src/data/picks.ts";
+import { BABY, isPickList, listOrder, PICK_LISTS, PICKS, picksFor, WHAT } from "../src/data/picks.ts";
 import { homeCantons } from "../src/utils/cantons.ts";
 import { distanceKm } from "../src/utils/viewport.ts";
 
@@ -36,6 +36,17 @@ none("a wheelchair entry carries the page where that is stated",
   PICKS.filter((p) => p.lists.includes("wheelchair") && !p.access?.startsWith("https://")));
 none("and only a wheelchair entry does", PICKS.filter((p) => p.access && !p.lists.includes("wheelchair")));
 none("nobody is told to call without being told where", PICKS.filter((p) => p.callFirst && !p.url));
+none("the baby list carries what is said and the page that says it", PICKS.filter((p) => p.lists.includes("baby")
+  && !(p.baby?.says.length && p.baby.sources.length && p.baby.sources.every((s) => s.startsWith("https://")))));
+none("and only the baby list does", PICKS.filter((p) => p.baby && !p.lists.includes("baby")));
+none("a meeting or a tour says that it has its days", PICKS.filter((p) => ["parents", "babyTour"].includes(p.what) && !p.setDates));
+check("PLOMM needs a booking, and the screen says both", [PICKS.find((p) => p.id === "plomm").bookAhead,
+  /pick\.bookAhead \?/.test(readFileSync("app/picks/[list].tsx", "utf8")), /pick\.setDates \?/.test(readFileSync("app/picks/[list].tsx", "utf8"))], [true, true, true]);
+check("the start page knows who has a baby",
+  /childAgeGroups\.includes\("0-3"\)[\s\S]*listOrder\(code \?\? null, baby\)/.test(readFileSync("src/components/PickTiles.tsx", "utf8")), true);
+check("no baby word is unused", Object.keys(BABY).filter((w) => !PICKS.some((p) => p.baby?.says.includes(w))), []);
+none("hours only where they were compared: MIGO, All In and PiKo had others on their own page",
+  PICKS.filter((p) => p.osm && ["migo", "all-in", "piko"].includes(p.id)));
 none("dates are dates", PICKS.filter((p) => p.reopens !== undefined && !/^\d{4}-\d\d-\d\d$/.test(p.reopens)));
 
 // --- the order ------------------------------------------------------------
@@ -46,7 +57,7 @@ check("the hostel at the lake is not behind the far south", ids(rain).indexOf("l
 check("the middle of a village is no address: the maps app gets the text",
   PICKS.filter((p) => p.village).every((p) => p.address && p.lat === undefined), true);
 check("without a position the written order stands",
-  ids(picksFor("rain", "2026-12-27", null, distanceKm)), ids(PICKS.filter((p) => p.lists.includes("rain"))));
+  ids(picksFor("rain", "2027-04-01", null, distanceKm)), ids(PICKS.filter((p) => p.lists.includes("rain"))));
 
 const winter = picksFor("sun", "2026-12-27", null, distanceKm);
 check("Parc Merveilleux is closed in December", winter.find((p) => p.id === "parc-merveilleux").closed, true);
@@ -58,6 +69,8 @@ check("on the day it reopens it is open",
 check("rain puts rain first", listOrder(61)[0], "rain");
 check("snow too", listOrder(73)[0], "rain");
 check("a clear sky puts sun first", listOrder(0)[0], "sun");
+check("with a baby that door is first, and none is lost", [listOrder(61, true).slice(0, 2), listOrder(0, true).slice(0, 2), listOrder(0, true).length],
+  [["baby", "rain"], ["baby", "sun"], PICK_LISTS.length]);
 check("no forecast is no reason to hide a door", listOrder(null).length, PICK_LISTS.length);
 
 // --- what the screen admits -------------------------------------------------
@@ -67,7 +80,7 @@ check("and shows that page to the reader", /pick-access-/.test(screen), true);
 check("it calls the calmer list a recommendation", /calm: "calmNote"/.test(screen), true);
 check("the start page has the doors", /<PickTiles \/>/.test(readFileSync("app/(tabs)/home.tsx", "utf8")), true);
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
-for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
+for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "pickBaby", "babyNote", "babySource", "setDates", "bookAhead", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
 
@@ -75,6 +88,9 @@ none("every entry says what it is", PICKS.filter((p) => !WHAT[p.what]));
 check("and no word for it is unused", Object.keys(WHAT).filter((w) => !PICKS.some((p) => p.what === w)), []);
 const northern = picksFor("rain", "2026-12-30", null, distanceKm, homeCantons(["Wiltz"]));
 check("a family from Wiltz sees what is there first", ids(northern).slice(0, 2).sort(), ["migo", "plomm"]);
+const crib = picksFor("baby", "2026-12-30", null, distanceKm, homeCantons(["Wiltz"]));
+check("with a baby near Wiltz", ids(crib).slice(0, 5), ["plomm", "migo", "all-in", "fuussekaul", "eltereforum-marnach"]);
+check("what is shut for the winter comes last", crib.at(-1).id, "sennesraich");
 check("and no distance from a place it is not at", northern.every((p) => p.distanceKm === undefined), true);
 const migo = northern.find((p) => p.id === "migo").fromHome;
 check("but how far from its canton's town, by name", [Math.round(migo.km), migo.canton], [3, "Wiltz"]);

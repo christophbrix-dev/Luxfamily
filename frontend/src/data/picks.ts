@@ -18,15 +18,19 @@
 //   - no opening hours and no prices written down here. They change every
 //     holiday; the link does not. Where OpenStreetMap has hours, `osm` names the
 //     entry: the screen shows them as what they are, somebody's note. A closure for the season is worth a date, see `reopens`.
+//   - `osm` only after its hours were held against the place's own page. For MIGO,
+//     All In and PiKo they were wrong: MIGO is shut on Mondays and Fridays.
+//   - `baby` says only what the page in `sources` says, read on 30 December 2026.
+//     A changing table nobody mentions is not listed as missing either.
 //   - no coordinates we do not have. Without them the entry carries an address,
 //     and with `village` the middle of its village: good enough to say how far.
 //
 // No imports, so scripts/test-picks.mjs can run it under plain node.
 
-export const PICK_LISTS = ["rain", "sun", "wheelchair", "calm"] as const;
+export const PICK_LISTS = ["rain", "sun", "wheelchair", "calm", "baby"] as const;
 export type PickList = (typeof PICK_LISTS)[number];
 
-export const PICK_SIGNS: Record<PickList, string> = { rain: "🌧️", sun: "☀️", wheelchair: "♿", calm: "🤫" };
+export const PICK_SIGNS: Record<PickList, string> = { rain: "🌧️", sun: "☀️", wheelchair: "♿", calm: "🤫", baby: "🍼" };
 
 type Words = { en: string; de: string; fr: string; lb: string; pt: string };
 
@@ -49,7 +53,23 @@ export const WHAT = {
   horses: { en: "Farm with horses and workshops", de: "Hof mit Pferden und Workshops", fr: "Ferme avec chevaux et ateliers", lb: "Haff mat Päerd an Atelieren", pt: "Quinta com cavalos e ateliês" },
   lake: { en: "Lake to walk around", de: "See zum Spazieren", fr: "Lac pour se promener", lb: "Séi fir ronderëm ze spadséieren", pt: "Lago para passear" },
   senses: { en: "Park for all the senses", de: "Park für alle Sinne", fr: "Parc pour tous les sens", lb: "Park fir all d'Sënner", pt: "Parque para todos os sentidos" },
+  historyMuseum: { en: "Museum of history and art", de: "Museum für Geschichte und Kunst", fr: "Musée d'histoire et d'art", lb: "Musée fir Geschicht a Konscht", pt: "Museu de história e arte" },
+  parents: { en: "Meeting place for parents", de: "Treffpunkt für Eltern", fr: "Lieu de rencontre pour parents", lb: "Treffpunkt fir Elteren", pt: "Ponto de encontro para pais" },
+  babyTour: { en: "Museum tour for parents with a baby up to one year", de: "Museumsführung für Eltern mit Baby bis ein Jahr", fr: "Visite du musée pour parents avec bébé jusqu'à un an", lb: "Visitt am Musée fir Eltere mat Bëbee bis ee Joer", pt: "Visita ao museu para pais com bebé até um ano" },
   farm: { en: "Educational farm", de: "Pädagogischer Bauernhof", fr: "Ferme pédagogique", lb: "Pedagogesche Bauerenhaff", pt: "Quinta pedagógica" },
+} as const satisfies Record<string, Words>;
+
+/** What a page says about coming with a baby. */
+export const BABY = {
+  group: { en: "Meet-ups for parents with babies", de: "Treffen für Eltern mit Babys", fr: "Rencontres pour parents avec bébé", lb: "Treffe fir Eltere mat Bëbeeën", pt: "Encontros para pais com bebés" },
+  freeNoSignUp: { en: "Free, no registration", de: "Gratis, ohne Anmeldung", fr: "Gratuit, sans inscription", lb: "Gratis, ouni Umeldung", pt: "Grátis, sem inscrição" },
+  changing: { en: "Changing table", de: "Wickeltisch", fr: "Table à langer", lb: "Wéckeldësch", pt: "Fraldário" },
+  stepFree: { en: "Step-free or with a lift", de: "Ohne Stufen oder mit Aufzug", fr: "Sans marches ou avec ascenseur", lb: "Ouni Trapen oder mat Lift", pt: "Sem degraus ou com elevador" },
+  pushchairs: { en: "Space for pushchairs", de: "Platz für Kinderwagen", fr: "Espace pour poussettes", lb: "Plaz fir Kannerkutschen", pt: "Espaço para carrinhos de bebé" },
+  smallest: { en: "Separate area for the smallest", de: "Eigener Bereich für die Kleinsten", fr: "Espace réservé aux tout-petits", lb: "Eegene Beräich fir déi Klengst", pt: "Espaço próprio para os mais pequenos" },
+  fromZero: { en: "From age 0", de: "Ab 0 Jahren", fr: "Dès la naissance", lb: "Vun 0 Joer un", pt: "A partir dos 0 anos" },
+  freeUnderTwo: { en: "Free under 2", de: "Unter 2 Jahren gratis", fr: "Gratuit avant 2 ans", lb: "Ënner 2 Joer gratis", pt: "Grátis antes dos 2 anos" },
+  pool: { en: "Baby pool", de: "Babybecken", fr: "Bassin pour bébés", lb: "Basseng fir Bëbeeën", pt: "Piscina para bebés" },
 } as const satisfies Record<string, Words>;
 
 type Point = { lat: number; lng: number };
@@ -75,6 +95,12 @@ export type HandPick = {
   access?: string;
   /** First open day after a seasonal closure, YYYY-MM-DD. */
   reopens?: string;
+  /** Needs a booking and is not open every day. */
+  bookAhead?: boolean;
+  /** Not a place that is open but something that happens on certain days. */
+  setDates?: boolean;
+  /** Required on the baby list, and only there: what is said, and where. */
+  baby?: { says: readonly (keyof typeof BABY)[]; sources: readonly string[] };
   /** Nobody says whether a family can simply turn up. */
   callFirst?: boolean;
 };
@@ -83,20 +109,25 @@ const VISIT = "https://www.visitluxembourg.com/place/";
 
 export const PICKS: readonly HandPick[] = [
   // Indoor play
-  { id: "migo", what: "indoorGolf", name: "MIGO", town: "Eschweiler", sign: "⛳", lists: ["rain"],
-    lat: 49.99622, lng: 5.9485, osm: "osm:node/6321752112", url: "https://www.migo.lu/" },
-  { id: "fuussekaul", what: "indoorPlay", name: "Fuussekaul", town: "Heiderscheid", sign: "🛝", lists: ["rain"],
-    lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground" },
-  { id: "all-in", what: "bowling", name: "All In Family Fun Center", town: "Heiderscheid", sign: "🎳", lists: ["rain"],
-    lat: 49.885965, lng: 5.983132, osm: "osm:node/11093058027", url: `${VISIT}all-in-family-fun-center-heiderscheid` },
+  { id: "migo", what: "indoorGolf", name: "MIGO", town: "Eschweiler", sign: "⛳", lists: ["rain", "baby"],
+    lat: 49.99622, lng: 5.9485, url: "https://www.migo.lu/",
+    baby: { says: ["fromZero", "smallest", "freeUnderTwo"],
+      sources: ["https://www.migo.lu/fr/spillpark/informations-generales-spillpark", "https://www.migo.lu/fr/tarifs"] } },
+  { id: "fuussekaul", what: "indoorPlay", name: "Fuussekaul", town: "Heiderscheid", sign: "🛝", lists: ["rain", "baby"],
+    lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground",
+    baby: { says: ["smallest"], sources: ["https://www.fuussekaul.lu/en/for-kids/indoor-playground"] } },
+  { id: "all-in", what: "bowling", name: "All In Family Fun Center", town: "Heiderscheid", sign: "🎳", lists: ["rain", "baby"],
+    lat: 49.885965, lng: 5.983132, url: `${VISIT}all-in-family-fun-center-heiderscheid`,
+    baby: { says: ["smallest"], sources: [`${VISIT}all-in-family-fun-center-heiderscheid`] } },
   { id: "arkadium", what: "arcade", name: "Arkadium", town: "Huldange", sign: "🎳", lists: ["rain"],
     lat: 50.18082, lng: 6.02273, url: `${VISIT}arkadium` },
   // Their own page could not be read. That it is an indoor playground is what a
   // family from here says; nothing else is claimed.
   { id: "yoyo", what: "indoorPlay", name: "YOYO", town: "Howald", sign: "🛝", lists: ["rain"],
     lat: 49.576668, lng: 6.137342, address: "105 Rue des Bruyères, L-1274 Howald", url: "https://www.yoyo.lu/" },
-  { id: "fun-city", what: "indoorPlay", name: "Fun City / Gold Rush", town: "Pétange", sign: "🛝", lists: ["rain"],
-    lat: 49.5561274, lng: 5.8625045, url: `${VISIT}fun-city` },
+  { id: "fun-city", what: "indoorPlay", name: "Fun City / Gold Rush", town: "Pétange", sign: "🛝", lists: ["rain", "baby"],
+    lat: 49.5561274, lng: 5.8625045, url: `${VISIT}fun-city`,
+    baby: { says: ["smallest"], sources: [`${VISIT}fun-city`] } },
   { id: "beaufort", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Beaufort", sign: "🛝", lists: ["rain"],
     lat: 49.83819, lng: 6.29486, url: `${VISIT}indoor-playground-and-bowling-center` },
   { id: "lultzhausen", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Lultzhausen", sign: "🛝", lists: ["rain"],
@@ -104,26 +135,36 @@ export const PICKS: readonly HandPick[] = [
     url: "https://www.visitluxembourg.com/lu/place/indoorspielplatz-in-der-jugendherberge-lultzhausen" },
 
   // Pools with something for small children
-  { id: "les-thermes", what: "pool", name: "Les Thermes", town: "Strassen", sign: "🏊", lists: ["rain"],
-    lat: 49.613926, lng: 6.070735, url: `${VISIT}les-thermes` },
+  { id: "les-thermes", what: "pool", name: "Les Thermes", town: "Strassen", sign: "🏊", lists: ["rain", "baby"],
+    lat: 49.613926, lng: 6.070735, url: `${VISIT}les-thermes`,
+    baby: { says: ["pool"], sources: [`${VISIT}les-thermes`] } },
   { id: "piko", what: "pool", name: "PiKo", town: "Rodange", sign: "🏊", lists: ["rain"],
-    lat: 49.539911, lng: 5.845307, osm: "osm:way/460959054", url: "https://www.visitluxembourg.com/fr/attraction/piko-piscine-kordall-rodange" },
-  { id: "reidener-schwemm", what: "pool", name: "Reidener Schwemm", town: "Redange", sign: "🏊", lists: ["rain"],
-    lat: 49.769847, lng: 5.89559, url: `${VISIT}reidener-schwemm` },
+    lat: 49.539911, lng: 5.845307, url: "https://www.visitluxembourg.com/fr/attraction/piko-piscine-kordall-rodange",
+    // Until then its calendar at the tourist office says closed.
+    reopens: "2027-01-05" },
+  { id: "reidener-schwemm", what: "pool", name: "Reidener Schwemm", town: "Redange", sign: "🏊", lists: ["rain", "baby"],
+    lat: 49.769847, lng: 5.89559, url: `${VISIT}reidener-schwemm`,
+    baby: { says: ["pool"], sources: [`${VISIT}reidener-schwemm`] } },
   { id: "aquasud", what: "pool", name: "Aquasud", town: "Differdange", sign: "🏊", lists: ["rain"],
     lat: 49.5134857, lng: 5.8926225, url: `${VISIT}aquasud` },
 
   // Museums
-  { id: "plomm", what: "childrensMuseum", name: "PLOMM Kannermusée", town: "Wiltz", sign: "🎨", lists: ["rain"],
-    lat: 49.96674, lng: 5.92445, url: "https://www.plomm.lu/" },
+  { id: "plomm", what: "childrensMuseum", name: "PLOMM Kannermusée", town: "Wiltz", sign: "🎨", lists: ["rain", "baby"],
+    lat: 49.96674, lng: 5.92445, url: "https://www.plomm.lu/",
+    bookAhead: true, baby: { says: ["fromZero"], sources: ["https://www.plomm.lu/bon-a-savoir/"] } },
   { id: "science-center", what: "science", name: "Luxembourg Science Center", town: "Differdange", sign: "🔬", lists: ["rain", "wheelchair"],
     lat: 49.5221, lng: 5.89438, osm: "osm:way/111268652", url: "https://www.science-center.lu/",
     access: "https://www.science-center.lu/en/faq" },
-  { id: "naturmusee", what: "natureMuseum", name: "Naturmusée", town: "Luxembourg", sign: "🦕", lists: ["rain"],
-    lat: 49.60973, lng: 6.13561, osm: "osm:way/33767420", url: "https://www.mnhn.lu/" },
-  { id: "mudam", what: "artMuseum", name: "Mudam", town: "Luxembourg", sign: "🎨", lists: ["wheelchair"],
+  { id: "naturmusee", what: "natureMuseum", name: "Naturmusée", town: "Luxembourg", sign: "🦕", lists: ["rain", "baby"],
+    lat: 49.60973, lng: 6.13561, osm: "osm:way/33767420", url: "https://www.mnhn.lu/",
+    baby: { says: ["changing", "stepFree"], sources: [`${VISIT}national-museum-of-natural-history`] } },
+  { id: "mudam", what: "artMuseum", name: "Mudam", town: "Luxembourg", sign: "🎨", lists: ["wheelchair", "baby"],
     lat: 49.61679, lng: 6.14016, osm: "osm:way/9042342", url: "https://www.mudam.com/",
-    access: "https://www.mudam.com/accessibility" },
+    access: "https://www.mudam.com/accessibility",
+    baby: { says: ["changing", "stepFree"], sources: ["https://www.mudam.com/visit/accessibility"] } },
+  { id: "nationalmusee", what: "historyMuseum", name: "Nationalmusée um Fëschmaart", town: "Luxembourg", sign: "🏺", lists: ["baby"],
+    lat: 49.611683, lng: 6.133713, url: "https://www.nationalmusee.lu/",
+    baby: { says: ["changing", "stepFree"], sources: ["https://www.nationalmusee.lu/fr/visite/infos-pratiques/accessibilite"] } },
   // The City Museum is said to be accessible as well. Its page could not be read
   // on that day, so it waits until somebody has seen the sentence.
 
@@ -152,9 +193,10 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.79992, lng: 6.4124 },
 
   // Calmer
-  { id: "sennesraich", what: "senses", name: "Park Sënnesräich", town: "Lullange", sign: "👣", lists: ["calm", "wheelchair"],
+  { id: "sennesraich", what: "senses", name: "Park Sënnesräich", town: "Lullange", sign: "👣", lists: ["calm", "wheelchair", "baby"],
     lat: 50.05847, lng: 5.93923, url: "https://www.sennesraich.lu/",
-    access: `${VISIT}park-sennesraich`, reopens: "2027-01-16" },
+    access: `${VISIT}park-sennesraich`, reopens: "2027-01-16",
+    baby: { says: ["changing", "stepFree"], sources: [`${VISIT}park-sennesraich`] } },
   { id: "neipeitsch", what: "farm", name: "An Neipeitsch", town: "Reimberg", sign: "🐄", lists: ["calm"],
     lat: 49.79775, lng: 5.952042, url: `${VISIT}padagogeschen-bauerenhaff-an-neipeitsch`, callFirst: true },
   { id: "knapphaff", what: "farm", name: "Um Knapphaff", town: "Knaphoscheid", sign: "🐑", lists: ["calm"],
@@ -163,6 +205,27 @@ export const PICKS: readonly HandPick[] = [
     lat: 50.0969385, lng: 5.9729841, url: `${VISIT}haff-om-bechel`, callFirst: true },
   { id: "hols-thein", what: "farm", name: "Hols Thein", town: "Goeblange", sign: "🚜", lists: ["calm"],
     lat: 49.66647, lng: 5.9617, url: `${VISIT}hols-thein`, callFirst: true },
+
+  // With a baby. The ministry's parents' centres are in no guide for
+  // families. Of the ten only those whose calendar had a group for babies in it
+  // for January 2027. Their page names the town and no street.
+  { id: "eltereforum-marnach", what: "parents", name: "Eltereforum Marnach", town: "Marnach", sign: "👶", lists: ["baby"],
+    village: { lat: 50.05392, lng: 6.06636 }, address: "Eltereforum, Marnach", url: "https://eltereforum.lu/en/notre-agenda",
+    setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
+  { id: "eltereforum-ettelbruck", what: "parents", name: "Eltereforum Ettelbruck", town: "Ettelbruck", sign: "👶", lists: ["baby"],
+    village: { lat: 49.84663, lng: 6.09948 }, address: "Eltereforum, Ettelbruck", url: "https://eltereforum.lu/en/notre-agenda",
+    setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
+  { id: "eltereforum-belval", what: "parents", name: "Eltereforum Esch-Belval", town: "Esch-sur-Alzette", sign: "👶", lists: ["baby"],
+    village: { lat: 49.50003, lng: 5.94739 }, address: "Eltereforum, Esch-Belval", url: "https://eltereforum.lu/en/notre-agenda",
+    setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
+  { id: "baby-hotline-cafe", what: "parents", name: "Baby Hotline-Café", town: "Itzig", sign: "☕", lists: ["baby"],
+    lat: 49.585675, lng: 6.174509, address: "20, rue de Contern, L-5955 Itzig",
+    url: "https://www.liewensufank.lu/de/2025/10/06/willkommen-im-baby-hotline-cafe/",
+    setDates: true, baby: { says: ["group", "freeNoSignUp"], sources: ["https://www.liewensufank.lu/de/consultation/de-babyhotlinecafe/"] } },
+  { id: "villa-vauban-bebes", what: "babyTour", name: "Parents & bébés, Villa Vauban", town: "Luxembourg", sign: "🖼️", lists: ["baby"],
+    lat: 49.612985, lng: 6.122546, address: "18, avenue Emile Reuter, L-2420 Luxembourg",
+    url: "https://www.luxembourg-city.com/en/place/other/visite-guidee-parents-bebes-wcd47j",
+    setDates: true, baby: { says: ["changing", "pushchairs"], sources: ["https://www.luxembourg-city.com/en/place/other/visite-guidee-parents-bebes-wcd47j"] } },
 ];
 
 export type PickRow = HandPick & {
@@ -210,10 +273,11 @@ export function picksFor(
       || (from.length ? away(a) - away(b) || 0 : 0));
 }
 
-/** Rain in the forecast puts "rain" first; otherwise the order stands. */
-export function listOrder(weatherCode: number | null): PickList[] {
+/** With a baby that door comes first; then rain in the forecast puts "rain" first. */
+export function listOrder(weatherCode: number | null, baby = false): PickList[] {
+  if (baby) return ["baby", ...listOrder(weatherCode).filter((list) => list !== "baby")];
   // WMO codes: from 51 on something falls from the sky.
   if (weatherCode !== null && weatherCode >= 51) return [...PICK_LISTS];
-  if (weatherCode !== null && weatherCode <= 2) return ["sun", "rain", "wheelchair", "calm"];
+  if (weatherCode !== null && weatherCode <= 2) return ["sun", "rain", "wheelchair", "calm", "baby"];
   return [...PICK_LISTS];
 }

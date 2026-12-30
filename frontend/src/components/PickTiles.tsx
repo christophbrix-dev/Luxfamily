@@ -1,5 +1,5 @@
 /**
- * "Wat brauchs du haut?" — four doors on the start page.
+ * "Wat brauchs du haut?" — five doors on the start page.
  *
  * Parents do not think "category: culture". They think "it is raining, where
  * do we go now?". What the sky is doing decides which door comes first.
@@ -16,14 +16,15 @@ import { t } from "@/src/i18n/strings";
 import { type Palette, radii } from "@/src/theme";
 
 export const PICK_LABELS: Record<PickList, string> = {
-  rain: "pickRain", sun: "pickSun", wheelchair: "wheelchair", calm: "pickCalm",
+  rain: "pickRain", sun: "pickSun", wheelchair: "wheelchair", calm: "pickCalm", baby: "pickBaby",
 };
 
 export function PickTiles() {
   const { palette } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette), [palette]);
   const router = useRouter();
-  const { lang } = useApp();
+  const { lang, userProfile } = useApp();
+  const baby = userProfile.persona === "family" && userProfile.childAgeGroups.includes("0-3");
   const { snap } = useWeather();
   // Undefined while the forecast is on its way: the doors must not change
   // places under a thumb that is already coming down. But nobody waits long.
@@ -38,7 +39,7 @@ export function PickTiles() {
     <View style={styles.wrap}>
       <Text style={styles.title}>{t("homeNeed", lang)}</Text>
       <View style={styles.grid}>
-        {listOrder(code ?? null).map((list) => (
+        {listOrder(code ?? null, baby).map((list) => (
           <TouchableOpacity
             key={list}
             style={[styles.tile, code === undefined && styles.waiting]}
