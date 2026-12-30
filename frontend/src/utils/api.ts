@@ -87,7 +87,7 @@ export type ApiEvent = {
   price_adult: number | null;
   price_child: number | null;
   price_free?: boolean;
-  price_source?: "event" | "unknown";
+  price_source?: "event" | "course" | "unknown";
   age_source?: "event" | "source" | "unknown";
   /**
    * How far the address actually resolved: "address", "street", "locality",

@@ -13,11 +13,14 @@ export type PriceFacts = {
   price_free?: boolean;
   price_adult: number | null;
   price_label?: Text;
+  price_source?: string;
 };
 
 export type PriceNote =
   | { kind: "free" }
   | { kind: "amount"; text: string }
+  /** For all its evenings together: 135 € is not what one hour of pilates costs. */
+  | { kind: "course"; text: string }
   | { kind: "label"; label: Text }
   | { kind: "unknown" };
 
@@ -29,7 +32,7 @@ export type PriceNote =
 export function priceNote(ev: PriceFacts): PriceNote {
   if (ev.price_free) return { kind: "free" };
   if (ev.price_adult !== null && ev.price_adult > 0) {
-    return { kind: "amount", text: `${ev.price_adult.toFixed(2)} €` };
+    return { kind: ev.price_source === "course" ? "course" : "amount", text: `${ev.price_adult.toFixed(2)} €` };
   }
   if (ev.price_label?.en && ev.price_label.en !== "Price not stated") {
     return { kind: "label", label: ev.price_label };
