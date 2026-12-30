@@ -9,8 +9,8 @@ Expo mobile app + FastAPI backend for discovering family activities, places and 
 
 ## Mobile routes
 - `(tabs)/home|explore|events|saved|calendar|profile` (6 tabs)
-- `/detail/[id]`, `/event/[id]`, `/book/[id]`, `/login`
-- `/preferences` — age range, fav cantons (12), fav categories (7), notify toggle
+- `/event/[id]`, `/login`
+- `/preferences` — the accent colour
 - `/about` — version, privacy, terms, contact, IG/FB
 - `/business` — partner submission form (with honest "why no FB/IG connect" explanation)
 
@@ -39,7 +39,7 @@ Expo mobile app + FastAPI backend for discovering family activities, places and 
 
 ## MOCKED / explicit limitations
 - Mobile end-user auth is local-only (no backend) — intentional
-- Booking flow has no payment integration yet
+- No bookings; the demo flow was removed in December 2026
 - Mudam/Philharmonie/Rockhal/Instagram/Facebook public events APIs are dead — only via partner submission or html_scraper
 - Stripe Checkout for sponsored slots: deferred (test key available, not wired)
 - Dark mode: toggle persists but full theming is BETA (only Profile screen reads `theme` from context; other screens still use the light palette)

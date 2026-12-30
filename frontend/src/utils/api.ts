@@ -261,11 +261,11 @@ export type AdminUser = { id: string; email: string; role: string; name?: string
 const PAGE = 200;
 
 /**
- * How many pages we are ever willing to walk. Four is 800 events, comfortably
- * more than the whole calendar holds today, and a ceiling that cannot turn a
+ * How many pages we are ever willing to walk. Ten is 2,000 events, three times
+ * the 634 of December 2026, and a ceiling that cannot turn a
  * mis-specified filter into an unbounded loop.
  */
-const MAX_PAGES = 4;
+const MAX_PAGES = 10;
 
 /**
  * Every event matching `query`, not just the first page of them.

@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MapPreview } from "@/src/components/MapPreview";
+import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
@@ -25,7 +26,7 @@ import { openMaps } from "@/src/utils/openMaps";
 import { isPrecise } from "@/src/utils/placePrecision";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
-import { api, type ApiEvent } from "@/src/utils/api";
+import { api, ApiError, type ApiEvent } from "@/src/utils/api";
 
 // Off until Stripe is set up. Every family saw a "Sponsor" button on every
 // event, and tapping through to pay ended in an error.
@@ -43,7 +44,9 @@ export default function EventDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { lang, saved, toggleSave } = useApp();
   const [ev, setEv] = useState<ApiEvent | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  // "gone" is an answer; "offline" is none, and can be asked again.
+  const [err, setErr] = useState<"gone" | "offline" | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -52,13 +55,13 @@ export default function EventDetail() {
     // both by hand, including its own reading of an error body.
     api.event(id)
       .then((data) => { if (alive) setEv(data); })
-      .catch((e) => alive && setErr(e instanceof Error ? e.message : "Failed"));
+      .catch((e) => alive && setErr(e instanceof ApiError && e.status === 404 ? "gone" : "offline"));
     // Fire-and-forget view ping; backend rate-limits per IP per minute.
     api.pingView(id).catch(() => {});
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, attempt]);
 
   // Opened from a link there is nothing to go back to.
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/events"));
@@ -66,7 +69,8 @@ export default function EventDetail() {
   if (err) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errTxt}>{err}</Text>
+        {err === "gone" ? <Text style={styles.errTxt}>{t("eventNotFound", lang)}</Text>
+          : <LoadFailed onRetry={() => { setErr(null); setAttempt((n) => n + 1); }} />}
         <TouchableOpacity onPress={goBack} style={styles.backBtnSimple}>
           <Text style={styles.backBtnSimpleTxt}>{t("back", lang)}</Text>
         </TouchableOpacity>

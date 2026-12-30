@@ -31,11 +31,17 @@ export default function Business() {
   const [website, setWebsite] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<"bizMissing" | "bizBadEmail" | null>(null);
   const { lang } = useApp();
 
   const submit = async () => {
-    if (!name.trim() || !email.trim() || !venue.trim()) return;
+    // An empty form used to do nothing at all, and a mistyped address came back
+    // as "try again later".
+    const missing = !name.trim() || !email.trim() || !venue.trim();
+    const problem = missing ? "bizMissing" : /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) ? null : "bizBadEmail";
+    setProblem(problem);
     setFailed(false);
+    if (problem) return;
     try {
       await api.submitPartner({
         name: name.trim(),
@@ -101,16 +107,19 @@ export default function Business() {
                   label={t("bizInstagram", lang)}
                   value={ig}
                   onChange={setIg}
-                  placeholder="@yourvenue"
+                  placeholder="@…"
                   testID="biz-ig"
                 />
                 <Field
                   label={t("bizFacebook", lang)}
                   value={fb}
                   onChange={setFb}
-                  placeholder="facebook.com/yourpage"
+                  placeholder="facebook.com/…"
                   testID="biz-fb"
                 />
+                {problem ? (
+                  <Text style={styles.failedTxt} testID="biz-problem">{t(problem, lang)}</Text>
+                ) : null}
                 {failed ? (
                   <Text style={styles.failedTxt} testID="biz-failed">{t("bizFailed", lang)}</Text>
                 ) : null}

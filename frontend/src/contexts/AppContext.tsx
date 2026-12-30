@@ -26,8 +26,6 @@ const LANG_KEY = "lux.lang";
 const LANG_PICKED_KEY = "lux.langPicked";
 const SAVED_KEY = "lux.saved";
 const USER_KEY = "lux.user";
-const BOOKINGS_KEY = "lux.bookings";
-const PREFS_KEY = "lux.prefs";
 const THEME_KEY = "lux.theme";
 const ACCENT_KEY = "lux.accent";
 const PROFILE_KEY = "lux.profile";
@@ -38,30 +36,16 @@ const ONBOARDED_KEY = "lux.onboarded";
  * every "lux." key in the app and fails if one is neither here nor excused.
  */
 const PERSONAL_KEYS = [
-  SAVED_KEY, USER_KEY, BOOKINGS_KEY, PREFS_KEY, THEME_KEY, ACCENT_KEY, PROFILE_KEY, ONBOARDED_KEY,
+  SAVED_KEY, USER_KEY, THEME_KEY, ACCENT_KEY, PROFILE_KEY, ONBOARDED_KEY,
   "lux.map.mode", "lux.location.asked",
-  "lux.map.layers",   // no longer written, still on phones that had it
+  // No longer written, still on phones that had them.
+  "lux.map.layers", "lux.bookings", "lux.prefs",
 ];
-
-export type Preferences = {
-  ageRange: [number, number];
-  favoriteCantons: string[];
-  favoriteCategories: string[];
-  notifyOnNew: boolean;
-};
-
-const DEFAULT_PREFS: Preferences = {
-  ageRange: [0, 12],
-  favoriteCantons: [],
-  favoriteCategories: [],
-  notifyOnNew: false,
-};
 
 export type UserProfile = {
   persona: PersonaId | null;
   childAgeGroups: string[];
   interests: string[];
-  needs: string[];
   preferredCantons: string[];   // subset of CANTON_OPTIONS ids; empty = all
   budget: string;               // one of BUDGET_OPTIONS ids; "" = not set
   completedAt: number | null;    // null if user skipped
@@ -71,7 +55,6 @@ const DEFAULT_PROFILE: UserProfile = {
   persona: null,
   childAgeGroups: [],
   interests: [],
-  needs: [],
   preferredCantons: [],
   budget: "",
   completedAt: null,
@@ -85,16 +68,6 @@ export type User = {
   guest?: boolean;
 } | null;
 
-export type Booking = {
-  id: string;
-  placeId: number;
-  date: string;
-  adults: number;
-  children: number;
-  total: number;
-  createdAt: number;
-};
-
 type Ctx = {
   ready: boolean;
   lang: Lang;
@@ -107,10 +80,6 @@ type Ctx = {
   /** Ids of saved entries. Real event ids for API records. */
   saved: string[];
   toggleSave: (id: string) => void;
-  bookings: Booking[];
-  addBooking: (b: Omit<Booking, "id" | "createdAt">) => Booking;
-  preferences: Preferences;
-  setPreferences: (p: Preferences) => void;
   theme: ThemeMode;
   setTheme: (t: ThemeMode) => void;
   /** The chosen accent's id. Everything about it is derived from this one word. */
@@ -133,8 +102,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
   const [user, setUser] = useState<User>(null);
   const [saved, setSaved] = useState<string[]>([]);
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [preferences, setPreferencesState] = useState<Preferences>(DEFAULT_PREFS);
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [accent, setAccentState] = useState<string>(DEFAULT_ACCENT);
   const [userProfile, setUserProfileState] = useState<UserProfile>(DEFAULT_PROFILE);
@@ -166,17 +133,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (storedUser) {
         try {
           setUser(JSON.parse(storedUser));
-        } catch {}
-      }
-      const storedBookings = await storage.getItem<string>(BOOKINGS_KEY, "[]");
-      try {
-        const parsed = JSON.parse(storedBookings || "[]");
-        if (Array.isArray(parsed)) setBookings(parsed);
-      } catch {}
-      const storedPrefs = await storage.getItem<string>(PREFS_KEY, "");
-      if (storedPrefs) {
-        try {
-          setPreferencesState({ ...DEFAULT_PREFS, ...JSON.parse(storedPrefs) });
         } catch {}
       }
       // accentById rather than the stored string: an id that no longer exists —
@@ -260,11 +216,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storage.setItem(ONBOARDED_KEY, "1");
   }, []);
 
-  const setPreferences = useCallback((p: Preferences) => {
-    setPreferencesState(p);
-    storage.setItem(PREFS_KEY, JSON.stringify(p));
-  }, []);
-
   const setAccent = useCallback((id: string) => {
     const safe = accentById(id).id;
     setAccentState(safe);
@@ -309,8 +260,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     forgotten.current = true;
     setUser(null);
     setSaved([]);
-    setBookings([]);
-    setPreferencesState(DEFAULT_PREFS);
     setUserProfileState(DEFAULT_PROFILE);
     setHasOnboarded(false);
     setAccentState(DEFAULT_ACCENT);
@@ -351,23 +300,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const addBooking = useCallback(
-    (b: Omit<Booking, "id" | "createdAt">) => {
-      const created: Booking = {
-        ...b,
-        id: `bk_${Date.now()}`,
-        createdAt: Date.now(),
-      };
-      setBookings((prev) => {
-        const next = [created, ...prev];
-        storage.setItem(BOOKINGS_KEY, JSON.stringify(next));
-        return next;
-      });
-      return created;
-    },
-    [],
-  );
-
   const value = useMemo<Ctx>(
     () => ({
       ready,
@@ -379,10 +311,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signOutUser,
       saved,
       toggleSave,
-      bookings,
-      addBooking,
-      preferences,
-      setPreferences,
       theme,
       setTheme,
       accent,
@@ -395,7 +323,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       langPicked,
       markLangPicked,
     }),
-    [ready, lang, setLang, user, forgetEverything, signInGuest, signOutUser, saved, toggleSave, bookings, addBooking, preferences, setPreferences, theme, setTheme, accent, setAccent, userProfile, setUserProfile, hasOnboarded, markOnboarded, signInWithGoogle, langPicked, markLangPicked],
+    [ready, lang, setLang, user, forgetEverything, signInGuest, signOutUser, saved, toggleSave, theme, setTheme, accent, setAccent, userProfile, setUserProfile, hasOnboarded, markOnboarded, signInWithGoogle, langPicked, markLangPicked],
   );
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

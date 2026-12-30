@@ -23,6 +23,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Chip } from "@/src/components/Chip";
+import { LoadFailed } from "@/src/components/LoadFailed";
+import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -107,7 +109,7 @@ export default function Places() {
     } catch (e: unknown) {
       if (mine !== asked.current) return;
       setError(e instanceof Error ? e.message : "Failed to load");
-      setPlaces([]);
+      setPlaces(null);
     }
   }, [group, centre]);
 
@@ -183,6 +185,7 @@ export default function Places() {
           <Text style={styles.promptTxt}>{t("enableLocation", lang)}</Text>
         </TouchableOpacity>
       ) : null}
+      <LocationNote />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {!coords && centre ? (
@@ -201,9 +204,9 @@ export default function Places() {
         {places === null && !error ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
         ) : error ? (
-          <Text style={styles.empty}>{t("failedToLoad", lang)}</Text>
+          <LoadFailed onRetry={load} />
         ) : sorted.length === 0 ? (
-          <Text style={styles.empty}>{t("noEventsYet", lang)}</Text>
+          <Text style={styles.empty}>{t("noPlacesHere", lang)}</Text>
         ) : (
           sorted.map((p) => (
             <View key={p.id} style={styles.card} testID={`place-${p.id}`}>

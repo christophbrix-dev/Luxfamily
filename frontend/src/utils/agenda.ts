@@ -1,0 +1,74 @@
+// Which events the calendar shows, and under which day.
+//
+// On 30 December "this month" was two days long, January could not be chosen,
+// an exhibition running since autumn was missing from every weekend, and a day
+// listed seven in the evening above nine in the morning.
+//
+// No imports, so scripts/test-agenda.mjs runs this directly.
+
+export type Dated = { startDate?: string; endDate?: string | null; time?: string };
+export type Span = { from: string; to: string };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const parts = (iso: string) => iso.split("-").map(Number) as [number, number, number];
+/** Counted in UTC, so that no clock change moves a day. */
+const plusDays = (iso: string, days: number) => {
+  const [y, m, d] = parts(iso);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
+
+/** Saturday and Sunday ahead; on a Sunday, that day alone. */
+export function weekendSpan(today: string): Span {
+  const [y, m, d] = parts(today);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (day === 0) return { from: today, to: today };
+  const saturday = plusDays(today, 6 - day);
+  return { from: saturday, to: plusDays(saturday, 1) };
+}
+
+export function weekSpan(today: string): Span {
+  return { from: today, to: plusDays(today, 6) };
+}
+
+/** This month from today on, or one of the next ones from its first day. */
+export function monthSpan(today: string, ahead: number): Span & { year: number; month: number } {
+  const [y, m] = parts(today);
+  const first = new Date(Date.UTC(y, m - 1 + ahead, 1));
+  const year = first.getUTCFullYear(), month = first.getUTCMonth();
+  const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const from = `${year}-${pad(month + 1)}-01`;
+  return { from: from < today ? today : from, to: `${year}-${pad(month + 1)}-${pad(last)}`, year, month };
+}
+
+/** Nine before nineteen; an event without a time after those that have one. */
+function byTime(a: Dated, b: Dated): number {
+  const at = (p: Dated) => /^(\d{1,2}):(\d{2})/.exec(p.time ?? "");
+  const [x, y] = [at(a), at(b)];
+  if (!x || !y) return Number(!x) - Number(!y);
+  return Number(x[1]) * 60 + Number(x[2]) - Number(y[1]) * 60 - Number(y[2]);
+}
+
+/**
+ * What begins inside the span, by day, and apart from it what is on already.
+ * Only with a stated end: without one nobody knows. An exhibition that opens in
+ * three weeks is not "still on" in the month after; there it stands under the
+ * first day of the span, like everything else one can go to that day.
+ */
+export function agenda<T extends Dated>(all: readonly T[], span: Span, today: string): { days: [string, T[]][]; running: T[] } {
+  const days = new Map<string, T[]>();
+  const running: T[] = [];
+  for (const p of all) {
+    if (!p.startDate) continue;
+    if (p.startDate < span.from) {
+      if (!p.endDate || p.endDate < span.from) continue;
+      if (p.startDate <= today) running.push(p);
+      else days.set(span.from, [...(days.get(span.from) ?? []), p]);
+    } else if (p.startDate <= span.to) {
+      days.set(p.startDate, [...(days.get(p.startDate) ?? []), p]);
+    }
+  }
+  return {
+    days: [...days.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, items]) => [day, items.sort(byTime)]),
+    running: running.sort((a, b) => ((a.endDate as string) < (b.endDate as string) ? -1 : 1)),
+  };
+}

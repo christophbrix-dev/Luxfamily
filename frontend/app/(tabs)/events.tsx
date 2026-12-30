@@ -14,14 +14,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Lang } from "@/src/data/places";
+import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
+import { MONTHS } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
 import { boxDate, dateNote, relevantFrom, todayIso } from "@/src/utils/eventDates";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
-import { activeFill, onAccent, radii, type Palette, shadowFor } from "@/src/theme";
+import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, ApiEventSummary } from "@/src/utils/api";
@@ -39,16 +41,9 @@ function isVenue(event: ApiEventSummary): boolean {
   return (event.source_name ?? "").startsWith("Curated");
 }
 
-const MONTH_NAMES: Record<Lang, string[]> = {
-  lb: ["Januar","Februar","Mäerz","Abrëll","Mee","Juni","Juli","August","September","Oktober","November","Dezember"],
-  de: ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
-  fr: ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"],
-  en: ["January","February","March","April","May","June","July","August","September","October","November","December"],
-  pt: ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"],
-};
 
 function monthLabel(d: Date, lang: Lang): string {
-  const names = MONTH_NAMES[lang];
+  const names = MONTHS[lang];
   return `${names[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -59,7 +54,7 @@ function monthLabel(d: Date, lang: Lang): string {
 /** "30. Okt" — the month names the app already carries, shortened. */
 function shortDate(iso: string, lang: Lang): string {
   const d = new Date(iso);
-  const month = MONTH_NAMES[lang]?.[d.getMonth()]?.slice(0, 3)
+  const month = MONTHS[lang]?.[d.getMonth()]?.slice(0, 3)
                 ?? d.toLocaleDateString(undefined, { month: "short" });
   return `${d.getDate()}. ${month}`;
 }
@@ -145,15 +140,16 @@ export default function EventsTab() {
   // "wheelchair" there opened this tab on nothing, without touching a filter.
   const load = useCallback(async () => {
     try {
-      setError(null);
-      setEvents(await api.publicEvents({
+      const rows = await api.publicEvents({
         // Narrows only. The server keeps the date in charge, so a concert in
         // three months two streets away does not climb over tomorrow's fete.
         ...radiusWindow(distance, coords),
-      }));
+      });
+      setEvents(rows);
+      setError(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load events");
-      setEvents([]);
+      // What was loaded stays; without a connection it is still the best there is.
     }
   }, [distance, coords]);
 
@@ -196,7 +192,7 @@ export default function EventsTab() {
         <View>
           <Text style={styles.h1}>{t("events", lang)}</Text>
           <Text style={styles.sub}>
-            {events
+            {error ? (events ? t("loadFailed", lang) : "") : events
               ? activeFilterCount > 0
                 ? `${filtered.length} / ${events.length} (${t("filtered", lang)})`
                 : `${events.length} ${events.length === 1 ? t("activity", lang) : t("activities", lang)}`
@@ -263,14 +259,8 @@ export default function EventsTab() {
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={palette.primary} />
         </View>
-      ) : error ? (
-        <View style={styles.errorWrap}>
-          <Ionicons name="cloud-offline-outline" size={36} color={palette.textMuted} />
-          <Text style={styles.errorTxt}>{error}</Text>
-          <TouchableOpacity onPress={load} style={styles.retryBtn} testID="events-retry-btn">
-            <Text style={styles.retryTxt}>{t("tryAgain", lang)}</Text>
-          </TouchableOpacity>
-        </View>
+      ) : events === null ? (
+        <LoadFailed onRetry={load} />
       ) : !events || events.length === 0 ? (
         <ScrollView
           contentContainerStyle={styles.emptyWrap}
@@ -373,7 +363,7 @@ function EventRow({
   const date = new Date(boxDate(event, today));
   const note = dateNote(event, today);
   const day = date.getDate();
-  const monthShort = MONTH_NAMES[lang]?.[date.getMonth()]?.slice(0, 3).toUpperCase()
+  const monthShort = MONTHS[lang]?.[date.getMonth()]?.slice(0, 3).toUpperCase()
                     ?? date.toLocaleDateString(undefined, { month: "short" });
 
   return (
@@ -523,16 +513,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center",
   },
   loadingWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
-  errorWrap: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 10 },
-  errorTxt: { color: palette.textSecondary, textAlign: "center" },
-  retryBtn: {
-    marginTop: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: palette.primary,
-  },
-  retryTxt: { color: onAccent(mode), fontWeight: "700" },
   emptyWrap: { padding: 40, alignItems: "center", gap: 10, flexGrow: 1, justifyContent: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: palette.textPrimary, marginTop: 6 },
   emptyTxt: { color: palette.textSecondary, textAlign: "center", maxWidth: 280, lineHeight: 20 },

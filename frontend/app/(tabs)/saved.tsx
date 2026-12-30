@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
+import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { detailHref } from "@/src/utils/toPlace";
@@ -17,7 +18,7 @@ export default function Saved() {
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
   const { lang, saved } = useApp();
-  const { places, loading } = usePlaces();
+  const { places, loading, error, refresh } = usePlaces();
   // There were three tabs here. Only events can be saved, so two of them were
   // always empty — and one of those was the tab the screen opened on: a saved
   // concert looked lost.
@@ -34,6 +35,13 @@ export default function Saved() {
         <View style={styles.list}>
           {loading ? (
             <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
+          ) : !places && error ? (
+            <LoadFailed onRetry={refresh} />
+          ) : saved.length > 0 && filtered.length === 0 ? (
+            <View style={styles.empty} testID="saved-over">
+              <Ionicons name="time-outline" size={42} color={palette.textMuted} />
+              <Text style={styles.emptyTxt}>{t("savedAreOver", lang)}</Text>
+            </View>
           ) : filtered.length === 0 ? (
             <View style={styles.empty} testID="saved-empty">
               <Ionicons name="heart-outline" size={42} color={palette.textMuted} />

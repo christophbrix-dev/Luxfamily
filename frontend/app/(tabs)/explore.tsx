@@ -22,6 +22,8 @@ import LeafletMap, {
   type MapView,
   type MapEvent,
 } from "@/src/components/LeafletMap";
+import { LoadFailed } from "@/src/components/LoadFailed";
+import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
@@ -50,7 +52,7 @@ export default function Explore() {
   const { lang } = useApp();
   // Never prompts on mount — it picks up a permission granted earlier, and the
   // prompt only ever follows the user pressing a radius chip or "near me".
-  const { coords, status: locationStatus, request: requestLocation } = useUserLocation();
+  const { coords, request: requestLocation } = useUserLocation();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -731,9 +733,7 @@ export default function Explore() {
             <Text style={styles.nearMeTxt}>{t("nearMe", lang)}</Text>
           </TouchableOpacity>
         </View>
-        {answers > 0 && locationStatus === "denied" ? (
-          <Text style={styles.mapNote} testID="explore-no-position">{t("noPosition", lang)}</Text>
-        ) : null}
+        {answers > 0 ? <LocationNote /> : null}
         {answers > 0 && !narrowed && coords && !nearLuxembourg(coords) ? (
           <Text style={styles.mapNote} testID="explore-abroad">{t("abroad", lang)}</Text>
         ) : null}
@@ -743,6 +743,7 @@ export default function Explore() {
             rows={visiblePlaces}
             tooFar={tooFar}
             failed={placesError}
+            onRetry={() => (view ? onViewChanged(view) : undefined)}
             cut={placesCut}
             mode={mode}
             kindLabel={kindLabel}
@@ -758,10 +759,8 @@ export default function Explore() {
 
         {/* Result list underneath */}
         {mode === "events" ? <>
-        <Text style={styles.sectionTitle}>
-          {loadError
-            ? t("failedToLoad", lang)
-            : loading
+        {loadError ? <LoadFailed onRetry={load} /> : <Text style={styles.sectionTitle}>
+          {loading
               ? t("loading", lang)
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
@@ -769,13 +768,14 @@ export default function Explore() {
                   canton ? ` · ${canton}`
                     : !narrowed && followsView(view) ? ` · ${t("inThisView", lang)}` : ""
                 }`}
-        </Text>
+        </Text>}
 
-        {events === null && !loadError ? (
+        {/* A failed question has no answer; the previous one's rows are not it. */}
+        {loadError ? null : events === null ? (
           <View style={styles.empty} testID="explore-loading">
             <ActivityIndicator color={palette.primary} />
           </View>
-        ) : events === null ? null : filtered.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <View style={styles.empty} testID="explore-empty">
             <Ionicons name="leaf-outline" size={40} color={palette.textMuted} />
             <Text style={styles.emptyTxt}>
@@ -1035,11 +1035,12 @@ export default function Explore() {
  * hold a name and a position, not a page.
  */
 function PlaceResults({
-  rows, tooFar, failed, cut, mode, kindLabel, onPick, onCloser,
+  rows, tooFar, failed, onRetry, cut, mode, kindLabel, onPick, onCloser,
 }: {
   rows: ApiPlace[] | null;
   tooFar: boolean;
   failed: boolean;
+  onRetry: () => Promise<void> | undefined;
   cut: boolean;
   mode: "places" | "routes";
   kindLabel: (kind: string) => string;
@@ -1063,13 +1064,11 @@ function PlaceResults({
   }
   return (
     <>
-      <Text style={styles.sectionTitle}>
-        {failed
-          ? t("placesFailed", lang)
-          : rows === null
+      {failed ? <LoadFailed onRetry={onRetry} /> : <Text style={styles.sectionTitle}>
+        {rows === null
             ? t("loading", lang)
             : `${rows.length} ${rows.length === 1 ? t("result", lang) : t("results", lang)} · ${t("inThisView", lang)}`}
-      </Text>
+      </Text>}
       {cut && !failed && rows !== null ? (
         <Text style={styles.cutNote} testID="explore-places-cut">
           {t(mode === "routes" ? "nearestTrails" : "nearestPlaces", lang)}

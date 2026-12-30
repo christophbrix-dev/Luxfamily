@@ -4,9 +4,6 @@
 // would mean three requests for one dataset on every tab switch, so the result
 // is held in a module-level cache and handed to whoever asks. A pull-to-refresh
 // on any screen refreshes it for all of them.
-//
-// Screens that used `PLACES` from src/data/places can swap in `usePlaces()` and
-// otherwise stay as they are.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 

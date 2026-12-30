@@ -83,7 +83,6 @@ for (const os of ["ios", "android", "web"]) {
 // --- nobody builds the old URL by hand any more ---------------------------
 for (const file of [
   "app/event/[id].tsx",
-  "app/detail/[id].tsx",
   "app/places.tsx",
   "app/(tabs)/explore.tsx",
 ]) {

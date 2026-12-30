@@ -2,11 +2,7 @@ Status,Bereich,Schlüssel,Wo es erscheint,Englisch,Deutsch,Französisch,Lëtzebu
 OFFEN,1 Oberfläche,june,"Knöpfe, Titel, Menüs",June,Juni,Juin,Juni
 OFFEN,1 Oberfläche,noEventsYetSub,"Knöpfe, Titel, Menüs",New events are added by the team and partners. Pull to refresh.,Neue Events werden vom Team und Partnern hinzugefügt. Zum Aktualisieren nach unten ziehen.,De nouveaux événements sont ajoutés par l'équipe et les partenaires. Tirez pour actualiser.,Nei Eventer gi vum Team a vu Partner bäigefüügt. Zéi no ënne fir ze aktualiséieren.
 OFFEN,1 Oberfläche,tryRemovingFilter,"Knöpfe, Titel, Menüs",Try removing a filter above.,Entferne einen Filter oben.,Retire un filtre ci-dessus.,Huel e Filter hei uewen ewech.
-OFFEN,1 Oberfläche,failedToLoad,"Knöpfe, Titel, Menüs",Failed to load events,Events konnten nicht geladen werden,Impossible de charger les événements,Eventer konnten net gelueden ginn
 OFFEN,1 Oberfläche,confirmDelete,"Knöpfe, Titel, Menüs",Permanently delete your account and all data?,Konto und alle Daten wirklich unwiderruflich löschen?,Supprimer définitivement le compte et toutes les données ?,Däi Kont an all Donnéeë wierklech definitiv läschen?
-OFFEN,1 Oberfläche,preferencesTitle,"Knöpfe, Titel, Menüs",Preferences,Einstellungen,Préférences,Astellungen
-OFFEN,1 Oberfläche,notifyOnMatch,"Knöpfe, Titel, Menüs",Notify me when new events match my preferences,"Benachrichtige mich bei neuen Events, die zu meinen Präferenzen passen",M'avertir des nouveaux événements correspondant à mes préférences,Sot mir Bescheed wa nei Eventer zu mengen Astellunge passen
-OFFEN,1 Oberfläche,notifyBuildHint,"Knöpfe, Titel, Menüs",Requires the published app build (not Expo Go) and granted notification permission.,Erfordert den veröffentlichten App-Build (nicht Expo Go) und die erteilte Benachrichtigungsberechtigung.,Nécessite la version publiée de l'app (pas Expo Go) et l'autorisation des notifications.,Erfuerdert de verëffentlechten App-Build (net Expo Go) an d'Erlaabnis fir Notifikatiounen.
 OFFEN,1 Oberfläche,sponsorIntro,"Knöpfe, Titel, Menüs",Boost your event with a featured placement at the top of Home and Events for families across Luxembourg.,Bring dein Event mit einer Featured-Platzierung ganz oben auf Home & Events vor Familien in ganz Luxemburg.,Boostez votre événement avec un placement mis en avant en haut de l'Accueil et des Événements pour les familles luxembourgeoises.,Bréng däin Event mat enger Featured-Plaz ganz uewen op Start & Eventer virun d'Famillen a ganz Lëtzebuerg.
 OFFEN,1 Oberfläche,sponsorTrust,"Knöpfe, Titel, Menüs",Secure payment with Stripe. Cancel anytime by contacting support.,Sichere Zahlung mit Stripe. Jederzeit kündbar über den Support.,Paiement sécurisé avec Stripe. Annulation à tout moment via le support.,Sécher bezuele mat Stripe. Zu all Moment kënnegbar iwwer de Support.
 OFFEN,1 Oberfläche,plan1Month,"Knöpfe, Titel, Menüs",1 month,1 Monat,1 mois,1 Mount
@@ -43,14 +39,12 @@ PRÜFEN,1 Oberfläche,filter,"Knöpfe, Titel, Menüs",Filter,Filter,Filtres,Filt
 PRÜFEN,1 Oberfläche,age,"Knöpfe, Titel, Menüs",Age,Alter,Âge,Alter
 PRÜFEN,1 Oberfläche,category,"Knöpfe, Titel, Menüs",Category,Kategorie,Catégorie,Kategorie
 PRÜFEN,1 Oberfläche,date,"Knöpfe, Titel, Menüs",Date,Datum,Date,Datum
-PRÜFEN,1 Oberfläche,subscription,"Knöpfe, Titel, Menüs",Subscription,Abonnement,Abonnement,Abonnement
 PRÜFEN,1 Oberfläche,email,"Knöpfe, Titel, Menüs",Email,E-Mail,Email,E-Mail
 PRÜFEN,1 Oberfläche,filtered,"Knöpfe, Titel, Menüs",filtered,gefiltert,filtré,gefiltert
 PRÜFEN,1 Oberfläche,sponsored,"Knöpfe, Titel, Menüs",Sponsored,Gesponsert,Sponsorisé,Gesponsert
 PRÜFEN,1 Oberfläche,themeLight,"Knöpfe, Titel, Menüs",Light,Hell,Clair,Hell
 PRÜFEN,1 Oberfläche,themeSystem,"Knöpfe, Titel, Menüs",System,System,Système,System
 PRÜFEN,1 Oberfläche,or,"Knöpfe, Titel, Menüs",OR,ODER,OU,ODER
-PRÜFEN,1 Oberfläche,bookingsPlural,"Knöpfe, Titel, Menüs",Bookings,Buchungen,Réservations,Buchungen
 fertig,1 Oberfläche,goodMorning,"Knöpfe, Titel, Menüs",Good morning!,Guten Morgen!,Bonjour !,Gudde Moien!
 fertig,1 Oberfläche,goodAfternoon,"Knöpfe, Titel, Menüs",Good afternoon!,Guten Tag!,Bon après-midi !,Gudden Nomëtteg!
 fertig,1 Oberfläche,goodEvening,"Knöpfe, Titel, Menüs",Good evening!,Guten Abend!,Bonsoir !,Gudden Owend!
@@ -66,7 +60,6 @@ fertig,1 Oberfläche,events,"Knöpfe, Titel, Menüs",Events,Events,Événements,
 fertig,1 Oberfläche,itineraries,"Knöpfe, Titel, Menüs",Itineraries,Routen,Itinéraires,Wanderungen
 fertig,1 Oberfläche,thisWeekend,"Knöpfe, Titel, Menüs",This weekend,Dieses Wochenende,Ce week-end,Dëst Weekend
 fertig,1 Oberfläche,next7Days,"Knöpfe, Titel, Menüs",Next 7 days,Nächste 7 Tage,7 prochains jours,Nächst 7 Deeg
-fertig,1 Oberfläche,preferencesFilters,"Knöpfe, Titel, Menüs",Preferences & filters,Einstellungen & Filter,Préférences & filtres,Astellungen & Filter
 fertig,1 Oberfläche,savedInterests,"Knöpfe, Titel, Menüs",Saved interests,Gespeicherte Interessen,Centres d'intérêt,Gespäichert Interessen
 fertig,1 Oberfläche,language,"Knöpfe, Titel, Menüs",Language,Sprache,Langue,Sprooch
 fertig,1 Oberfläche,signOut,"Knöpfe, Titel, Menüs",Sign out,Abmelden,Se déconnecter,Ausloggen
@@ -75,19 +68,7 @@ fertig,1 Oberfläche,save,"Knöpfe, Titel, Menüs",Save,Speichern,Enregistrer,Sp
 fertig,1 Oberfläche,unsave,"Knöpfe, Titel, Menüs",Saved,Gespeichert,Enregistré,Gespäichert
 fertig,1 Oberfläche,about,"Knöpfe, Titel, Menüs",About,Über,À propos,Iwwer
 fertig,1 Oberfläche,location,"Knöpfe, Titel, Menüs",Location,Standort,Lieu,Uert
-fertig,1 Oberfläche,fromYou,"Knöpfe, Titel, Menüs",from you,von dir,de vous,vun dir
 fertig,1 Oberfläche,greatForToday,"Knöpfe, Titel, Menüs",Great for today,Perfekt für heute,Parfait pour aujourd'hui,Perfekt fir haut
-fertig,1 Oberfläche,bookNow,"Knöpfe, Titel, Menüs",Book now,Jetzt buchen,Réserver,Elo buchen
-fertig,1 Oberfläche,bookActivity,"Knöpfe, Titel, Menüs",Book activity,Aktivität buchen,Réserver l'activité,Aktivitéit buchen
-fertig,1 Oberfläche,yourBooking,"Knöpfe, Titel, Menüs",Your booking,Deine Buchung,Votre réservation,Deng Buchung
-fertig,1 Oberfläche,selectDate,"Knöpfe, Titel, Menüs",Select date,Datum wählen,Choisir la date,Datum wielen
-fertig,1 Oberfläche,numAdults,"Knöpfe, Titel, Menüs",Adults,Erwachsene,Adultes,Erwuessen
-fertig,1 Oberfläche,numChildren,"Knöpfe, Titel, Menüs",Children,Kinder,Enfants,Kanner
-fertig,1 Oberfläche,total,"Knöpfe, Titel, Menüs",Total,Gesamt,Total,Total
-fertig,1 Oberfläche,confirmBooking,"Knöpfe, Titel, Menüs",Confirm booking,Buchung bestätigen,Confirmer,Buchung bestätegen
-fertig,1 Oberfläche,bookingConfirmed,"Knöpfe, Titel, Menüs",Booking confirmed!,Buchung bestätigt!,Réservation confirmée !,Buchung bestätegt!
-fertig,1 Oberfläche,bookingConfirmedSub,"Knöpfe, Titel, Menüs",We have sent the details to your email.,Wir haben die Details an deine E-Mail gesendet.,Nous avons envoyé les détails par email.,Mir hu d'Detailer un deng E-Mail geschéckt.
-fertig,1 Oberfläche,backToHome,"Knöpfe, Titel, Menüs",Back to home,Zurück zum Start,Retour à l'accueil,Zréck op de Start
 fertig,1 Oberfläche,signIn,"Knöpfe, Titel, Menüs",Sign in,Anmelden,Se connecter,Aloggen
 fertig,1 Oberfläche,welcomeTitle,"Knöpfe, Titel, Menüs",What to do in Luxembourg?,Was in Luxemburg unternehmen?,Quoi faire au Luxembourg ?,Wat maachen zu Lëtzebuerg?
 fertig,1 Oberfläche,welcomeSub,"Knöpfe, Titel, Menüs","Discover places, events and workshops — matched to who you are.","Entdecke Orte, Events und Workshops — abgestimmt auf dich.",Découvrez lieux et événements adaptés à vos envies.,"Entdeck Plazen, Eventer a Workshops — op dech ofgestëmmt."
@@ -118,22 +99,13 @@ fertig,1 Oberfläche,cancel,"Knöpfe, Titel, Menüs",Cancel,Abbrechen,Annuler,Of
 fertig,1 Oberfläche,delete,"Knöpfe, Titel, Menüs",Delete,Löschen,Supprimer,Läschen
 fertig,1 Oberfläche,continueWithGoogle,"Knöpfe, Titel, Menüs",Continue with Google,Mit Google fortfahren,Continuer avec Google,Mat Google weider
 fertig,1 Oberfläche,forBusinesses,"Knöpfe, Titel, Menüs",For businesses,Für Unternehmen,Pour les entreprises,Fir Betriber
-fertig,1 Oberfläche,comingSoon,"Knöpfe, Titel, Menüs",Coming soon,Bald verfügbar,Bientôt disponible,Geschwënn verfügbar
 fertig,1 Oberfläche,showing,"Knöpfe, Titel, Menüs",Showing,Angezeigt:,Affichage :,Ugewisen:
-fertig,1 Oberfläche,noBookingsYet,"Knöpfe, Titel, Menüs",No bookings yet.,Noch keine Buchungen.,Aucune réservation pour l'instant.,Nach keng Buchungen.
-fertig,1 Oberfläche,ageRange,"Knöpfe, Titel, Menüs",Age range,Altersgruppe,Tranche d'âge,Alter
-fertig,1 Oberfläche,favouriteCantons,"Knöpfe, Titel, Menüs",Favourite cantons,Lieblingskantone,Cantons favoris,Léifste Kantonen
-fertig,1 Oberfläche,favouriteCategories,"Knöpfe, Titel, Menüs",Favourite categories,Lieblings-Kategorien,Catégories favorites,Léifste Kategorien
-fertig,1 Oberfläche,notifications,"Knöpfe, Titel, Menüs",Notifications,Benachrichtigungen,Notifications,Notifikatiounen
 fertig,1 Oberfläche,notSet,"Knöpfe, Titel, Menüs",Not set,Nicht gesetzt,Non défini,Net gesat
 fertig,1 Oberfläche,alwaysOpen,"Knöpfe, Titel, Menüs",Always open,Immer offen,Toujours ouvert,Ëmmer op
 fertig,1 Oberfläche,allCantons,"Knöpfe, Titel, Menüs",All cantons,Alle Kantone,Tous les cantons,All Kantonen
 fertig,1 Oberfläche,result,"Knöpfe, Titel, Menüs",result,Ergebnis,résultat,Resultat
 fertig,1 Oberfläche,results,"Knöpfe, Titel, Menüs",results,Ergebnisse,résultats,Resultater
 fertig,1 Oberfläche,openDetails,"Knöpfe, Titel, Menüs",Details,Details,Détails,Detailer
-fertig,1 Oberfläche,guests,"Knöpfe, Titel, Menüs",Guests,Gäste,Invités,Gäscht
-fertig,1 Oberfläche,eachLabel,"Knöpfe, Titel, Menüs",each,pro Person,par personne,pro Persoun
-fertig,1 Oberfläche,notFound,"Knöpfe, Titel, Menüs",Not found,Nicht gefunden,Introuvable,Net fonnt
 fertig,1 Oberfläche,back,"Knöpfe, Titel, Menüs",Back,Zurück,Retour,Zréck
 fertig,1 Oberfläche,sponsorTitle,"Knöpfe, Titel, Menüs",Sponsor this event,Event bewerben,Sponsoriser cet événement,Dësen Event sponsere
 fertig,1 Oberfläche,featuredPlacement,"Knöpfe, Titel, Menüs",FEATURED PLACEMENT,FEATURED PLATZIERUNG,PLACEMENT PREMIUM,FEATURED PLAZ

@@ -6,6 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
+import { LoadFailed } from "@/src/components/LoadFailed";
+import { LocationNote } from "@/src/components/LocationNote";
 import { PickTiles } from "@/src/components/PickTiles";
 import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
@@ -46,7 +48,7 @@ export default function Home() {
   const router = useRouter();
   const { lang, user, userProfile } = useApp();
   const [chip, setChip] = useState<HomeChip>("All");
-  const { places, loading, error, hasLocation } = usePlaces();
+  const { places, loading, error, hasLocation, refresh } = usePlaces();
   const { status: locationStatus, request: requestLocation } = useUserLocation();
 
   const ages = useMemo(
@@ -140,9 +142,7 @@ export default function Home() {
         {loading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
         ) : error && !places?.length ? (
-          <View style={styles.feed}>
-            <Text style={styles.sub}>{t("failedToLoad", lang)}</Text>
-          </View>
+          <LoadFailed onRetry={refresh} />
         ) : null}
 
         <View style={styles.feed}>
@@ -182,6 +182,7 @@ export default function Home() {
             <Text style={styles.locationPromptTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
         ) : null}
+        <LocationNote />
 
         {nearYou.length > 0 ? (
           <>

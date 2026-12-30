@@ -17,7 +17,6 @@ import {
   CANTON_OPTIONS,
   CHILD_AGE_GROUPS,
   INTEREST_TAGS,
-  NEED_TAGS,
   ONBOARDING_COPY,
   interestsFor,
   PERSONAS,
@@ -30,7 +29,7 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { AccentPicker } from "@/src/components/AccentPicker";
 import { onAccent, type Palette, shadowFor } from "@/src/theme";
 
-type Step = "welcome" | "persona" | "ages" | "interests" | "needs" | "cantons" | "budget" | "colour" | "done";
+type Step = "welcome" | "persona" | "ages" | "interests" | "cantons" | "budget" | "colour" | "done";
 
 /**
  * `?edit=persona` or `?edit=ages` opens it to change answers already given:
@@ -59,7 +58,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
   const [persona, setPersona] = useState<PersonaId | null>(from?.persona ?? null);
   const [childAges, setChildAges] = useState<string[]>(from?.childAgeGroups ?? []);
   const [interests, setInterests] = useState<string[]>(from?.interests ?? []);
-  const [needs, setNeeds] = useState<string[]>(from?.needs ?? []);
   const [preferredCantons, setPreferredCantons] = useState<string[]>(from?.preferredCantons ?? []);
   const [budget, setBudget] = useState<string>(from?.budget ?? "");
 
@@ -67,9 +65,9 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
 
   const stepOrder: Step[] = useMemo(() => {
     if (selectedPersona?.askChildAges) {
-      return ["welcome", "persona", "ages", "interests", "needs", "cantons", "budget", "colour", "done"];
+      return ["welcome", "persona", "ages", "interests", "cantons", "budget", "colour", "done"];
     }
-    return ["welcome", "persona", "interests", "needs", "cantons", "budget", "colour", "done"];
+    return ["welcome", "persona", "interests", "cantons", "budget", "colour", "done"];
   }, [selectedPersona]);
 
   const currentStepIdx = stepOrder.indexOf(step);
@@ -106,12 +104,11 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
       persona,
       childAgeGroups: selectedPersona?.askChildAges ? childAges : [],
       interests,
-      needs,
       preferredCantons,
       budget,
       completedAt: Date.now(),
     });
-  }, [persona, selectedPersona, childAges, interests, needs, preferredCantons, budget, persistAndExit]);
+  }, [persona, selectedPersona, childAges, interests, preferredCantons, budget, persistAndExit]);
 
   // An in-app dialog, not Alert.alert and not the browser's confirm(). The
   // first opened nothing on the web (react-native-web ships Alert as an empty
@@ -126,7 +123,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
       persona: "skipped",
       childAgeGroups: [],
       interests: [],
-      needs: [],
       preferredCantons: [],
       budget: "",
       completedAt: null,
@@ -159,8 +155,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
         return childAges.length > 0;
       case "interests":
         return interests.length >= 1;
-      case "needs":
-        return true;
       case "cantons":
         return true;        // multi-select, empty means "all"
       case "budget":
@@ -343,36 +337,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           </View>
         )}
 
-        {step === "needs" && (
-          <View>
-            <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.needsTitle, lang)}</Text>
-            <Text style={styles.subtitle}>{pickLang(ONBOARDING_COPY.needsSub, lang)}</Text>
-            <View style={styles.chipsWrap}>
-              {NEED_TAGS.map((t) => {
-                const active = needs.includes(t.id);
-                return (
-                  <TouchableOpacity
-                    key={t.id}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setNeeds((prev) => toggle(prev, t.id))}
-                    testID={`onb-need-${t.id}`}
-                  >
-                    <Ionicons
-                      name={t.icon as keyof typeof Ionicons.glyphMap}
-                      size={14}
-                      color={active ? "#fff" : palette.textSecondary}
-                      style={{ marginRight: 6 }}
-                    />
-                    <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>
-                      {pickLang(t.labels, lang)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
         {step === "cantons" && (
           <View>
             <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.cantonsTitle, lang)}</Text>
@@ -478,16 +442,10 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                     lang,
                   )}`}
               />
-              {needs.length > 0 && (
-                <SummaryRow
-                  icon="checkbox-outline"
-                  label={`${needs.length} deal-breaker${needs.length === 1 ? "" : "s"}`}
-                />
-              )}
               {preferredCantons.length > 0 && (
                 <SummaryRow
                   icon="location-outline"
-                  label={`${preferredCantons.length} canton${preferredCantons.length === 1 ? "" : "s"}`}
+                  label={preferredCantons.join(" · ")}
                 />
               )}
               {budget && (

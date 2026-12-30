@@ -236,7 +236,7 @@ check("a row can point at its pin", /function showPlace\(id\)/.test(html), true)
 
 // Labels, in every language the app speaks.
 for (const key of ["trails", "hikingTrails", "cycleRoutes", "allPlaces", "searchEvents",
-                   "zoomForPlaces", "zoomForTrails", "nearestPlaces", "nearestTrails", "placesFailed"]) {
+                   "zoomForPlaces", "zoomForTrails", "nearestPlaces", "nearestTrails", "loadFailed"]) {
   check(`${key} is defined`, new RegExp(`${key}:\\s*\\{`).test(strings), true);
   check(`${key} has Luxembourgish`, new RegExp(`${key}:\\s+"`).test(strings), true);
 }

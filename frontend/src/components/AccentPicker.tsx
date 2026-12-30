@@ -75,7 +75,7 @@ export function AccentPicker({ title, hint }: Props) {
             </Text>
           </View>
           <Text style={styles.previewTitle}>Spillplaatz op der Lou</Text>
-          <Text style={styles.previewMeta}>0,4 km · Winseler</Text>
+          <Text style={styles.previewMeta}>Winseler</Text>
         </View>
         <View style={[styles.previewBtn, { backgroundColor: preview.primary }]}>
           <Text style={[styles.previewBtnTxt, { color: effective === "dark" ? "#0B1120" : "#FFFFFF" }]}>
