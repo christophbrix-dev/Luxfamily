@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
+import { LoadFailed } from "@/src/components/LoadFailed";
 import { PickTiles } from "@/src/components/PickTiles";
 import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
@@ -46,7 +47,7 @@ export default function Home() {
   const router = useRouter();
   const { lang, user, userProfile } = useApp();
   const [chip, setChip] = useState<HomeChip>("All");
-  const { places, loading, error, hasLocation } = usePlaces();
+  const { places, loading, error, hasLocation, refresh } = usePlaces();
   const { status: locationStatus, request: requestLocation } = useUserLocation();
 
   const ages = useMemo(
@@ -140,9 +141,7 @@ export default function Home() {
         {loading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
         ) : error && !places?.length ? (
-          <View style={styles.feed}>
-            <Text style={styles.sub}>{t("failedToLoad", lang)}</Text>
-          </View>
+          <LoadFailed onRetry={refresh} />
         ) : null}
 
         <View style={styles.feed}>
@@ -181,6 +180,8 @@ export default function Home() {
             <Ionicons name="location-outline" size={16} color={palette.primaryDark} />
             <Text style={styles.locationPromptTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
+        ) : !hasLocation ? (
+          <Text style={styles.locationOff} testID="home-location-off">{t("locationOff", lang)}</Text>
         ) : null}
 
         {nearYou.length > 0 ? (
@@ -270,6 +271,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     borderRadius: radii.md,
     backgroundColor: palette.primaryLight,
   },
+  locationOff: { fontSize: 14, lineHeight: 20, color: palette.textSecondary, textAlign: "center", marginHorizontal: 24, marginTop: 20 },
   locationPromptTxt: {
     fontSize: 13,
     fontWeight: "700",

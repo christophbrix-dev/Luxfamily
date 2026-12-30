@@ -42,7 +42,7 @@ const brazilian = /(?<!\p{L})(telas?|celular(es)?|compartilh\p{L}*|salv(ar|e|o)|
 for (const word of ["você pode", "Para você", "usuários", "esportes", "Compartilhe"]) {
   check(`"${word}" would be noticed`, brazilian.test(word), true);
 }
-const sources = ["src/i18n/pt.ts", "src/i18n/optionLabels.ts", "src/data/onboarding.ts", "src/data/places.ts",
+const sources = ["src/i18n/pt.ts", "src/i18n/optionLabels.ts", "src/data/onboarding.ts",
                  "src/utils/weather.ts", "src/utils/openingHours.ts", "../backend/osm_taxonomy.py"];
 for (const file of sources) {
   const texts = file.endsWith("pt.ts") ? Object.values(PT)

@@ -29,7 +29,7 @@ const LANGS: { code: Lang; label: string; flag: string }[] = [
 
 export default function Profile() {
   const router = useRouter();
-  const { lang, setLang, user, signOutUser, forgetEverything, bookings, saved, theme, setTheme, userProfile } = useApp();
+  const { lang, setLang, user, signOutUser, forgetEverything, saved, theme, setTheme, userProfile } = useApp();
   // Without an account there is nothing to sign out of and none to delete, only
   // what is stored on this phone. The words say which of the two it is.
   const guest = !user || user.guest === true;
@@ -102,11 +102,6 @@ export default function Profile() {
             <Text style={styles.statVal}>{saved.length}</Text>
             <Text style={styles.statLabel}>{t("saved", lang)}</Text>
           </View>
-          <View style={styles.statDivider} />
-          <View style={styles.stat}>
-            <Text style={styles.statVal}>{bookings.length}</Text>
-            <Text style={styles.statLabel}>{t("bookingsPlural", lang)}</Text>
-          </View>
         </View>
 
         <Text style={styles.sectionLabel}>{t("language", lang)}</Text>
@@ -148,16 +143,14 @@ export default function Profile() {
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
           </TouchableOpacity>
           {[
-            { icon: "options-outline" as const, label: t("preferencesFilters", lang), to: "/preferences" as const },
+            { icon: "color-palette-outline" as const, label: t("colour", lang), to: "/preferences" as const },
             { icon: "business-outline" as const, label: t("forBusinesses", lang), to: "/business" as const },
             { icon: "information-circle-outline" as const, label: t("about", lang), to: "/about" as const },
-            { icon: "card-outline" as const, label: t("subscription", lang), to: null, hint: t("comingSoon", lang) },
           ].map((row) => (
             <TouchableOpacity
               key={row.label}
               style={styles.settingsRow}
-              onPress={() => row.to && router.push(row.to)}
-              disabled={!row.to}
+              onPress={() => router.push(row.to)}
               testID={`profile-row-${row.label.toLowerCase().replace(/\s+/g, "-")}`}
             >
               <View style={styles.settingsIcon}>
@@ -165,9 +158,6 @@ export default function Profile() {
               </View>
               <Text style={styles.settingsTxt}>{row.label}</Text>
               <View style={{ flex: 1 }} />
-              {row.hint ? (
-                <Text style={{ fontSize: 11, color: palette.textMuted, marginRight: 8 }}>{row.hint}</Text>
-              ) : null}
               <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
             </TouchableOpacity>
           ))}
@@ -298,7 +288,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof import("@/src/th
   stat: { alignItems: "center", flex: 1 },
   statVal: { fontSize: 22, fontWeight: "800", color: palette.textPrimary },
   statLabel: { fontSize: 11, color: palette.textSecondary, marginTop: 2 },
-  statDivider: { width: 1, height: 32, backgroundColor: palette.borderSoft },
   sectionLabel: {
     fontSize: 13,
     fontWeight: "700",

@@ -52,7 +52,7 @@ check("same day twice", dateRange("2027-01-03", "2027-01-03"), "03.01.2027");
 check("several days", dateRange("2027-01-03", "2027-01-05"), "03.01.2027 – 05.01.2027");
 
 // --- the star --------------------------------------------------------------------
-for (const path of ["src/components/AppCard.tsx", "app/detail/[id].tsx"]) {
+for (const path of ["src/components/AppCard.tsx"]) {
   const src = code(path);
   const stars = (src.match(/\.rating\.toFixed/g) ?? []).length;
   const guards = (src.match(/\.rating != null \? \(/g) ?? []).length;

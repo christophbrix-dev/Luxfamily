@@ -7,7 +7,6 @@
  *     persona: 'family' | 'young_adult' | 'couple' | 'senior' | 'tourist' | 'skipped',
  *     childAgeGroups: string[]        // subset of CHILD_AGE_GROUPS ids
  *     interests: string[]             // subset of INTEREST_TAGS ids
- *     needs: string[]                 // subset of NEED_TAGS ids
  *     completedAt: number | null      // epoch ms, null if user skipped
  *   }
  *
@@ -234,54 +233,6 @@ export const INTEREST_TAGS: InterestTag[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Deal-breaker / needs
-// ---------------------------------------------------------------------------
-
-export type NeedTag = {
-  id: string;
-  icon: string;
-  labels: LocalizedString;
-};
-
-export const NEED_TAGS: NeedTag[] = [
-  { id: "wheelchair",     icon: "accessibility-outline",
-    labels: { en: "Wheelchair accessible", de: "Rollstuhlgerecht", fr: "Accessible PMR",
-      lb: "Rollstuhlgerecht",
-      pt: "Acessível a cadeiras de rodas",
-    } },
-  { id: "sensory",        icon: "ear-outline",
-    labels: { en: "Sensory friendly", de: "Reizarm / sensor-freundlich", fr: "Sensoriellement adapté",
-      lb: "Reizarm / sensor-freundlich",
-      pt: "Poucos estímulos",
-    } },
-  { id: "free_parking",   icon: "car-outline",
-    labels: { en: "Free parking", de: "Kostenlos parken", fr: "Parking gratuit",
-      lb: "Kostenlos parken",
-      pt: "Estacionamento gratuito",
-    } },
-  { id: "free_entry",     icon: "pricetag-outline",
-    labels: { en: "Free entry", de: "Kostenloser Eintritt", fr: "Entrée gratuite",
-      lb: "Kostenloser Eintritt",
-      pt: "Entrada gratuita",
-    } },
-  { id: "stroller",       icon: "walk-outline",
-    labels: { en: "Stroller-friendly", de: "Kinderwagen-tauglich", fr: "Adapté poussette",
-      lb: "Kinderwagen-tauglich",
-      pt: "Adequado a carrinhos de bebé",
-    } },
-  { id: "dogs_allowed",   icon: "paw-outline",
-    labels: { en: "Dogs welcome", de: "Hunde willkommen", fr: "Chiens bienvenus",
-      lb: "Hunde willkommen",
-      pt: "Cães bem-vindos",
-    } },
-  { id: "veggie_options", icon: "leaf-outline",
-    labels: { en: "Vegetarian/vegan food", de: "Vegetarisch/vegan", fr: "Options végé/vegan",
-      lb: "Vegetarisch/vegan",
-      pt: "Comida vegetariana/vegana",
-    } },
-];
-
-// ---------------------------------------------------------------------------
 // Child age groups
 // ---------------------------------------------------------------------------
 
@@ -412,11 +363,11 @@ export const ONBOARDING_COPY = {
     pt: "Bem-vindo ao Wat Elo?",
   },
   welcomeSubtitle: {
-    en: "Answer 3 quick questions so we can suggest the right places and events for you.",
-    de: "Beantworte 3 kurze Fragen, damit wir dir die passenden Orte & Events zeigen.",
-    fr: "Réponds à 3 questions rapides pour voir les activités adaptées.",
-    lb: "Beäntwert 3 kuerz Froen, fir dass mir dir déi richteg Plazen a Eventer weisen.",
-    pt: "Responda a 3 perguntas rápidas para lhe sugerirmos os locais e eventos certos.",
+    en: "Answer a few quick questions so we can suggest the right places and events for you.",
+    de: "Beantworte ein paar kurze Fragen, damit wir dir die passenden Orte & Events zeigen.",
+    fr: "Répondez à quelques questions rapides pour voir les activités adaptées.",
+    lb: "Beäntwert e puer kuerz Froen, fir dass mir dir déi richteg Plazen a Eventer weisen.",
+    pt: "Responda a algumas perguntas rápidas para lhe sugerirmos os locais e eventos certos.",
   },
   personaTitle:  { en: "Who are you?",       de: "Wer bist du?",      fr: "Qui es-tu ?",       lb: "Wien bass du?", pt: "Qual é o seu perfil?", },
   personaSub:    { en: "Pick the one that fits best.",
@@ -428,22 +379,16 @@ export const ONBOARDING_COPY = {
   ageSub:        { en: "Pick all that apply.",  de: "Mehrfachauswahl möglich.",  fr: "Sélection multiple possible.", lb: "Méifachauswiel méiglech.", pt: "Pode escolher várias opções.", },
   interestsTitle:{ en: "What interests you?",   de: "Was interessiert dich?",    fr: "Qu'est-ce qui t'intéresse ?", lb: "Wat interesséiert dech?", pt: "O que lhe interessa?", },
   interestsSub:  { en: "Pick 3 or more.",       de: "Wähle 3 oder mehr.",         fr: "Choisis-en au moins 3.",       lb: "Wielt 3 oder méi.", pt: "Escolha 3 ou mais.", },
-  needsTitle:    { en: "Anything must-have?",   de: "Was ist dir wichtig?",       fr: "Des besoins spécifiques ?",    lb: "Wat ass dir wichteg?", pt: "O que é importante para si?", },
-  needsSub:      { en: "Optional — helps us filter out mismatches.",
-                    de: "Optional — hilft, unpassende Vorschläge auszublenden.",
-                    fr: "Optionnel — pour filtrer les résultats.",
-                    lb: "Optional — hëlleft eis, onpassend Virschléi eraus ze filteren.",
-                    pt: "Opcional: ajuda-nos a retirar sugestões que não se adequam.", },
   cantonsTitle:  { en: "Where do you spend most time?",
                     de: "Wo bist du meistens unterwegs?",
                     fr: "Où passes-tu le plus de temps ?",
                     lb: "Wou bass du meeschtens ënnerwee?",
                     pt: "Onde passa mais tempo?", },
-  cantonsSub:    { en: "Skip to see events all over Luxembourg.",
-                    de: "Überspringen, um Events aus ganz Luxemburg zu sehen.",
-                    fr: "Passer pour voir tous les événements.",
-                    lb: "Iwwersprangen, fir Eventer aus ganz Lëtzebuerg ze gesinn.",
-                    pt: "Salte este passo para ver eventos em todo o Luxemburgo.", },
+  cantonsSub:    { en: "Choose none to see events all over Luxembourg.",
+                    de: "Nichts wählen, um Events aus ganz Luxemburg zu sehen.",
+                    fr: "Ne rien choisir pour voir les événements de tout le pays.",
+                    lb: "Näischt wielen, fir Eventer aus ganz Lëtzebuerg ze gesinn.",
+                    pt: "Não escolha nenhum para ver eventos em todo o Luxemburgo.", },
   budgetTitle:   { en: "What's your comfort zone?",
                     de: "Was ist dein Budget?",
                     fr: "Quel budget préfères-tu ?",

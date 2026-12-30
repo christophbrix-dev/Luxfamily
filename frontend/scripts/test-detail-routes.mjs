@@ -20,7 +20,7 @@
 //   node --experimental-strip-types scripts/test-detail-routes.mjs
 
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { detailHref, eventHref } from "../src/utils/toPlace.ts";
 
@@ -37,12 +37,8 @@ const UUID = "5e2cf1ae-c889-4868-ad74-113ed1c09a16";
 check("a live event goes to the screen that fetches it", eventHref(UUID), `/event/${UUID}`);
 check("a record with a real id goes there too",
   detailHref({ id: 42, sourceId: UUID }), `/event/${UUID}`);
-check("a demo record still goes to the demo screen",
-  detailHref({ id: 3, sourceId: undefined }), "/detail/3");
-
-// The thing that actually broke: a real id reaching /detail/, where it is read
-// with Number() and cannot match.
-check("Number() of a real id is not a demo index", Number.isNaN(Number(UUID)), true);
+// The demo screens showed an invented farm and confirmed bookings nobody received.
+check("no demo screen is left", [existsSync("app/detail"), existsSync("app/book")], [false, false]);
 
 // No screen may write either route by hand. One place knows the paths; that is
 // what makes the typed-route check able to catch a typo.
@@ -50,7 +46,6 @@ const files = execSync('find app src -name "*.tsx"', { encoding: "utf8" })
   .split("\n").filter(Boolean);
 for (const file of files) {
   const text = readFileSync(file, "utf8");
-  if (file.startsWith("app/detail/")) continue;   // the screen itself
   check(`${file} does not write /detail/ by hand`, /`\/detail\/\$\{/.test(text), false);
   check(`${file} does not cast a route to never`, /as never\)/.test(text), false);
 }
@@ -62,7 +57,7 @@ const code = readFileSync("src/utils/toPlace.ts", "utf8")
   .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
   .join("\n");
 check("each route is written exactly once, and only here",
-  (code.match(/`\/(event|detail)\/\$\{/g) ?? []).length, 2);
+  (code.match(/`\/(event|detail)\/\$\{/g) ?? []).length, 1);
 
 console.log(failures === 0
   ? "  test-detail-routes: all checks passed"

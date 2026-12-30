@@ -22,6 +22,7 @@ import LeafletMap, {
   type MapView,
   type MapEvent,
 } from "@/src/components/LeafletMap";
+import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
@@ -758,10 +759,8 @@ export default function Explore() {
 
         {/* Result list underneath */}
         {mode === "events" ? <>
-        <Text style={styles.sectionTitle}>
-          {loadError
-            ? t("failedToLoad", lang)
-            : loading
+        {loadError ? <LoadFailed onRetry={load} /> : <Text style={styles.sectionTitle}>
+          {loading
               ? t("loading", lang)
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
@@ -769,7 +768,7 @@ export default function Explore() {
                   canton ? ` · ${canton}`
                     : !narrowed && followsView(view) ? ` · ${t("inThisView", lang)}` : ""
                 }`}
-        </Text>
+        </Text>}
 
         {events === null && !loadError ? (
           <View style={styles.empty} testID="explore-loading">

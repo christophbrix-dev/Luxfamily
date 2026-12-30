@@ -14,7 +14,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Lang } from "@/src/data/places";
+import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
+import { MONTHS } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
@@ -39,16 +41,9 @@ function isVenue(event: ApiEventSummary): boolean {
   return (event.source_name ?? "").startsWith("Curated");
 }
 
-const MONTH_NAMES: Record<Lang, string[]> = {
-  lb: ["Januar","Februar","Mäerz","Abrëll","Mee","Juni","Juli","August","September","Oktober","November","Dezember"],
-  de: ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
-  fr: ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"],
-  en: ["January","February","March","April","May","June","July","August","September","October","November","December"],
-  pt: ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"],
-};
 
 function monthLabel(d: Date, lang: Lang): string {
-  const names = MONTH_NAMES[lang];
+  const names = MONTHS[lang];
   return `${names[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -59,7 +54,7 @@ function monthLabel(d: Date, lang: Lang): string {
 /** "30. Okt" — the month names the app already carries, shortened. */
 function shortDate(iso: string, lang: Lang): string {
   const d = new Date(iso);
-  const month = MONTH_NAMES[lang]?.[d.getMonth()]?.slice(0, 3)
+  const month = MONTHS[lang]?.[d.getMonth()]?.slice(0, 3)
                 ?? d.toLocaleDateString(undefined, { month: "short" });
   return `${d.getDate()}. ${month}`;
 }
@@ -196,7 +191,7 @@ export default function EventsTab() {
         <View>
           <Text style={styles.h1}>{t("events", lang)}</Text>
           <Text style={styles.sub}>
-            {events
+            {error ? "" : events
               ? activeFilterCount > 0
                 ? `${filtered.length} / ${events.length} (${t("filtered", lang)})`
                 : `${events.length} ${events.length === 1 ? t("activity", lang) : t("activities", lang)}`
@@ -264,13 +259,7 @@ export default function EventsTab() {
           <ActivityIndicator color={palette.primary} />
         </View>
       ) : error ? (
-        <View style={styles.errorWrap}>
-          <Ionicons name="cloud-offline-outline" size={36} color={palette.textMuted} />
-          <Text style={styles.errorTxt}>{error}</Text>
-          <TouchableOpacity onPress={load} style={styles.retryBtn} testID="events-retry-btn">
-            <Text style={styles.retryTxt}>{t("tryAgain", lang)}</Text>
-          </TouchableOpacity>
-        </View>
+        <LoadFailed onRetry={load} />
       ) : !events || events.length === 0 ? (
         <ScrollView
           contentContainerStyle={styles.emptyWrap}
@@ -373,7 +362,7 @@ function EventRow({
   const date = new Date(boxDate(event, today));
   const note = dateNote(event, today);
   const day = date.getDate();
-  const monthShort = MONTH_NAMES[lang]?.[date.getMonth()]?.slice(0, 3).toUpperCase()
+  const monthShort = MONTHS[lang]?.[date.getMonth()]?.slice(0, 3).toUpperCase()
                     ?? date.toLocaleDateString(undefined, { month: "short" });
 
   return (

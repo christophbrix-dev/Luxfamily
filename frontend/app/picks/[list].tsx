@@ -59,6 +59,8 @@ export default function Picks() {
             <Ionicons name="locate" size={18} color={palette.primaryDark} />
             <Text style={styles.nearTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
+        ) : !coords ? (
+          <Text style={styles.note} testID="picks-location-off">{t("locationOff", lang)}</Text>
         ) : null}
         {rows.map((p) => <PickCard key={p.id} pick={p} showAccess={list === "wheelchair"} />)}
       </ScrollView>
