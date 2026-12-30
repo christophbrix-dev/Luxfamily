@@ -33,9 +33,23 @@ for (const [text, want] of [
   ["et inscrit dans la mémoire des hommes", null],
   ["Réservez la date et rendez-vous dans la fosse !", null],
   ["Konzert der Fanfare.", null], ["", null],
+  // "Not needed" must never read as needed, nor the other way round.
+  ["Anmeldung nicht erforderlich", "none"], ["Eine Anmeldung ist nicht erforderlich.", "none"], ["Es ist keine vorherige Anmeldung nötig", "none"],
+  ["Inscription non requise", "none"], ["Aucune inscription nécessaire", "none"], ["Inscription pas nécessaire", "none"], ["Réservation non obligatoire", "none"],
+  ["Umeldung ass net néideg", "none"], ["Keng Umeldung néideg", "none"], ["Umeldung net obligatoresch", "none"],
+  ["Registration is not required", "none"], ["No prior registration required", "none"],
+  ["Ohne Anmeldung kein Eintritt", "offered"], ["Teilnahme ohne Anmeldung nicht möglich", "offered"], ["Sans réservation, pas d'entrée", "offered"],
+  ["Atelier A sans inscription. Atelier B: inscription obligatoire", "offered"],
+  ["Anmeldung: Tel. 998236. Vorkenntnisse nicht erforderlich", "offered"], ["Keine Vorkenntnisse erforderlich.", null],
+  ["Les inscriptions au workshop (frais : 35€, repas compris) doivent être effectuées", "required"],
+  ["Reservatioun vu senger Plaz ass noutwendeg", "required"], ["Teilnahme nur nach vorheriger Anmeldung", "required"],
+  ["Um Anmeldung wird gebeten", "required"], ["Anmeldepflichtig", "required"], ["Inscrição obrigatória", "required"],
+  ["Anmeldung bis 3. Januar", "offered"], ["Bitte vorher anmelden", "offered"], ["Merci de vous inscrire", "offered"], ["Please register", "offered"],
 ]) check(text || "no text", read(text).registration, want);
 check("umlauts in two characters", read("Umeldung néideg".normalize("NFD")).registration, "required");
 check("the page to sign up on", read("LU DE FR Anmeldung: https://example.com/abc Der genaue Treffpunkt").link, "https://example.com/abc");
+check("without the full stop behind it", read("Anmeldung: https://a.example/x. Danach").link, "https://a.example/x");
+check("no address in disguise", read("Anmeldung: https://a.lu@evil.example/x").link, null);
 check("any other link is not", read("Anmeldung erforderlich. Infos: https://example.com/abc").link, null);
 
 // --- the number -----------------------------------------------------------------
@@ -50,6 +64,10 @@ check("a message, not a call", dial("Reservatioun via SMS op den 621 000 111."),
 check("a time behind it is no part of it", dial("Tel: 99 82 36 18:00 Uhr"), ["99 82 36", "+352998236", false]);
 check("nor a date", dial("Tel. 998236 12.03.2027"), ["998236", "+352998236", false]);
 check("the one for signing up", dial("Tourist Info Tél. 99 99 99. Anmeldung: Tel. 88 88 88"), ["88 88 88", "+352888888", false]);
+check("00352 is ours, 0049 and +49 are not", [dial("Tel. 00352 621 000 111"), dial("(00352) 99 82 36"), dial("Tél. 0049 6501 12345"), dial("Tel. 0033 387 12 34 56")],
+  [["621 000 111", "+352621000111", false], ["99 82 36", "+352998236", false], null, null]);
+check("with a dash, no fax, no head count, by call as well", [dial("Téléphone: 203 58 – 100"), dial("Fax: +352 12 34 56"), dial("Tel. 22 33 44 12 Personen"), dial("Inscription par sms ou tél. 621 000 111")],
+  [["203 58 – 100", "+35220358100", false], null, ["22 33 44", "+352223344", false], ["621 000 111", "+352621000111", false]]);
 check("a time, a year and a price are none", [dial("per Telefon (tëscht 18:00-20:00 Auer)"), dial("Neujahr 2027, 15 €"), dial("+33 6 12 34 56 78")], [null, null, null]);
 
 // --- what children pay ------------------------------------------------------------
@@ -61,6 +79,9 @@ check("a span", young("Kinder (6-12 Jahre): 6 €* Familienkarte"), [{ who: "ran
 check("the price first", young("Entrée: 10 € 5 € fir Kanner vu 6 bis 12 Joer."), [{ who: "range", from: 6, to: 12, price: 5 }]);
 check("children and students", young("Erwachsene: 20 € Kinder und Studenten: 10 €"), [{ who: "children", price: 10 }]);
 check("cents", young("Kinder: 2,50 €"), [{ who: "children", price: 2.5 }]);
+check("what all pay together, or save, is not their price", ["2 Erwachsene + Kinder: 30 €", "Erwachsene mit Kinder: 25 €", "50 € für Kinder und Eltern", "unter 18 Jahren 5€ Ermäßigung"].map(young), [[], [], [], []]);
+check("children and adults alike", young("Kinder und Erwachsene: 10 €"), [{ who: "children", price: 10 }]);
+check("a limit is kept or nothing is said", [young("Free for children under 12"), young("gratis für Kinder ab 4 Jahren"), young("Kinder: gratis bis 12 Jahre")], [[{ who: "under", age: 12, price: 0 }], [], []]);
 check("no price for them", [young("Ab 16 Jahren, 170 €"), young("für Kinder ab 6 Jahren"), young("Prix littéraire des jeunes"), young("Eintritt 10 €")], [[], [], [], []]);
 
 // --- the language -------------------------------------------------------------------
@@ -69,6 +90,7 @@ check("a row with slashes", spoken("différentes langues au cours de la randonn�
 check("a row without", spoken("Herborn 75 € LU DE FR Anmeldung"), ["lb", "de", "fr"]);
 check("in the title", [spoken("", "Visit for children (FR)"), spoken("", "Führung in deutscher Sprache"), spoken("", "Visite guidée en français")], [["fr"], ["de"], ["fr"]]);
 check("a book translated is no language spoken", spoken("traduits en plusieurs langues, chanté en luxembourgeois"), []);
+check("subtitles and leaflets", ["Sous-titres FR/EN", "OV st FR/DE", "Texte in FR/DE verfügbar"].map((s) => spoken(s)), [[], [], []]);
 check("capitals are not a row", [spoken("VILLE DE LUXEMBOURG"), spoken("CONCERT DE EN PLEIN AIR")], [[], []]);
 
 if (failures) process.exit(1);

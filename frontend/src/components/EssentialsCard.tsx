@@ -47,7 +47,7 @@ export function EssentialsCard({ title, text, lang }: { title: string; text: str
           {link ? (
             <TouchableOpacity style={styles.btn} onPress={() => open(link)} accessibilityRole="link" testID="essentials-link">
               <Ionicons name="open-outline" size={18} color={palette.primaryDark} />
-              <Text style={styles.btnTxt}>{t("signUpHere", lang)}</Text>
+              <Text style={styles.btnTxt}>{t("signUpHere", lang)} · {link.split("/")[2]}</Text>
             </TouchableOpacity>
           ) : null}
           {phone ? (
@@ -92,6 +92,6 @@ const makeStyles = (palette: Palette) => StyleSheet.create({
   value: { fontSize: 16, lineHeight: 22, fontWeight: "700", color: palette.textPrimary },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   btn: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: palette.primaryLight },
-  btnTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
+  btnTxt: { flexShrink: 1, fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   note: { fontSize: 12, lineHeight: 17, color: palette.textSecondary },
 });
