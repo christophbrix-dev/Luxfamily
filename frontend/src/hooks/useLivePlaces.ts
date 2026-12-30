@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Place } from "@/src/data/places";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
 import { api } from "@/src/utils/api";
+import { lastDay } from "@/src/utils/eventDates";
 import { toPlaces } from "@/src/utils/toPlace";
 
 type State = {
@@ -34,7 +35,8 @@ async function load(force = false): Promise<void> {
   inFlight = (async () => {
     try {
       const events = await api.publicEvents();
-      publish({ places: toPlaces(events), error: null });
+      // A night with two dates is one evening on every screen that shows it.
+      publish({ places: toPlaces(events.map((e) => ({ ...e, end_date: lastDay(e) }))), error: null });
     } catch (e: unknown) {
       publish({
         places: cache.places, // keep what we had rather than blanking the screen
