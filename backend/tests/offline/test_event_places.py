@@ -177,9 +177,9 @@ class TestTheVillageBehindTheHall:
         hit = geo.resolve_venue(db, self.clervaux("Cube 521"), {})
         assert (hit.lat, hit.precision) == (50.0541, "address") and len(stub.asked) == 1
 
-    def test_the_village_is_found_even_when_the_service_is_down(self, db, service):
+    def test_the_hall_says_the_village_when_the_service_is_down(self, db, service):
         service(down=True)
-        hit = geo.resolve_venue(db, self.clervaux("Club Haus op der Heed"), {})
+        hit = geo.resolve(db, self.clervaux("Club Haus op der Heed"), {})
         assert (round(hit.lat, 2), hit.precision) == (50.1, "locality")
 
     @pytest.mark.parametrize("venue, town, lat", [
@@ -191,16 +191,31 @@ class TestTheVillageBehindTheHall:
     ])
     def test_named_after_its_village(self, db, service, venue, town, lat):
         service()
-        assert geo.resolve_venue(db, event(town=town, venue=venue), {}).lat == lat
+        assert geo.resolve(db, event(town=town, venue=venue), {}).lat == lat
 
     @pytest.mark.parametrize("venue, town", [
-        ("Pavillon Clervaux", "Clervaux"), ("Restaurant Reiff", "Clervaux"),
+        ("Pavillon Clervaux", "Clervaux"), ("Restaurant Reiff", "Clervaux"), ("", "Clervaux"),
+        ("Restaurant X, 12, route de Marnach", "Clervaux"), ("Schlass Clervaux (Chorale Marnach)", "Clervaux"),
+        ("Harmonie Eschweiler, Schlass Wiltz", "Wiltz"), ("Galerie Röder", "Clervaux"),
         # Another Marnach is not ours to place.
         ("Salle Marnach", "Mamer"),
     ])
-    def test_nothing_said_is_nothing(self, db, service, venue, town):
+    def test_nothing_said_is_nothing(self, venue, town):
+        assert geo.venue_village(event(town=town, venue=venue)) is None
+
+    def test_a_place_named_in_the_title_is_closer_than_its_village(self, db, service):
         service()
-        assert geo.resolve_venue(db, event(town=town, venue=venue), {}) is None
+        db.places.insert_one({"name": "Robbesscheier", "commune": "Clervaux", "lat": 50.0328, "lng": 6.0382})
+        hit = geo.resolve(db, {**self.clervaux("Munshausen"), "title": {"de": "Robbesscheier — Kutschfahrt"}}, {})
+        assert (hit.lat, hit.precision) == (50.0328, "address")
+
+    @pytest.mark.parametrize("down", [True, False])
+    def test_the_repair_never_trades_a_door_for_a_village(self, db, service, down):
+        service(down=down)
+        door = {**self.clervaux("Cube 521"), "geocode_source": "geoportail.lu", "lat": 50.0541, "lng": 6.0619}
+        assert fix.build_plan(db, [door], {}, Counter()) == []
+        (_, new), = fix.build_plan(db, [{**door, "geocode_precision": "locality", "lat": 50.056, "lng": 6.027}], {}, Counter())
+        assert new["lat"] == 50.0539
 
 
 class TestTheRepair:

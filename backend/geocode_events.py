@@ -191,12 +191,13 @@ def resolve_venue(db, ev: dict, cache: Dict[str, Optional[dict]]) -> Optional[Ge
             return hit
 
     # No street, or none the service knows: perhaps the building is on our map.
-    local = lookup_local_place(db, name, town) if name else None
-    if local:
-        return local
-    # Or at least its village: "Centre Culturel Lieler" is not in Clervaux.
-    village = village_point(f"{name} {address}", town)
-    return GeoResult(*village, "locality", "villages", name) if village else None
+    return lookup_local_place(db, name, town) if name else None
+
+
+def venue_village(ev: dict) -> Optional[GeoResult]:
+    """At least the village: "Centre Culturel Lieler" is not in Clervaux."""
+    point = village_point(ev.get("venue") or "", clean_town(ev))
+    return GeoResult(*point, "locality", "villages", ev["venue"]) if point else None
 
 
 def build_address_query(ev: dict) -> str:
@@ -272,6 +273,10 @@ def resolve(db, ev: dict, cache: Dict[str, Optional[dict]]) -> GeoResult:
     local = lookup_local_place(db, name, town)
     if local:
         return local
+
+    village = venue_village(ev)
+    if village:
+        return village
 
     country = (ev.get("country") or DEFAULT_COUNTRY).upper()
     geocoder = geocoder_for(country)

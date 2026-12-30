@@ -92,13 +92,13 @@ SIGNALS: Dict[str, str] = {
     ),
     "Sports": (
         r"\bsports?\b|sportiv|kampfsport|tournoi|turnier|badminton|\bbbc\b|zumba|\bdarts\b|"
-        r"(?<!freien )\b(?!(?:kreis|ver|ab)lauf\b)\w*lauf\b|\b(?!kreesl)\w{4,}laf\b|gymnasti|pilates|stretching|aerobic|cornhole|"
+        r"(?<!freien )\b(?!(?:kreis|ver|ab)lauf\b)\w*lauf\b|\b(?!kreesl)\w{4,}laf\b|(?<!hall de )(?<!salle de )gymnasti|pilates|stretching|aerobic|cornhole|"
         r"marathon|yoga|qigong|\bivv\b|marche populaire|"
         r"marche internationale|futtball|foussball|fußball|\bfootball|handball|v[ée]lo\b"
     ),
     "Theatre": (
         r"theater|th[ée][âa]tre|kabaret|cabaret|spectacle|spektakel|comedy|sketch|"
-        r"\bkino(?!star)|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|"
+        r"\bkino(?!stars?\b)|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|"
         r"lac des cygnes|casse-noisette|nutcracker|nussknacker"
     ),
     "Music": (

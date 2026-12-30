@@ -41,13 +41,14 @@ _HALLS = {
 
 # Villages of the two communes whose calendars name the hall and no street:
 # "Centre Culturel Lieler", "Kiirch zu Eeschwëller". Points from geoportail.lu.
-# By commune, because the same name exists elsewhere in the country.
+# By commune, because the same name exists elsewhere in the country. Reuler and
+# Roder are left out: they are family names too.
 _VILLAGES = {
     "clervaux": {
         "drauffelt": (50.0169, 6.0045), "eselborn": (50.0614, 6.0020), "grindhausen": (50.0828, 6.0590),
         "heinerscheid": (50.0946, 6.0872), "hupperdange": (50.0953, 6.0580), "kalborn": (50.1018, 6.1113),
         "lieler": (50.1244, 6.1090), "marnach": (50.0539, 6.0664), "munshausen": (50.0339, 6.0375),
-        "reuler": (50.0542, 6.0385), "roder": (50.0554, 6.0829), "siebenaler": (50.0102, 6.0255),
+        "siebenaler": (50.0102, 6.0255),
         "urspelt": (50.0748, 6.0456), "weicherdange": (50.0380, 5.9874),
     },
     "wiltz": {
@@ -104,8 +105,13 @@ def hall_address(name: str) -> str:
 
 def village_point(venue: str, town: str) -> Optional[Tuple[float, float]]:
     """The village a venue is named after, when that is not the town itself."""
-    villages = _VILLAGES.get(fold(town), {})
-    return next((villages[word] for word in reversed(fold(venue).split()) if word in villages), None)
+    known = hall_address(venue)
+    words = fold(known or venue).split()
+    # The village comes last: "Centre Culturel Lieler". Not in a street ("route
+    # de Marnach"), nor in a club playing in the town ("Harmonie X, Schlass Wiltz").
+    if not words or fold(town) in words or (not known and names_a_street(venue)):
+        return None
+    return _VILLAGES.get(fold(town), {}).get(words[-1])
 
 
 def names_a_street(text: str) -> bool:
