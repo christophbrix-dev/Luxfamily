@@ -10,6 +10,7 @@
 import type { ApiEventSummary } from "@/src/utils/api";
 import type { UserProfile } from "@/src/contexts/AppContext";
 import { cantonAffinity } from "@/src/utils/cantons";
+import { forReader, kidsAges } from "@/src/utils/homePicks";
 
 // -----------------------------------------------------------------------------
 // Interest tag → matching event categories (DB-side values)
@@ -61,7 +62,8 @@ export function eventMatchScore(event: ApiEventSummary, profile: UserProfile): n
   }
 
   // Family age-group bonus
-  if (profile.persona === "family") {
+  // An age nobody stated is stored as 0-99 and used to fit every child.
+  if (profile.persona === "family" && event.age_source === "event") {
     for (const g of profile.childAgeGroups) {
       const [minStr, maxStr] = g.replace("+", "").split("-");
       const min = parseInt(minStr, 10) || 0;
@@ -151,7 +153,13 @@ export function rankForProfile(
   if (!hasProfile) return { forYou: [], others: events, isPersonalized: false };
 
   // Whether it matches is decided before what speaks against it.
+  const ages = kidsAges(profile.persona, profile.childAgeGroups);
+  const suitable = (ev: ApiEventSummary) => forReader({
+    title: ev.title, short: ev.short, category: ev.category, time: ev.time,
+    ageStated: ev.age_source === "event", ageMin: ev.age_min, ageMax: ev.age_max,
+  }, ages);
   const withHits: { ev: ApiEventSummary; score: number }[] = events
+    .filter(suitable)
     .map((ev) => ({ ev, score: eventMatchScore(ev, profile) }))
     .filter((s) => s.score > 0)
     .map(({ ev, score }) => ({ ev, score: score - inconvenience(ev, profile, today) }));
@@ -176,8 +184,10 @@ export function rankForProfile(
     return new Set(words);
   };
   const overlaps = (a: Set<string>, b: Set<string>): boolean => {
-    for (const w of a) if (b.has(w)) return true;
-    return false;
+    // More than half of the shorter title: a farm's craft days and its Christmas
+    // village share the farm's name and are still two outings.
+    const shared = [...a].filter((w) => b.has(w)).length;
+    return shared * 2 > Math.min(a.size, b.size);
   };
 
   const preferred = new Set(profile.preferredCantons ?? []);

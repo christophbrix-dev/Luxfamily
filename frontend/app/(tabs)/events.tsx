@@ -21,11 +21,12 @@ import { MONTHS } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
-import { boxDate, dateNote, relevantFrom, todayIso } from "@/src/utils/eventDates";
+import { boxDate, dateNote, isOver, relevantFrom, todayIso } from "@/src/utils/eventDates";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
 import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
+import { useNow } from "@/src/hooks/useNow";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { api, ApiEventSummary } from "@/src/utils/api";
 import { rankForProfile } from "@/src/utils/personalization";
@@ -167,14 +168,15 @@ export default function EventsTab() {
   // Wrapped, because `events ?? []` is a new array on every render while
   // events is null, and the useMemo below lists it as a dependency — so the
   // ranking ran again on every render of a screen that had nothing to rank.
-  const filtered = useMemo(() => events ?? [], [events]);
+  const now = useNow();
+  const filtered = useMemo(() => (events ?? []).filter((e) => !isOver(e, now)), [events, now]);
 
   const { forYou, others, isPersonalized } = useMemo(() => {
     if (!personalizationOn) {
       return { forYou: [], others: filtered, isPersonalized: false };
     }
-    return rankForProfile(filtered, userProfile, todayIso());
-  }, [filtered, userProfile, personalizationOn]);
+    return rankForProfile(filtered, userProfile, todayIso(now));
+  }, [filtered, userProfile, personalizationOn, now]);
 
   const series = useMemo(() => foldSeries(others), [others]);
   const laterOf = useMemo(() => new Map(series.map((s) => [s.event.id, s.later])), [series]);
@@ -198,8 +200,8 @@ export default function EventsTab() {
           <Text style={styles.sub}>
             {error ? (events ? t("loadFailed", lang) : "") : events
               ? activeFilterCount > 0
-                ? `${filtered.length} / ${events.length} (${t("filtered", lang)})`
-                : `${events.length} ${events.length === 1 ? t("activity", lang) : t("activities", lang)}`
+                ? `${filtered.length} (${t("filtered", lang)})`
+                : `${filtered.length} ${filtered.length === 1 ? t("activity", lang) : t("activities", lang)}`
               : t("loading", lang)}
           </Text>
         </View>

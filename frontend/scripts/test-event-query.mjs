@@ -52,6 +52,8 @@ check("the range reaches the query string",
 
 // --- the date chip, which never did anything -----------------------------
 const wednesday = new Date(2026, 8, 2);           // 2 September 2026, a Wednesday
+check("tomorrow is one day", JSON.stringify(dateWindow("Tomorrow", new Date(2026, 11, 31, 20))),
+  JSON.stringify({ dateFrom: "2027-01-01", dateTo: "2027-01-01" }));
 check("today is one day", JSON.stringify(dateWindow("Today", wednesday)),
   JSON.stringify({ dateFrom: "2026-09-02", dateTo: "2026-09-02" }));
 check("the coming weekend from a Wednesday",

@@ -2,7 +2,7 @@
 //
 //   node --experimental-strip-types scripts/test-agenda.mjs
 
-import { agenda, monthSpan, weekendSpan, weekSpan } from "../src/utils/agenda.ts";
+import { agenda, monthSpan, tomorrowSpan, weekendSpan, weekSpan } from "../src/utils/agenda.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -14,6 +14,7 @@ function check(name, actual, expected) {
 }
 
 check("the weekend from a Wednesday", weekendSpan("2026-12-30"), { from: "2027-01-02", to: "2027-01-03" });
+check("tomorrow, over the turn of the year", tomorrowSpan("2026-12-31"), { from: "2027-01-01", to: "2027-01-01" });
 check("on a Saturday", weekendSpan("2027-01-02"), { from: "2027-01-02", to: "2027-01-03" });
 check("on a Sunday", weekendSpan("2027-01-03"), { from: "2027-01-03", to: "2027-01-03" });
 check("seven days, today included", weekSpan("2026-12-30"), { from: "2026-12-30", to: "2027-01-05" });

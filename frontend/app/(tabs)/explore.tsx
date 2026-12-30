@@ -37,7 +37,9 @@ import { pickLang } from "@/src/i18n/pickLang";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
+import { useNow } from "@/src/hooks/useNow";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
+import { isOver } from "@/src/utils/eventDates";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
 import { dateWindow, radiusWindow } from "@/src/utils/eventQuery";
 import { uncertaintyMetres } from "@/src/utils/placePrecision";
@@ -128,8 +130,10 @@ export default function Explore() {
   //
   // One function for the list and for the numbers in both pickers, so a number
   // beside a choice is the number of events that choice leads to.
+  const now = useNow();
   const select = useCallback((by: { canton: boolean; groups: boolean }): ApiEventSummary[] => {
     return (events ?? []).filter((e) => {
+      if (isOver(e, now)) return false;
       if (by.canton && canton && e.canton !== canton) return false;
       if (by.groups && !inGroups(e.category, groups)) return false;
       // What the map is showing. Zooming to Esch-sur-Alzette used to leave
@@ -144,7 +148,7 @@ export default function Explore() {
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
       return suitsAges(e, filters.age) && found(e, query, e.category.map((c) => optionLabel(c, lang)));
     });
-  }, [events, narrowed, canton, groups, query, lang, view, filters.age]);
+  }, [events, narrowed, canton, groups, query, lang, view, filters.age, now]);
 
   const filtered = useMemo(() => {
     const rows = select({ canton: true, groups: true });

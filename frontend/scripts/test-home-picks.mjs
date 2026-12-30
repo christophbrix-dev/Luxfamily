@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 
 import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
 import { cantonAffinity, homePoints } from "../src/utils/cantons.ts";
-import { whenLabel } from "../src/utils/eventDates.ts";
-import { agesText, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
+import { doneToday, isOver, tooLateToday, whenLabel } from "../src/utils/eventDates.ts";
+import { agesText, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -122,6 +122,42 @@ check("a hall that lets six-year-olds in", isForKids(event("ABBA Gold", TODAY, {
 check("a default age is no statement", isForKids(event("X", TODAY)), false);
 check("a cast list is not a game", isForKids(event("Theater", TODAY, { short: same("Et spille mat: …, Enfance") })), false);
 check("contexte is not a conte", isForKids(event("X", TODAY, { short: same("Dans un contexte où") })), false);
+
+check("a family that is invited",
+  ["Ferientage für die ganze Familie", "Ein Familienstück", "un spectacle pour toute la famille", "Spaass fir d'Famill", "für Groß und Klein"]
+    .map((s) => isForKids(event("X", TODAY, { short: same(s) }))), [true, true, true, true, true]);
+check("a family that a play is about", isForKids(event("X", TODAY, { short: same("La famille est quelque part") })), false);
+
+// --- what is over, and tomorrow -----------------------------------------------
+const evening = new Date(2026, 11, 22, 18, 10);
+check("ended, still on, past midnight, no end, no time",
+  ["09:00 - 11:00", "15:00 - 19:00", "17:00 - 03:00", "09:00", ""].map((s) => doneToday(s, evening)), [true, false, false, false, false]);
+check("too late to set out for", ["09:00", "16:10", "16:11", "20:00", ""].map((s) => tooLateToday(s, evening)), [true, true, false, false, false]);
+const over = (start_date, time, end_date) => isOver({ start_date, end_date, time }, evening);
+check("over this morning, yesterday; not tomorrow, not an exhibition, not one without an end",
+  [over(TODAY, "09:00 - 11:00"), over("2026-12-20", "", "2026-12-21"), over("2026-12-23", "09:00 - 11:00"),
+    over("2026-12-01", "10:00 - 18:00", "2027-01-31"), over("2026-12-20", "09:00 - 11:00")], [true, true, false, false, false]);
+const atSix = (all, chip = "All", ages = null) => homePicks(all, chip, TODAY, photo, 4, ages, undefined,
+  (p) => tooLateToday(p.time, evening)).map((p) => p.title.de);
+const day = [event("Kaffi", TODAY, { time: "09:00 - 11:00" }), event("Kannerowend", TODAY, { time: "18:30" }),
+  event("Kannertheater", "2026-12-23", { time: "15:00" }), event("Bastelen", "2026-12-23", { time: "09:30" }),
+  event("Ausstellung", "2026-11-01", { time: "10:00 - 18:00", endDate: "2027-01-31" })];
+check("in the evening, what was this morning is gone", atSix(day), ["Ausstellung", "Kannerowend", "Bastelen", "Kannertheater"]);
+check("today is what is left of it", atSix(day, "Today"), ["Kannerowend"]);
+check("tomorrow, by the clock", atSix(day, "Tomorrow"), ["Ausstellung", "Bastelen", "Kannertheater"]);
+
+check("nothing left today is better than chicken wings", atSix([event("CHICKEN WINGS ALL YOU CAN EAT!", TODAY)], "Today", kidsAges("family", ["0-3"])), []);
+
+// --- for you -------------------------------------------------------------------
+const small = kidsAges("family", ["0-3", "4-8"]);
+const mine = (title, over = {}) => forReader(event(title, TODAY, over), small);
+check("not for a family with small children", [mine("Kaffee-Treff"), mine("Wandern (12km)"), mine("Gletzbal fir d'Famill"),
+  mine("Kannerowend", { time: "20:00" }), mine("Programm Zooschule – Kinder")], [false, false, false, false, false]);
+check("for them", [mine("Kannerfuesbal"), mine("Atelier", { ageStated: true, ageMin: 4, ageMax: 10 }),
+  mine("X", { short: same("für die ganze Familie") })], [true, true, true]);
+check("whoever has no children keeps all of it", [none, null, kidsAges("family", ["15+"])].map((a) => forReader(event("Wandern", TODAY), a)), [true, true, true]);
+check("an ice bath with a good picture around the corner is not the first idea",
+  near([event("Äisbueden", TODAY, { canton: "Wiltz", image: "x", short: same("Stau") }), event("Kannertheater", TODAY, { canton: "Luxembourg" })], 1, small), ["Kannertheater"]);
 
 // --- when --------------------------------------------------------------------
 const words = { today: "Haut", tomorrow: "Muer", until: "Leeft bis", weekdays: ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"] };

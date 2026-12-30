@@ -96,6 +96,41 @@ export function whenLabel(
   return begins ? `${label} · ${begins}` : label;
 }
 
+const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/;
+const BEGINS = /^(\d{1,2}):(\d{2})/;
+
+/**
+ * Whether today's part of it has ended. Only where the end is stated: "20:00"
+ * alone says when it begins and nothing else. "19:00 - 03:00" ends tomorrow.
+ */
+export function doneToday(time: string | undefined, now: Date): boolean {
+  const range = RANGE.exec((time ?? "").trim());
+  if (!range) return false;
+  const [fromH, fromM, toH, toM] = range.slice(1).map(Number);
+  const end = toH * 60 + toM;
+  return end > fromH * 60 + fromM && end <= now.getHours() * 60 + now.getMinutes();
+}
+
+/** It is over: its last day has passed, or that day is today and it has ended. */
+export function isOver(entry: DatedEntry & { time?: string }, now: Date): boolean {
+  const today = todayIso(now);
+  const last = entry.end_date || entry.start_date;
+  // Begun earlier and no end stated: nobody knows, so nothing is claimed.
+  if (last < today) return Boolean(entry.end_date);
+  return last === today && doneToday(entry.time, now);
+}
+
+/**
+ * Too late to suggest for today. Without a stated end, two hours after it began:
+ * it may still be on, but nobody should set out for it on our advice.
+ */
+export function tooLateToday(time: string | undefined, now: Date): boolean {
+  if (doneToday(time, now)) return true;
+  const begins = BEGINS.exec((time ?? "").trim());
+  if (!begins || RANGE.test((time ?? "").trim())) return false;
+  return Number(begins[1]) * 60 + Number(begins[2]) + 120 <= now.getHours() * 60 + now.getMinutes();
+}
+
 /**
  * Today's date in the reader's own calendar, as YYYY-MM-DD.
  *

@@ -47,6 +47,7 @@ export const PT: Record<string, string> = {
   events: "Eventos",
   inThisView: "nesta parte do mapa",
   approxLocation: "O mapa mostra a zona, não o local exato",
+  eventOver: "Este evento já terminou",
   runsUntil: "Até",
   startedOn: "Desde",
   accentQuestion: "Que cor prefere?",

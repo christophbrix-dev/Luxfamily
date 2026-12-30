@@ -11,8 +11,10 @@ import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { detailHref } from "@/src/utils/toPlace";
 import { MONTHS, WEEKDAYS_LONG } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
-import { agenda, monthSpan, weekendSpan, weekSpan } from "@/src/utils/agenda";
-import { todayIso } from "@/src/utils/eventDates";
+import { agenda, monthSpan, tomorrowSpan, weekendSpan, weekSpan } from "@/src/utils/agenda";
+import { useNow } from "@/src/hooks/useNow";
+import { optionLabel } from "@/src/i18n/optionLabels";
+import { isOver, todayIso } from "@/src/utils/eventDates";
 import { type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
@@ -21,15 +23,18 @@ export default function Calendar() {
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
   const { lang } = useApp();
-  const [chip, setChip] = useState<"weekend" | "7days" | "month0" | "month1" | "month2">("weekend");
+  const [chip, setChip] = useState<"tomorrow" | "weekend" | "7days" | "month0" | "month1" | "month2">("weekend");
   const { places, loading, error, refresh } = usePlaces();
 
-  const today = todayIso();
+  const now = useNow();
+  const today = todayIso(now);
   const months = [0, 1, 2].map((ahead) => ({ id: `month${ahead}` as "month0", ...monthSpan(today, ahead) }));
-  const span = chip === "weekend" ? weekendSpan(today) : chip === "7days" ? weekSpan(today)
+  const span = chip === "tomorrow" ? tomorrowSpan(today) : chip === "weekend" ? weekendSpan(today) : chip === "7days" ? weekSpan(today)
     : months[Number(chip.slice(-1))];
   const { from, to } = span;
-  const { days, running } = useMemo(() => agenda(places ?? [], { from, to }, today), [places, from, to, today]);
+  const { days, running } = useMemo(() => agenda(
+    (places ?? []).filter((p) => !p.startDate || !isOver({ start_date: p.startDate, end_date: p.endDate, time: p.time }, now)),
+    { from, to }, today), [places, from, to, today, now]);
 
   // Names of our own: the browser's German stood in for Lëtzebuergesch here,
   // and "SAMSTAG, 2. JANUAR" is not what this app speaks.
@@ -59,6 +64,12 @@ export default function Calendar() {
           contentContainerStyle={styles.chipRow}
           style={styles.chipRowOuter}
         >
+          <Chip
+            label={optionLabel("Tomorrow", lang)}
+            active={chip === "tomorrow"}
+            onPress={() => setChip("tomorrow")}
+            testID="cal-chip-tomorrow"
+          />
           <Chip
             label={t("thisWeekend", lang)}
             active={chip === "weekend"}
