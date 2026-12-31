@@ -5,7 +5,9 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useApp } from "@/src/contexts/AppContext";
 import { pickLang } from "@/src/i18n/pickLang";
 import { optionLabel } from "@/src/i18n/optionLabels";
+import { languageName } from "@/src/i18n/languageNames";
 import { t } from "@/src/i18n/strings";
+import { writtenIn } from "@/src/utils/eventLists";
 import type { Place } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { type Palette, radii, shadowFor } from "@/src/theme";
@@ -29,6 +31,9 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   const isSaved = saved.includes(savedId);
   const photo = hasOwnPhoto(item.image);
   const short = pickLang(item.short, lang);
+  // On the card already: whoever reads no German should not have to open it to
+  // find out. Where the text does not let us tell, nothing is said.
+  const written = item.startDate ? writtenIn(short ?? "") : null;
   // Every live card said "Event", which is what all of them are. When it is on
   // is what a parent looks for first.
   const badge = item.startDate
@@ -92,6 +97,9 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
           {pickLang(item.title, lang)}
         </Text>
         {short ? <Text style={styles.short} numberOfLines={2}>{short}</Text> : null}
+        {written && written !== lang ? (
+          <Text style={styles.metaText} testID={`card-language-${item.id}`}>{t("textIn", lang).replace("{language}", languageName(written, lang))}</Text>
+        ) : null}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="location-outline" size={12} color={palette.textSecondary} />

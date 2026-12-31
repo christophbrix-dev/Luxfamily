@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 
 import { otherNames } from "../src/data/townNames.ts";
-import { ageKnown, asked, foldSeries, found, plain, soldOut, suitsAges, writtenIn } from "../src/utils/eventLists.ts";
+import { ageKnown, asked, foldSeries, found, meanings, placeGroupFor, plain, soldOut, suitsAges, writtenIn } from "../src/utils/eventLists.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -65,6 +65,15 @@ check("and not elsewhere", [search("Klierf"), otherNames("Kirchberg"), otherName
 const communes = JSON.parse(readFileSync(new URL("../../backend/communes_lu.json", import.meta.url), "utf8"));
 check("every commune's other names are known", communes.filter((c) => [c.name_lb, c.name_de, c.name_fr, ...(c.names ?? [])]
   .some((n) => n && plain(n) !== plain(c.name) && !otherNames(c.name).includes(n))).map((c) => c.name), []);
+
+// --- the same word in another language ---------------------------------------------
+const dorf = { ...wiltz, title: { de: "Chrëschtduerf – Weihnachtsdorf" } };
+check("noël, natal, Christmas", ["noël", "Natal", "christmas"].map((q) => found(dorf, q)), [true, true, true]);
+check("a word half typed asks for itself", [meanings("noe"), meanings("wolz")], [["noe"], ["wolz"]]);
+check("and other words for nothing else", [found(dorf, "piscine"), found(wiltz, "noël")], [false, false]);
+check("a pool is a place", ["piscine", "Schwimmbad", "musée", "Spillplaz", "ferme", "noël", "pi"].map(placeGroupFor), ["sport", "sport", "culture", "play", "animals", null, null]);
+check("full of dates and prices, with a French price line", writtenIn("Vorfreude auf Weihnachten und kreative Ferientage für die ganze Familie: 05.–06.12. | 12.–13.12. täglich vom 21.12.2026 bis 03.01.2027 Tarif: Demi-journée (09h30 – 12h00) 20€, Journée complète 24€, Enfants de moins de 3 ans"), "de");
+check("Lëtzebuergesch that begins with names", writtenIn("D'Philharmonie Esch-Sauer invitéiert häerzlech op hieren traditionelle Neijoerschconcert an der Kierch, mat der Chorale an dem Orchester."), "lb");
 
 if (failures) process.exit(1);
 console.log("  test-event-lists: all checks passed");

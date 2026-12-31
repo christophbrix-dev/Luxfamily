@@ -24,7 +24,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
-import { ageKnown, asked, found, soldOut, suitsAges } from "@/src/utils/eventLists";
+import { ageKnown, asked, found, placeGroupFor, soldOut, suitsAges } from "@/src/utils/eventLists";
 import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
@@ -824,6 +824,20 @@ export default function Explore() {
             <Text style={styles.emptyTxt}>
               {t(activeFilterCount > 0 || narrowed ? "noMatch" : "noResults", lang)}
             </Text>
+            {placeGroupFor(query) ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setPlaceGroup(placeGroupFor(query));
+                  setQuery("");
+                  chooseMode("places");
+                }}
+                style={styles.emptyBtn}
+                accessibilityRole="button"
+                testID="explore-to-places"
+              >
+                <Text style={styles.emptyBtnTxt}>{t("places", lang)}: {placeGroupLabel(placeGroupFor(query) as string)}</Text>
+              </TouchableOpacity>
+            ) : null}
             {activeFilterCount > 0 || narrowed ? (
               <TouchableOpacity onPress={resetAll} style={styles.emptyBtn} testID="explore-reset">
                 <Text style={styles.emptyBtnTxt}>{t("resetFilters", lang)}</Text>
