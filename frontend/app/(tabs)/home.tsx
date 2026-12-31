@@ -167,11 +167,11 @@ export default function Home() {
           {places && ages?.length && featured.length < 3 ? (
             <TouchableOpacity
               style={styles.moreIdeas}
-              onPress={() => router.push({ pathname: "/picks/[list]", params: { list: "rain" } })}
+              onPress={() => router.push({ pathname: "/picks/[list]", params: { list: chip === "Nature" ? "sun" : "rain" } })}
               accessibilityRole="button"
               testID="home-more-ideas"
             >
-              <Text style={styles.moreIdeasTxt}>{PICK_SIGNS.rain} {t("moreIdeas", lang)}</Text>
+              <Text style={styles.moreIdeasTxt}>{chip === "Nature" ? `${PICK_SIGNS.sun} ${t("pickSun", lang)}` : `${PICK_SIGNS.rain} ${t("moreIdeas", lang)}`}</Text>
               <Ionicons name="chevron-forward" size={18} color={palette.primaryDark} />
             </TouchableOpacity>
           ) : null}

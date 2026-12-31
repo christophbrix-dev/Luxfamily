@@ -172,6 +172,11 @@ check("a troupe called family, a championship for juniors", ["Dîner-Spectacle m
 check("two good ideas rather than four odd ones",
   [["All"], ["Today"], ["Nature"]].map(([chip]) => homePicks([event("Vienne, laboratoire du logement social", TODAY), event("Wandern (12km)", TODAY, { category: ["Nature"] }),
     event("Kannertheater", TODAY)], chip, TODAY, photo, 4, small).map((p) => p.title.de)), [["Kannertheater"], ["Kannertheater"], []]);
+check("asked for nature, a walk nobody gave an age to is one", homePicks([event("Dräikinnekswanderung", TODAY, { category: ["Nature"] })],
+  "Nature", TODAY, photo, 4, small).length, 1);
+check("a championship that says it is for children is", isForKids(event("Championnat Judo U14", TODAY, { ageStated: true, ageMin: 9, ageMax: 14 })), true);
+check("other words for the young", ["Youth Corner | Polaroid", "Krabbelgrupp", "Atelier bébé", "Journée des jeunes"].map((s) => mine(s)), [true, true, true, true]);
+check("young pianists play for everybody", mine("JEUNES PIANISTES + BEETHOVEN"), false);
 check("whoever has no children keeps all of it", [none, null, kidsAges("family", ["15+"])].map((a) => forReader(event("Wandern", TODAY), a)), [true, true, true]);
 check("an ice bath with a good picture around the corner is not the first idea",
   near([event("Äisbueden", TODAY, { canton: "Wiltz", image: "x", short: same("Stau") }), event("Kannertheater", TODAY, { canton: "Luxembourg" })], 1, small), ["Kannertheater"]);

@@ -76,7 +76,7 @@ export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "Thi
 
 const NEVER_KIDS = /d[iî]ner[- ]?spectacle|championnat|championship|meisterschaft/i;
 const KIDS =
-  /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter/i;
+  /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter|\byouth\b|krabbel|teenager|\bados?\b|b[ée]b[ée]|journée des jeunes/i;
 // In running text only the plain words count: a cast list says "matspillen",
 // and a play about growing up says "enfance".
 // And a family that is invited, not one that a play is about: "La famille est
@@ -96,12 +96,12 @@ const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
 const plus = (iso: string, days: number) => new Date(at(iso) + days * DAY).toISOString().slice(0, 10);
 
 export function isForKids(p: Pickable): boolean {
-  // "Fada's Family" is a troupe, and a championship has juniors in its name.
-  if (NEVER_KIDS.test(`${p.title.de} ${p.title.fr}`.normalize("NFC"))) return false;
   // "6-99" is a concert hall's standing rule, not an invitation to children.
   // An upper limit is one, even when it was set for the whole house and is not
   // printed on the card: Parc Merveilleux is for children. Unknown is 99.
   if (p.ageMax <= 17) return true;
+  // "Fada's Family" is a troupe, and a championship has juniors in its name.
+  if (NEVER_KIDS.test(`${p.title.de} ${p.title.fr}`.normalize("NFC"))) return false;
   return KIDS.test(`${p.title.de} ${p.title.fr}`.normalize("NFC")) || KIDS_IN_TEXT.test(p.short.de.normalize("NFC"));
 }
 
@@ -201,7 +201,10 @@ export function homePicks<T extends Pickable>(
     .filter((p) => !p.status && within(p, late(p) && span[0] === today ? plus(today, 1) : span[0], span[1]))
     // Two good ideas rather than four odd ones: under "for children 0-8" stood an
     // exhibition on social housing, because nothing else was on that day.
-    .filter((p) => !withChildren(ages) || forReader(p, ages))
+    // Whoever asks for nature or crafts gets what there is of it, only nothing for
+    // grown-ups and no hike of twelve kilometres.
+    .filter((p) => !withChildren(ages) || (chip === "Nature" || chip === "Workshops"
+      ? !forGrownUps(p) && !FOR_SCHOOLS.test(words(p)) && !/\b[1-9]\d\s?km\b/i.test(words(p)) : forReader(p, ages)))
     // "Spillowend" from seven to half past ten is a games night for grown-ups.
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages))

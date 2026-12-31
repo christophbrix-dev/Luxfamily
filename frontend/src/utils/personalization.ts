@@ -143,7 +143,8 @@ function inconvenience(ev: ApiEventSummary, profile: UserProfile, today: string)
 const FOR_YOU_SLOTS = 8;
 const HOME_CANTON_RESERVED = 2;
 const MAX_PER_CANTON = 4;
-// One calendar with a group every day would fill the whole box.
+// One calendar with a group every day would fill the whole box. Not for the
+// communes: what is on at home must not make room for something far away.
 const MAX_PER_SOURCE = 3;
 
 export function rankForProfile(
@@ -228,7 +229,7 @@ export function rankForProfile(
     // Luxembourg-city surplus can't shut out the rest of the country.
     const cap = isHome ? MAX_PER_CANTON : MAX_PER_CANTON;
     const source = ev.source_name ?? "?";
-    if (cnt >= cap || (perSource[source] ?? 0) >= MAX_PER_SOURCE) return false;
+    if (cnt >= cap || (!source.includes("(Gemeng)") && (perSource[source] ?? 0) >= MAX_PER_SOURCE)) return false;
     perSource[source] = (perSource[source] ?? 0) + 1;
     forYou.push(ev);
     perCantonCount[canton] = cnt + 1;
