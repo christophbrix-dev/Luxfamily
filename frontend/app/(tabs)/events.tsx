@@ -400,11 +400,7 @@ function EventRow({
         )}
         {event.image ? (
           <Image source={{ uri: event.image }} style={styles.thumb} contentFit="cover" />
-        ) : (
-          <View style={[styles.thumb, styles.thumbPlaceholder]}>
-            <Ionicons name="image-outline" size={20} color={palette.textMuted} />
-          </View>
-        )}
+        ) : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={2}>
             {pickLang(event.title, lang) ?? event.title.en}
@@ -586,11 +582,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     textTransform: "uppercase",
   },
   thumb: { width: 56, height: 56, borderRadius: 12 },
-  thumbPlaceholder: {
-    backgroundColor: palette.surfaceMuted,
-    justifyContent: "center",
-    alignItems: "center",
-  },
   title: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
   laterBtn: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 16 },
   laterTxt: { fontSize: 13, fontWeight: "700", color: palette.primaryDark },
@@ -661,10 +652,11 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     color: palette.textSecondary,
   },
   forYouWrap: {
-    marginHorizontal: 20,
+    // The list around it has its margin already.
+    marginHorizontal: 0,
     marginTop: 4,
     marginBottom: 12,
-    padding: 14,
+    padding: 10,
     borderRadius: 20,
     backgroundColor: palette.primarySoft,
     borderWidth: 1,

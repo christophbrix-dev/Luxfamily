@@ -7,7 +7,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { BABY, isPickList, listOrder, PICK_LISTS, PICKS, picksFor, WHAT } from "../src/data/picks.ts";
+import { BABY, isPickList, listOrder, PICK_LISTS, PICKS, picksFor, shutSoon, WHAT } from "../src/data/picks.ts";
 import { homeCantons } from "../src/utils/cantons.ts";
 import { distanceKm } from "../src/utils/viewport.ts";
 
@@ -47,6 +47,12 @@ check("the start page knows who has a baby",
 check("no baby word is unused", Object.keys(BABY).filter((w) => !PICKS.some((p) => p.baby?.says.includes(w))), []);
 none("hours only where they were compared: MIGO, All In and PiKo had others on their own page",
   PICKS.filter((p) => p.osm && ["migo", "all-in", "piko"].includes(p.id)));
+const by = (id) => PICKS.find((p) => p.id === id);
+check("New Year's Eve: MIGO is shut tomorrow, for certain", shutSoon(by("migo"), "2026-12-31"), { today: null, tomorrow: "date" });
+check("an ordinary Thursday: tomorrow it usually is", shutSoon(by("migo"), "2027-01-07"), { today: null, tomorrow: "weekday" });
+check("on a Monday the museums are", ["naturmusee", "mudam", "nationalmusee"].map((id) => shutSoon(by(id), "2027-01-11").today), ["weekday", "weekday", "weekday"]);
+check("where nobody told us, nothing", shutSoon(by("lultzhausen"), "2026-12-31"), { today: null, tomorrow: null });
+none("weekdays and dates are such", PICKS.filter((p) => p.shut?.some((d) => !(d >= 0 && d <= 6)) || p.shutOn?.some((d) => !/^[01]\d-[0-3]\d$/.test(d))));
 none("dates are dates", PICKS.filter((p) => p.reopens !== undefined && !/^\d{4}-\d\d-\d\d$/.test(p.reopens)));
 
 // --- the order ------------------------------------------------------------
@@ -80,7 +86,7 @@ check("and shows that page to the reader", /pick-access-/.test(screen), true);
 check("it calls the calmer list a recommendation", /calm: "calmNote"/.test(screen), true);
 check("the start page has the doors", /<PickTiles \/>/.test(readFileSync("app/(tabs)/home.tsx", "utf8")), true);
 const strings = readFileSync("src/i18n/strings.ts", "utf8");
-for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "pickBaby", "babyNote", "babySource", "setDates", "bookAhead", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
+for (const key of ["homeNeed", "pickRain", "pickSun", "pickCalm", "pickBaby", "babyNote", "babySource", "moreIdeas", "shutToday", "shutTomorrow", "shutTodayUsually", "shutTomorrowUsually", "shutOn", "setDates", "bookAhead", "checkOpen", "fromCanton", "hoursFromOsm", "reopens", "callFirst", "calmNote", "wheelchairNote", "accessSource", "website"]) {
   check(`${key} has Luxembourgish`, new RegExp(`\\n\\s+${key}:\\s+"`).test(strings), true);
 }
 

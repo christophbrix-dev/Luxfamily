@@ -70,11 +70,11 @@ check("nearby goes by the same rule", [notRuledOut(fromFour, baby), notRuledOut(
 const wiltz = (canton) => cantonAffinity(canton, ["Wiltz"]);
 const near = (all, count, ages = baby) => homePicks(all, "All", TODAY, photo, count, ages, wiltz).map((p) => p.title.de);
 check("at home beats the capital, even a day later",
-  near([event("Expo", TODAY, { canton: "Luxembourg", image: "x" }), event("Promenade", "2026-12-23", { canton: "Wiltz" })], 1), ["Promenade"]);
+  near([event("Expo", TODAY, { canton: "Luxembourg", image: "x" }), event("Promenade", "2026-12-23", { canton: "Wiltz" })], 1, null), ["Promenade"]);
 check("next door beats the capital too",
-  near([event("Expo", TODAY, { canton: "Luxembourg" }), event("Atelier", TODAY, { canton: "Clervaux" })], 1), ["Atelier"]);
+  near([event("Expo", TODAY, { canton: "Luxembourg" }), event("Atelier", TODAY, { canton: "Clervaux" })], 1, null), ["Atelier"]);
 check("a play at eight in the evening is not for a three-year-old",
-  near([event("Kannerconcert", TODAY, { time: "20:00" }), event("Expo", TODAY, { time: "14:00" })], 1, kidsAges("family", ["0-3"])), ["Expo"]);
+  near([event("Kannerconcert", TODAY, { time: "20:00" }), event("Kannerexpo", TODAY, { time: "14:00" })], 2, kidsAges("family", ["0-3"])), ["Kannerexpo"]);
 check("no home, an unknown one, and half the country",
   [homePoints([]), homePoints(["Atlantis"]), homePoints(["Wiltz", "Clervaux", "Vianden", "Diekirch", "Remich"])], [[], [], []]);
 check("two cantons stay two places", homePoints(["Wiltz", "Remich"]),
@@ -168,6 +168,10 @@ check("a grown-up's word beside children is no reason to hide it", [
   mine("Atelier", { short: same("Metallwerkstatt"), ageStated: true, ageMin: 4, ageMax: 8 }), mine("Handbal Jugend"),
   mine("Stage vacances scolaires", { ageStated: true, ageMin: 4, ageMax: 8 }),
   mine("X", { short: same("für die ganze Familie".normalize("NFD")) }), mine("Ein Familienstück".normalize("NFD"))], [true, true, true, true, true, true, true]);
+check("a troupe called family, a championship for juniors", ["Dîner-Spectacle mat der Fada's Family", "Championnat (Jugend & Seniors)"].map((s) => mine(s)), [false, false]);
+check("two good ideas rather than four odd ones",
+  [["All"], ["Today"], ["Nature"]].map(([chip]) => homePicks([event("Vienne, laboratoire du logement social", TODAY), event("Wandern (12km)", TODAY, { category: ["Nature"] }),
+    event("Kannertheater", TODAY)], chip, TODAY, photo, 4, small).map((p) => p.title.de)), [["Kannertheater"], ["Kannertheater"], []]);
 check("whoever has no children keeps all of it", [none, null, kidsAges("family", ["15+"])].map((a) => forReader(event("Wandern", TODAY), a)), [true, true, true]);
 check("an ice bath with a good picture around the corner is not the first idea",
   near([event("Äisbueden", TODAY, { canton: "Wiltz", image: "x", short: same("Stau") }), event("Kannertheater", TODAY, { canton: "Luxembourg" })], 1, small), ["Kannertheater"]);

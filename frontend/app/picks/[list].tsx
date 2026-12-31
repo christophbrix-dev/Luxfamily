@@ -9,9 +9,10 @@ import { PICK_LABELS } from "@/src/components/PickTiles";
 import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { homeCantons } from "@/src/utils/cantons";
-import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, WHAT } from "@/src/data/picks";
+import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, shutSoon, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
+import { WEEKDAYS_LONG } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { todayIso } from "@/src/utils/eventDates";
@@ -88,6 +89,11 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const { lang } = useApp();
   const { url, access } = pick;
+  const soon = shutSoon(pick, todayIso());
+  const shutLines = pick.closed ? [] : [
+    soon.today ? t(soon.today === "date" ? "shutToday" : "shutTodayUsually", lang) : null,
+    soon.tomorrow ? t(soon.tomorrow === "date" ? "shutTomorrow" : "shutTomorrowUsually", lang) : null,
+  ].filter((line) => line !== null);
   return (
     <View style={styles.card} testID={`pick-${pick.id}`}>
       <View style={styles.cardTop}>
@@ -114,6 +120,12 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
           ) : null}
           {pick.closed && pick.reopens ? (
             <Text style={styles.warn}>{t("reopens", lang)} {day(pick.reopens)}</Text>
+          ) : null}
+          {shutLines.map((line) => <Text key={line} style={styles.warn} testID={`pick-shut-${pick.id}`}>{line}</Text>)}
+          {pick.shut && !pick.closed ? (
+            <Text style={styles.meta}>
+              {t("shutOn", lang)} {pick.shut.map((weekday) => WEEKDAYS_LONG[lang][weekday]).join(", ")}
+            </Text>
           ) : null}
           {pick.bookAhead ? <Text style={styles.warn}>{t("bookAhead", lang)}</Text> : null}
           {pick.setDates ? <Text style={styles.warn}>{t("setDates", lang)}</Text> : null}

@@ -74,6 +74,7 @@ function suits(p: Pickable, ages: KidsAges): boolean {
 export type HomeChip = "All" | "Today" | "Tomorrow" | "This weekend" | "Kids" | "Nature" | "Workshops";
 export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "This weekend", "Kids", "Nature", "Workshops"];
 
+const NEVER_KIDS = /d[iî]ner[- ]?spectacle|championnat|championship|meisterschaft/i;
 const KIDS =
   /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter/i;
 // In running text only the plain words count: a cast list says "matspillen",
@@ -95,6 +96,8 @@ const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
 const plus = (iso: string, days: number) => new Date(at(iso) + days * DAY).toISOString().slice(0, 10);
 
 export function isForKids(p: Pickable): boolean {
+  // "Fada's Family" is a troupe, and a championship has juniors in its name.
+  if (NEVER_KIDS.test(`${p.title.de} ${p.title.fr}`.normalize("NFC"))) return false;
   // "6-99" is a concert hall's standing rule, not an invitation to children.
   // An upper limit is one, even when it was set for the whole house and is not
   // printed on the card: Parc Merveilleux is for children. Unknown is 99.
@@ -163,10 +166,8 @@ function score(
   // An exhibition open until January can wait; tonight's nativity play cannot.
   const running = (p.startDate as string) < today ? 1.5 : 0;
   const wrongCrowd = ages?.length !== 0 && forGrownUps(p);
-  // To a family, a good picture from around the corner is no reason by itself.
-  const notForThem = withChildren(ages) && !isForKids(p) && !p.ageStated;
   return kidsBonus(p, ages) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
-    - (wrongCrowd ? 4 : 0) - (notForThem ? 4 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
+    - (wrongCrowd ? 4 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
 }
 
 /** Nine before nineteen, and what states no time after those that do. */
@@ -198,7 +199,9 @@ export function homePicks<T extends Pickable>(
   return all
     // Closed for today, an exhibition is still a suggestion for tomorrow.
     .filter((p) => !p.status && within(p, late(p) && span[0] === today ? plus(today, 1) : span[0], span[1]))
-    .filter((p) => !(withChildren(ages) && (forGrownUps(p) || FOR_SCHOOLS.test(words(p)))))
+    // Two good ideas rather than four odd ones: under "for children 0-8" stood an
+    // exhibition on social housing, because nothing else was on that day.
+    .filter((p) => !withChildren(ages) || forReader(p, ages))
     // "Spillowend" from seven to half past ten is a games night for grown-ups.
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages))
