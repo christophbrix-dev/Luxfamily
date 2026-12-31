@@ -1563,6 +1563,48 @@ async def admin_update_partner(
     return result
 
 
+class ReportCreate(BaseModel):
+    """"Stëmmt eppes net?" A reason and, if they like, a sentence. No name and no
+    address: whoever reports is not asked who they are."""
+    event_id: str = Field(max_length=64)
+    reason: Literal["date", "place", "price", "over", "children", "other"]
+    note: str = Field(default="", max_length=500)
+    lang: Literal["lb", "de", "fr", "pt", "en"] = "lb"
+
+
+@app.post("/api/reports", status_code=201)
+@limiter.limit("5/minute")
+async def submit_report(request: Request, body: ReportCreate = Body(...)):
+    event = await db.events.find_one({"id": body.event_id, "published": True}, {"_id": 0, "title": 1, "start_date": 1, "external_id": 1})
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    await db.reports.insert_one({
+        "id": str(uuid.uuid4()), "event_id": body.event_id, "reason": body.reason, "note": body.note.strip(), "lang": body.lang,
+        # As it stood when somebody wondered; by the time it is read it may be corrected.
+        "event": {"title": (event.get("title") or {}).get("de", ""), "start_date": event.get("start_date"), "page": event.get("external_id")},
+        "status": "open", "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    return {"status": "open"}
+
+
+@app.get("/api/admin/reports")
+async def admin_list_reports(_: Dict[str, Any] = Depends(require_admin)):
+    return await db.reports.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
+
+
+class ReportUpdate(BaseModel):
+    status: Literal["open", "done"]
+
+
+@app.patch("/api/admin/reports/{report_id}")
+async def admin_update_report(report_id: str, body: ReportUpdate, _: Dict[str, Any] = Depends(require_admin)):
+    result = await db.reports.find_one_and_update(
+        {"id": report_id}, {"$set": {"status": body.status}}, return_document=True, projection={"_id": 0})
+    if not result:
+        raise HTTPException(404, "Report not found")
+    return result
+
+
 class CheckoutRequest(BaseModel):
     event_id: str
     plan: str
