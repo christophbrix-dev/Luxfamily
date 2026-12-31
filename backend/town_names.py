@@ -88,10 +88,12 @@ def _cantons() -> Dict[str, str]:
     return {c["name"]: c["canton"] for c in json.loads(COMMUNES.read_text(encoding="utf-8"))} if COMMUNES.exists() else {}
 
 
-def canton_of(commune: Optional[str]) -> str:
-    """The canton of a commune by its display name, or ""."""
+def canton_of(commune: Optional[str], known: Optional[str] = None) -> str:
+    """The canton of a commune by its display name, or "". `known` is what the source says."""
     # Fischbach is a commune near Mersch and a village of Clervaux.
-    return "" if commune == "Fischbach" else _cantons().get(commune or "", "")
+    if commune == "Fischbach" and known == "Clervaux":
+        return known
+    return _cantons().get(commune or "", "")
 
 
 def canonical_town(town: Optional[str], canton: Optional[str] = None) -> str:

@@ -32,7 +32,7 @@ export default function AdminReports() {
   const load = useCallback(async () => {
     try {
       setErr(false);
-      setItems((await apiFetch<Report[]>("/api/admin/reports", { admin: true })).filter((r) => r.status === "open"));
+      setItems(await apiFetch<Report[]>("/api/admin/reports", { admin: true }));
     } catch {
       setErr(true);
     }
@@ -52,7 +52,7 @@ export default function AdminReports() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.background }}>
       <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => router.replace("/admin/events")} style={styles.iconBtn}>
+        <TouchableOpacity onPress={() => router.replace("/admin/events")} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t("back", lang)}>
           <Ionicons name="chevron-back" size={18} color={palette.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.h1}>{t("reports", lang)}{items ? ` (${items.length})` : ""}</Text>

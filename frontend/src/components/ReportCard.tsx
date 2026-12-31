@@ -1,7 +1,7 @@
 /** "Stëmmt eppes net?" One tap for what is wrong, a sentence only for whoever likes to. */
 import { Ionicons } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -24,6 +24,7 @@ export function ReportCard({ eventId, lang }: { eventId: string; lang: Lang }) {
     try {
       await api.report({ event_id: eventId, reason, note: note.trim(), lang });
       setState("sent");
+      AccessibilityInfo.announceForAccessibility(t("reportThanks", lang));
     } catch {
       setState("failed");
     }
@@ -43,14 +44,14 @@ export function ReportCard({ eventId, lang }: { eventId: string; lang: Lang }) {
   return (
     <View style={styles.card} testID="report-card">
       <Text style={styles.title} accessibilityRole="header">{t("reportWhat", lang)}</Text>
-      <View style={styles.reasons}>
+      <View style={styles.reasons} accessibilityRole="radiogroup" accessibilityLabel={t("reportWhat", lang)}>
         {REASONS.map(([key, label]) => (
           <TouchableOpacity
             key={key}
             style={[styles.chip, reason === key && styles.chipOn]}
             onPress={() => setReason(key)}
             accessibilityRole="radio"
-            accessibilityState={{ checked: reason === key }}
+            aria-checked={reason === key}
             testID={`report-${key}`}
           >
             <Text style={[styles.chipTxt, reason === key && styles.chipTxtOn]}>{t(label, lang)}</Text>

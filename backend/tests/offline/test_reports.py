@@ -19,6 +19,7 @@ def test_a_report_is_kept_without_anything_about_the_sender(app_module, client, 
     kept = run(app_module.db.reports.find_one({}, {"_id": 0}))
     assert set(kept) == {"id", "event_id", "reason", "note", "lang", "event", "status", "created_at"}
     assert (kept["note"], kept["event"]["title"], kept["status"]) == ("18:00", "Buergbrennen", "open")
+    assert len(kept["created_at"]) == 10
 
 
 @pytest.mark.parametrize("body, code", [
@@ -41,8 +42,14 @@ def test_only_the_admin_reads_and_closes(client, run, event, admin_headers):
 def test_the_healthcheck_names_what_waits():
     db = mongomock.MongoClient().db
     db.reports.insert_many([
-        {"reason": "over", "note": "abgesagt\nsiehe Seite", "status": "open", "created_at": "2026-12-31T10", "event": {"title": "Fest", "start_date": "2027-01-02"}},
+        {"reason": "over", "note": "abgesagt\n\x1b[2J\u202esiehe Seite", "status": "open", "created_at": "2026-12-31T10", "event": {"title": "Fest", "start_date": "2027-01-02"}},
         {"reason": "date", "status": "done", "created_at": "2026-12-30T10"}])
     lines = reports_report(db)
-    assert lines[0].endswith("1 offen") and len(lines) == 2
-    assert "findet nicht statt: Fest" in lines[1] and "abgesagt siehe Seite" in lines[1]
+    assert "1 offen" in lines[0] and len(lines) == 2
+    assert "findet nicht statt: Fest" in lines[1] and lines[1].isprintable() and "siehe Seite" in lines[1]
+
+
+def test_one_event_cannot_fill_the_database(app_module, client, run, event):
+    run(app_module.db.reports.insert_many([{"event_id": "e1", "status": "open"} for _ in range(10)]))
+    assert _send(client, run).status_code == 201
+    assert run(app_module.db.reports.count_documents({})) == 10

@@ -285,6 +285,8 @@ class EventUpdate(BaseModel):
 
 class EventResponse(EventBase):
     id: str
+    # The language of the whole description, or None where it is not clear.
+    text_lang: Optional[str] = None
     created_at: str
     updated_at: str
     created_by: Optional[str] = None
@@ -337,13 +339,12 @@ class EventSummary(BaseModel):
     price_adult: Optional[float] = None
     price_child: Optional[float] = None
     price_free: bool = False
+    # The language of the whole description, or None where it is not clear.
+    text_lang: Optional[str] = None
     price_source: str = "unknown"
     # "event" when the page stated an age, "source" when only the feed's
     # default applied, "unknown" when nobody said. The app shows a note for
     # the last one instead of printing 0–99 as if it were a fact.
-    # The language of the whole description, or None where it is not clear.
-    text_lang: Optional[str] = None
-    text_lang: Optional[str] = None
     age_source: str = "unknown"
     # How much of the address we actually resolved — "address", "street",
     # "locality", "commune".
@@ -459,6 +460,13 @@ def _summaries(docs: List[Dict[str, Any]]) -> List[EventSummary]:
 TokenResponse.model_rebuild()
 
 
+def _spoken(doc: Dict[str, Any]) -> Optional[str]:
+    """The language of the description. None where it was written in several:
+    then everybody reads their own."""
+    texts = {v for v in (doc.get("description") or {}).values() if v}
+    return written_in(texts.pop()) if len(texts) == 1 else None
+
+
 def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
     doc = only_known(doc)
     return EventResponse(
@@ -485,7 +493,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         price_child=doc.get("price_child"),
         price_free=bool(doc.get("price_free", False)),
         price_source=doc.get("price_source", "unknown"),
-        text_lang=written_in((doc.get("description") or {}).get("de")),
+        text_lang=_spoken(doc),
         age_source=doc.get("age_source", "unknown"),
         price_label=doc["price_label"],
         accessibility=doc["accessibility"],
@@ -1355,7 +1363,7 @@ async def list_events(
     ).to_list(length=limit)
     place = {event_id: i for i, event_id in enumerate(wanted)}
     # Judged by the whole text, which the list itself does not carry.
-    spoken = {doc["id"]: written_in((doc.get("description") or {}).get("de")) for doc in matches if doc["id"] in place}
+    spoken = {doc["id"]: _spoken(doc) for doc in matches if doc["id"] in place}
     for doc in docs:
         doc["text_lang"] = spoken.get(doc["id"])
     return _summaries(sorted(docs, key=lambda doc: place[doc["id"]]))
@@ -1578,18 +1586,23 @@ async def submit_report(request: Request, body: ReportCreate = Body(...)):
     event = await db.events.find_one({"id": body.event_id, "published": True}, {"_id": 0, "title": 1, "start_date": 1, "external_id": 1})
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
+    # Enough people have said so, or somebody is playing: thanked, not kept.
+    if (await db.reports.count_documents({"event_id": body.event_id, "status": "open"}) >= 10
+            or await db.reports.count_documents({"status": "open"}) >= 500):
+        return {"status": "open"}
     await db.reports.insert_one({
         "id": str(uuid.uuid4()), "event_id": body.event_id, "reason": body.reason, "note": body.note.strip(), "lang": body.lang,
         # As it stood when somebody wondered; by the time it is read it may be corrected.
         "event": {"title": (event.get("title") or {}).get("de", ""), "start_date": event.get("start_date"), "page": event.get("external_id")},
-        "status": "open", "created_at": datetime.now(timezone.utc).isoformat(),
+        # The day only. To the second it could be laid beside the count of views.
+        "status": "open", "created_at": datetime.now(timezone.utc).date().isoformat(),
     })
     return {"status": "open"}
 
 
 @app.get("/api/admin/reports")
 async def admin_list_reports(_: Dict[str, Any] = Depends(require_admin)):
-    return await db.reports.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
+    return await db.reports.find({"status": "open"}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
 
 
 class ReportUpdate(BaseModel):

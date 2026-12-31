@@ -184,7 +184,7 @@ export const PT: Record<string, string> = {
   reportChildren: "Não é para crianças",
   reportOther: "Outra coisa",
   reportNote: "Se quiser: qual é a informação certa?",
-  reportPrivate: "Guardamos apenas esta mensagem, sem nome nem morada. Por favor, não escreva nada pessoal.",
+  reportPrivate: "Guardamos esta mensagem com o evento e o dia, sem nome nem morada. Por favor, não escreva nada pessoal.",
   reportSend: "Enviar",
   reportThanks: "Obrigado! Vamos verificar.",
   reportFailed: "Não funcionou. Tente novamente, por favor.",
