@@ -13,6 +13,7 @@ import hashlib
 import logging
 import os
 import re
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -21,7 +22,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import bcrypt
-import httpx
 import jwt
 import stripe
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -40,7 +40,7 @@ from fastapi import (
 from fastapi.security import OAuth2PasswordBearer
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field, ValidationError, field_validator
-from pymongo.errors import OperationFailure
+from pymongo.errors import DuplicateKeyError, OperationFailure
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -51,6 +51,7 @@ from starlette.middleware.gzip import GZipMiddleware
 
 from event_ics import event_ics
 from duplicates import FIELDS as DUPLICATE_FIELDS, without_duplicates
+import google_login
 from geo import MAX_RADIUS_KM, bounding_box, near_query, within_radius
 from importer_run import (
     acquire_lease,
@@ -715,6 +716,8 @@ async def lifespan(_: FastAPI):
     await db.places.create_index([("bbox_south", 1), ("bbox_north", 1)], sparse=True)
     await db.places.create_index([("bbox_west", 1), ("bbox_east", 1)], sparse=True)
     await db.places.create_index("family_score")
+    # A sign-in on its way: ten minutes at most, then the database drops it.
+    await _ensure_index(db.google_logins, "expires_at", expireAfterSeconds=0, name="google_logins_ttl")
     # Google Auth session storage
     await db.user_sessions.create_index("session_token", unique=True)
     await db.user_sessions.create_index("user_id")
@@ -975,17 +978,21 @@ async def me(current: Dict[str, Any] = Depends(get_current_user)):
 
 
 # ---------------------------------------------------------------------------
-# Google Auth (Emergent-managed) — exchange session_id → session_token.
+# Signing in with Google. How it goes is told in google_login.py.
 # ---------------------------------------------------------------------------
+class GoogleStartRequest(BaseModel):
+    return_to: str = Field(max_length=300)
+
+
 class GoogleSessionRequest(BaseModel):
-    session_id: str
+    session_id: str = Field(min_length=1, max_length=200)
+    key: str = Field(min_length=1, max_length=200)
 
 
 class GoogleAuthUser(BaseModel):
     id: str
     email: str
     name: Optional[str] = None
-    picture: Optional[str] = None
     role: str = "user"
 
 
@@ -994,113 +1001,110 @@ class GoogleSessionResponse(BaseModel):
     user: GoogleAuthUser
 
 
-# Google sign-in goes through Emergent's session service. This used to be read
-# as os.environ[...] at import time, so a deployment that had not set it — or
-# does not offer Google sign-in at all — died on start-up with a bare
-# KeyError naming a variable documented nowhere. Everything else in the app
-# works without it, so it is optional now and only the one endpoint below
-# refuses, with a message that says what is missing.
-EMERGENT_SESSION_URL = os.environ.get("EMERGENT_SESSION_URL", "")
+# Optional: everything else in the app works without them, so the server starts
+# and only the sign-in refuses, saying what is missing.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+# Exactly as entered at Google, letter by letter.
+GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip() or "http://localhost:8001/api/auth/google/callback"
+
+
+def _in_minutes(minutes: int) -> datetime:
+    return datetime.now(timezone.utc) + timedelta(minutes=minutes)
+
+
+@app.post("/api/auth/google/start")
+@limiter.limit("10/minute")
+async def google_start(request: Request, body: GoogleStartRequest = Body(...)):
+    missing = [name for name, value in (("GOOGLE_CLIENT_ID", GOOGLE_CLIENT_ID), ("GOOGLE_CLIENT_SECRET", GOOGLE_CLIENT_SECRET)) if not value]
+    if missing:
+        # 503, not 500: configured out, not broken.
+        raise HTTPException(status_code=503, detail=f"Google sign-in is not configured on this server ({', '.join(missing)} unset).")
+    if not google_login.may_return_to(body.return_to, [FRONTEND_URL, *CORS_ORIGINS]):
+        raise HTTPException(status_code=400, detail="This address is not part of the app")
+    state, nonce, verifier, key = (secrets.token_urlsafe(32) for _ in range(4))
+    await db.google_logins.insert_one({
+        "_id": google_login.hashed(state), "step": "asked", "return_to": body.return_to, "nonce": nonce,
+        "verifier": verifier, "key": google_login.hashed(key), "expires_at": _in_minutes(10),
+    })
+    return {"url": google_login.authorize_url(GOOGLE_CLIENT_ID, GOOGLE_REDIRECT_URI, state, nonce, verifier), "key": key}
+
+
+@app.get("/api/auth/google/callback", include_in_schema=False)
+@limiter.limit("20/minute")
+async def google_callback(request: Request, state: str = "", code: str = "", error: str = ""):
+    """Where Google sends the reader. Never shows a page unless it does not know where to go."""
+    asked = await db.google_logins.find_one_and_delete(
+        {"_id": google_login.hashed(state), "step": "asked", "expires_at": {"$gt": datetime.now(timezone.utc)}})
+    if not asked:
+        return Response("Wat Elo?\n\nDës Umeldung ass ofgelaf. Probéier et w.e.g. an der App nach eng Kéier.\n"
+                        "Diese Anmeldung ist abgelaufen. Bitte versuche es in der App noch einmal.\n"
+                        "Cette connexion a expiré. Veuillez réessayer dans l'application.\n",
+                        status_code=400, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+    def back(name: str, value: str) -> Response:
+        return Response(status_code=303, headers={
+            "Location": google_login.with_answer(asked["return_to"], name, value),
+            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+    if error == "access_denied":
+        return back("login_error", "cancelled")
+    try:
+        if not code:
+            raise google_login.LoginRefused("no code")
+        who = await google_login.fetch_identity(
+            code, asked["verifier"], asked["nonce"],
+            client_id=GOOGLE_CLIENT_ID, client_secret=GOOGLE_CLIENT_SECRET, redirect_uri=GOOGLE_REDIRECT_URI)
+    except google_login.LoginRefused as exc:
+        logger.warning("Google sign-in refused: %s", exc)
+        return back("login_error", "failed")
+    session_id = secrets.token_urlsafe(32)
+    await db.google_logins.insert_one({
+        "_id": google_login.hashed(session_id), "step": "answered", "key": asked["key"],
+        "sub": who.sub, "email": who.email, "name": who.name, "expires_at": _in_minutes(3),
+    })
+    return back("session_id", session_id)
+
+
+async def _google_user(sub: str, email: str, name: str) -> Dict[str, Any]:
+    """The reader's row, made on the first visit. Google's number for the account
+    is what identifies it; an address can change hands."""
+    now = datetime.now(timezone.utc).isoformat()
+    user = await db.users.find_one({"google_sub": sub}, {"_id": 0})
+    if not user:
+        user = await db.users.find_one({"email": email}, {"_id": 0})
+        if user and user.get("google_sub"):
+            raise HTTPException(status_code=409, detail="This address belongs to another account")
+    # The editors' account has a password and only that door.
+    if (user or {}).get("role") == "admin" or email == (ADMIN_EMAIL or "").lower():
+        raise HTTPException(status_code=403, detail="The admin account signs in with its password")
+    if user:
+        await db.users.update_one({"id": user["id"]}, {"$set": {"google_sub": sub, "name": name, "last_login_at": now}, "$unset": {"picture": ""}})
+        return {**user, "name": name}
+    user = {"id": f"user_{uuid.uuid4().hex[:12]}", "email": email, "name": name, "provider": "google", "google_sub": sub,
+            "role": "user", "hashed_password": "", "created_at": now, "last_login_at": now}
+    try:
+        await db.users.insert_one({**user})
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="Please try again")
+    return user
 
 
 @app.post("/api/auth/session", response_model=GoogleSessionResponse)
-async def exchange_google_session(payload: GoogleSessionRequest):
-    """Redeem a one-time Emergent session_id (returned by the OAuth redirect)
-    for a 7-day session_token this backend controls.
-
-    - Never accepts a session_token — only a fresh session_id.
-    - Upserts the user by email (reuse existing user_id if present).
-    - Stores the session in `user_sessions` with a TTL index.
-    """
-    if not EMERGENT_SESSION_URL:
-        # 503, not 500: the service is configured out, not broken.
-        raise HTTPException(
-            status_code=503,
-            detail="Google sign-in is not configured on this server "
-                   "(EMERGENT_SESSION_URL is unset).",
-        )
-
-    if not payload.session_id.strip():
-        raise HTTPException(status_code=400, detail="session_id is required")
-
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        try:
-            resp = await client.get(
-                EMERGENT_SESSION_URL,
-                headers={"X-Session-ID": payload.session_id.strip()},
-            )
-        except httpx.HTTPError as exc:
-            logger.warning("Emergent session-data fetch failed: %s", exc)
-            raise HTTPException(status_code=401, detail="Session verification failed")
-
-    if resp.status_code != 200:
-        logger.info("Emergent session-data returned %s", resp.status_code)
+@limiter.limit("10/minute")
+async def exchange_google_session(request: Request, body: GoogleSessionRequest = Body(...)):
+    """Redeem the one-time code, together with the key of the app that began."""
+    answered = await db.google_logins.find_one_and_delete({
+        "_id": google_login.hashed(body.session_id.strip()), "step": "answered",
+        "key": google_login.hashed(body.key), "expires_at": {"$gt": datetime.now(timezone.utc)}})
+    if not answered:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
-
-    data = resp.json()
-    email = (data.get("email") or "").strip().lower()
-    session_token = data.get("session_token")
-    name = data.get("name") or ""
-    picture = data.get("picture") or ""
-
-    if not email or not session_token:
-        raise HTTPException(status_code=401, detail="Malformed session data")
-
+    user = await _google_user(answered["sub"], answered["email"], answered["name"])
     now = datetime.now(timezone.utc)
-    expires_at = now + timedelta(days=7)
-
-    # Upsert user by email — reuse existing user_id when known.
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
-    if existing:
-        user_id = existing["id"]
-        role = existing.get("role", "user")
-        # Update name/picture if changed
-        await db.users.update_one(
-            {"id": user_id},
-            {"$set": {"name": name or existing.get("name", ""),
-                       "picture": picture or existing.get("picture", ""),
-                       "provider": "google",
-                       "last_login_at": now.isoformat()}},
-        )
-    else:
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        role = "user"
-        await db.users.insert_one({
-            "id": user_id,
-            "email": email,
-            "name": name,
-            "picture": picture,
-            "provider": "google",
-            "role": role,
-            "hashed_password": "",           # Google users have no password
-            "created_at": now.isoformat(),
-            "last_login_at": now.isoformat(),
-        })
-
-    # Insert the session row (idempotent on session_token uniqueness).
-    await db.user_sessions.update_one(
-        {"session_token": session_token},
-        {
-            "$set": {
-                "session_token": session_token,
-                "user_id": user_id,
-                "created_at": now,
-                "expires_at": expires_at,
-            }
-        },
-        upsert=True,
-    )
-
-    return GoogleSessionResponse(
-        session_token=session_token,
-        user=GoogleAuthUser(
-            id=user_id,
-            email=email,
-            name=name or None,
-            picture=picture or None,
-            role=role,
-        ),
-    )
+    token = secrets.token_urlsafe(32)
+    await db.user_sessions.insert_one({"session_token": token, "user_id": user["id"], "created_at": now, "expires_at": now + timedelta(days=7)})
+    return GoogleSessionResponse(session_token=token, user=GoogleAuthUser(
+        id=user["id"], email=user["email"], name=user.get("name") or None, role=user.get("role", "user")))
 
 
 @app.post("/api/auth/logout", status_code=204)

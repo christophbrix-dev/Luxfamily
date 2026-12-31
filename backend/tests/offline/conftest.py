@@ -27,7 +27,8 @@ os.environ.setdefault("JWT_SECRET", "offline-test-secret-at-least-32-bytes-long"
 os.environ.setdefault("ADMIN_EMAIL", "offline-admin@example.com")
 os.environ.setdefault("ADMIN_PASSWORD", "offline-test-password")
 os.environ.setdefault("DISABLE_SCHEDULER", "1")
-os.environ.setdefault("EMERGENT_SESSION_URL", "https://example.invalid/session")
+os.environ.setdefault("GOOGLE_CLIENT_ID", "offline-client")
+os.environ.setdefault("GOOGLE_CLIENT_SECRET", "offline-google-secret")
 
 
 @pytest.fixture(autouse=True)

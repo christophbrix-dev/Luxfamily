@@ -116,7 +116,8 @@ Erwartet eine erreichbare MongoDB und eine `backend/.env`
 | `FRONTEND_URL` | für Sponsoring | Basis für Stripe-Rücksprungadressen |
 | `DISABLE_SCHEDULER` | nein | `1` schaltet den Importer-Cron ab |
 | `CORS_ORIGINS` | nein | Kommagetrennt. Ohne Wert ist **jede** Herkunft erlaubt |
-| `EMERGENT_SESSION_URL` | für Google-Login | ohne Wert antwortet `POST /api/auth/session` mit 503 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | für Google-Login | siehe `GOOGLE_ANMELDUNG.md`; ohne Werte antwortet `POST /api/auth/google/start` mit 503 |
+| `GOOGLE_REDIRECT_URI` | nein | Vorgabe `http://localhost:8001/api/auth/google/callback` |
 | `VIEW_IP_SALT` | nein | salzt den Hash der Besucher-IPs; einmal setzen, dann nie ändern |
 
 #### Admin-Passwort ändern

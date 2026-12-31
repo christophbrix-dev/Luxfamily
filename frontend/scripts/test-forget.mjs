@@ -29,6 +29,7 @@ const EXCUSED = {
   "lux.langPicked": "belongs to the language",
   "lux.admin.token": "the editors' sign-in, not the reader's",
   "lux.session.token": "cleared by googleLogout",
+  "lux.login.key": "lives for the minute at Google, in that tab",
 };
 
 const context = read("src/contexts/AppContext.tsx");
