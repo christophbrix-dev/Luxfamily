@@ -5,6 +5,7 @@ import mongomock
 import pytest
 
 from fix_wrong_entries import apply_plan, event_change, place_change
+from duplicates import without_duplicates
 from event_places import Venue
 from importers import _build_event_doc, _extract_open_graph_event, is_bare_holiday
 from price_hints import is_course_price, read_tariff
@@ -97,3 +98,33 @@ def test_the_day_an_article_was_written_is_not_the_day_it_happens(extra, day):
             '<meta property="article:published_time" content="2026-12-30T08:00:00">' + extra)
     found = _extract_open_graph_event(html, page_url="https://x.lu/actualites/late")
     assert (found or {}).get("startDate") == day
+
+
+def test_a_sauna_and_a_schools_pool_are_no_place_to_swim():
+    assert place_change({"kind": "swimming", "name": "Sentosa", "tags_raw": {"leisure": "sauna"}})["hidden"]
+    assert place_change({"kind": "swimming", "name": "Piscine scolaire Harlange", "tags_raw": {"leisure": "swimming_pool"}})["hidden"]
+    assert place_change({"kind": "swimming", "name": "Réidener Schwämm", "tags_raw": {"leisure": "swimming_pool"}}) is None
+
+
+def test_hours_their_own_page_contradicts():
+    assert place_change({"id": "osm:node/6321752112", "kind": "playground"}) == {"opening_hours": "Tu-Th 13:00-18:00; Sa-Su 10:00-18:00"}
+    assert place_change({"id": "osm:way/460959054", "kind": "swimming", "name": "Piko"}) == {"opening_hours": ""}
+
+
+def test_the_canton_is_the_towns_and_one_hour_is_a_beginning():
+    doc = {"title": {"de": "Kurs"}, "town": "Heffingen", "canton": "Echternach", "time": "20:00 - 20:00"}
+    assert event_change(doc) == {"canton": "Mersch", "time": "20:00"}
+    assert event_change({"title": {"de": "Kurs"}, "town": "Kirchberg", "canton": "Luxembourg", "time": "20:00 - 22:00"}) is None
+    source = {"id": "g", "name": "Geo-Expo (Musée)", "canton_default": "Echternach", "category_default": ["Workshops"]}
+    made = _build_event_doc(source=source, external_id="x", title="Kurs", description="", start_date="2099-01-01", end_date=None,
+                            time_str="20:00 - 20:00", town="Heffingen", lat=49.7, lng=6.2)
+    assert (made["canton"], made["time"]) == ("Mersch", "20:00")
+
+
+def test_one_evening_two_communes_announce():
+    def row(i, town, **over):
+        return {"id": i, "title": {"de": "Sauna-Event: Carnaval"}, "start_date": "2027-02-26", "time": "18:00 - 23:00", "town": town,
+                "venue": "Réidener Schwämm", "source_id": i, "external_id": f"https://{town}.lu/e", **over}
+    assert len(without_duplicates([row("a", "ell"), row("b", "wal")])) == 1
+    assert len(without_duplicates([row("a", "ell"), row("b", "wal", venue="Kierch")])) == 2
+    assert len(without_duplicates([row("a", "ell", time=""), row("b", "wal", time="")])) == 2

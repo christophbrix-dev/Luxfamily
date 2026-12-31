@@ -175,6 +175,7 @@ export const PT: Record<string, string> = {
   pickSun: "Quando há sol",
   pickBaby: "Com bebé",
   babySource: "Fonte",
+  announcedBy: "Anunciado por",
   moreIdeas: "Mais ideias, mesmo quando chove",
   shutToday: "Fechado hoje",
   shutTomorrow: "Fechado amanhã",

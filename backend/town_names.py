@@ -83,6 +83,16 @@ _AMBIGUOUS = {
 }
 
 
+@lru_cache(maxsize=1)
+def _cantons() -> Dict[str, str]:
+    return {c["name"]: c["canton"] for c in json.loads(COMMUNES.read_text(encoding="utf-8"))} if COMMUNES.exists() else {}
+
+
+def canton_of(commune: Optional[str]) -> str:
+    """The canton of a commune by its display name, or ""."""
+    return _cantons().get(commune or "", "")
+
+
 def canonical_town(town: Optional[str], canton: Optional[str] = None) -> str:
     """The one spelling for this town, or the input unchanged.
 

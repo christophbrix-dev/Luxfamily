@@ -31,7 +31,7 @@ _PREFERRED = {"lb": 0, "de": 1, None: 1, "fr": 2, "en": 3}
 _SAYS_SOMETHING = 60
 
 # What the comparison reads, for the database projection.
-FIELDS = ("id", "title", "start_date", "end_date", "time", "town",
+FIELDS = ("id", "title", "start_date", "end_date", "time", "town", "venue",
           "source_id", "external_id", "image", "description", "page_gone_since")
 
 
@@ -69,6 +69,11 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """Both rows start on the same day; the caller has seen to that."""
     if a.get("time") and b.get("time") and a["time"] != b["time"]:
         return False
+    # Two communes announce the same evening at the pool of a third. The hour and
+    # the house have to be stated on both: four villages burn a "Buerg" that night.
+    if (a.get("time") and a.get("venue") and _text(a.get("venue")) == _text(b.get("venue"))
+            and _text(a.get("title")) == _text(b.get("title")) and a.get("time") == b.get("time")):
+        return True
     page_a, page_b = _page(a), _page(b)
     if page_a[0] and page_a[:2] == page_b[:2]:
         # The same page twice — unless it is a listing whose events share it.

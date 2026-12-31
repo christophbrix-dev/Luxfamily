@@ -439,4 +439,13 @@ NAME_KEYS = [
 ]
 
 
+# Hours in OpenStreetMap that the place's own page contradicts, read on 30 and
+# 31 December 2026. All In and PiKo change theirs with the school holidays: no
+# hours are better than the wrong ones, and the app then says to check.
+HOURS_FROM_THEIR_OWN_PAGE = {
+    "osm:node/6321752112": "Tu-Th 13:00-18:00; Sa-Su 10:00-18:00",   # MIGO
+    "osm:node/11093058027": "",                                     # All In
+    "osm:way/460959054": "",                                        # PiKo
+}
+
 CATEGORY_ORDER = list(CATEGORIES.keys())

@@ -58,6 +58,12 @@ def visible_time(html: str) -> Optional[str]:
     return "" if shown == _NOBODY_SET_IT else shown
 
 
+def one_time(shown: str) -> str:
+    """"20:00 - 20:00" is a beginning and no end."""
+    begins, _, ends = (shown or "").partition(" - ")
+    return begins if begins == ends else shown
+
+
 def time_in_title(title: str, start_date: str) -> str:
     """The time written behind the date in a title, when it is this date.
 

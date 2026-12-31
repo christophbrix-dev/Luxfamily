@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 
 import { optionLabel } from "../src/i18n/optionLabels.ts";
-import { dateRange, originalPage, priceNote } from "../src/utils/eventFacts.ts";
+import { announcedBy, dateRange, originalPage, priceNote } from "../src/utils/eventFacts.ts";
 import { ageLabel } from "../src/utils/toPlace.ts";
 
 let failures = 0;
@@ -36,6 +36,9 @@ const same = (v) => ({ en: v, de: v, fr: v });
 check("free", priceNote({ price_free: true, price_adult: 0 }), { kind: "free" });
 check("an amount", priceNote({ price_adult: 14, price_label: same("14.00 €") }), { kind: "amount", text: "14.00 €" });
 check("a whole course", priceNote({ price_adult: 135, price_source: "course" }), { kind: "course", text: "135.00 €" });
+check("who announces it, only where no house is named", [announcedBy({ source_name: "Mudam Luxembourg — Sitemap" }),
+  announcedBy({ source_name: "Casino Luxembourg (Contemporary Art) — Sitemap" }), announcedBy({ venue: "Cube 521", source_name: "Clervaux (Gemeng) — Agenda" }), announcedBy({})],
+["Mudam Luxembourg", "Casino Luxembourg", null, null]);
 check("nobody said", priceNote({ price_adult: null, price_label: same("Price not stated") }), { kind: "unknown" });
 check("a bare zero is not free", priceNote({ price_adult: 0 }), { kind: "unknown" });
 const byHand = { en: "Donation", de: "Spende", fr: "Don" };

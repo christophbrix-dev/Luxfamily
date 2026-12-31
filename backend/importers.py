@@ -41,10 +41,10 @@ from agenda_pages import agenda_links, read_agenda_page, split_place, worth_read
 from categorise import categorise
 from age_hints import read_age
 from event_places import Venue, declared_venue
-from event_times import declared_times, time_in_title, uses_mec, visible_time
+from event_times import declared_times, one_time, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
 from price_hints import read_tariff
-from town_names import COMMUNES, canonical_town
+from town_names import COMMUNES, canonical_town, canton_of
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
 from page_times import time_on_page
@@ -693,6 +693,7 @@ def _build_event_doc(
     age = read_age(title, description)
     price = read_tariff(tariff, title, description)
 
+    town = canonical_town(town or source.get("town_default") or "Luxembourg", source.get("canton_default"))
     now = _now_iso()
     return {
         "id": str(uuid.uuid4()),
@@ -700,7 +701,8 @@ def _build_event_doc(
         "short": _default_localized(description[:120]),
         "description": _default_localized(description),
         "type": "Event",
-        "canton": source.get("canton_default") or "Luxembourg",
+        # The town's own first: a nature park's courses are held in five cantons.
+        "canton": canton_of(town) or source.get("canton_default") or "Luxembourg",
         # The hall and its street, as the source writes them. The town stays
         # the commune: that is what the filters and the lists sort by.
         "venue": venue.name,
@@ -709,10 +711,7 @@ def _build_event_doc(
         # "Esch" is Esch-sur-Alzette or Esch-sur-Sûre, and only the canton
         # says which. Without it the name is left as written rather than
         # guessed at.
-        "town": canonical_town(
-            town or source.get("town_default") or "Luxembourg",
-            source.get("canton_default"),
-        ),
+        "town": town,
         # The source default is a starting point, not an answer: 52 commune
         # feeds all say "Culture, Festivals", which made "Festivals" match
         # nearly every event and the filter useless. An event's own text
@@ -748,7 +747,7 @@ def _build_event_doc(
         ),
         "start_date": start_date,
         "end_date": end_date,
-        "time": time_str or time_in_title(title, start_date),
+        "time": one_time(time_str) or time_in_title(title, start_date),
         "price_adult": price.adult,
         "price_child": price.adult if price.is_free else None,
         "price_free": price.is_free,

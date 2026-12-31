@@ -41,6 +41,7 @@ from db_config import mongo_settings
 from osm_taxonomy import (
     CATEGORIES,
     CATEGORY_ORDER,
+    HOURS_FROM_THEIR_OWN_PAGE,
     NAME_KEYS,
     SCORE_RULES,
 )
@@ -485,7 +486,7 @@ class _POIHandler(osmium.SimpleHandler):
             "tags_raw": tags,
             "website_url": tags.get("website") or tags.get("contact:website") or "",
             "phone": tags.get("phone") or tags.get("contact:phone") or "",
-            "opening_hours": tags.get("opening_hours") or "",
+            "opening_hours": HOURS_FROM_THEIR_OWN_PAGE.get(stable_id, tags.get("opening_hours") or ""),
             "wheelchair": tags.get("wheelchair") in {"yes", "designated"},
             # Either the place has toilets, or the place is one.  The second
             # test used to look for a key "amenity:toilets", which OSM has no

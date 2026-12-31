@@ -23,7 +23,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from importers import is_bare_holiday
+from event_times import one_time
+from osm_taxonomy import HOURS_FROM_THEIR_OWN_PAGE
 from price_hints import is_course_price
+from town_names import canton_of
 
 PLAN = Path(__file__).with_name("fix_wrong_entries.plan.json")
 PLAN_MAX_AGE_SECONDS = 24 * 3600
@@ -50,13 +53,30 @@ def event_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     stated = re.search(r".*\bTarif: (.*)$", str((doc.get("description") or {}).get("de") or ""), re.S)
     if stated and doc.get("price_source") == "event" and is_course_price(stated.group(1), doc.get("price_adult")):
         return {"price_source": "course"}
-    return TOWNS.get(str(doc.get("external_id") or ""))
+    known = TOWNS.get(str(doc.get("external_id") or ""))
+    if known:
+        return known
+    new: Dict[str, Any] = {}
+    canton = canton_of(doc.get("town"))
+    if canton and canton != doc.get("canton"):
+        new["canton"] = canton
+    if doc.get("time") and one_time(doc["time"]) != doc["time"]:
+        new["time"] = one_time(doc["time"])
+    return new or None
 
 
 def place_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     tags = doc.get("tags_raw") or {}
     if tags.get("amenity") == "animal_boarding" and tags.get("shop") != "farm" and tags.get("tourism") != "farm":
         return {"hidden": True, "hidden_reason": "boards animals, nothing to visit"}
+    if doc.get("kind") == "swimming":
+        # "Sentosa Spa Privatif" is a sauna for couples, "Piscine scolaire" a school's.
+        if tags.get("leisure") == "sauna":
+            return {"hidden": True, "hidden_reason": "a sauna, not a pool"}
+        if re.search(r"piscine scolaire|schoulschw[äa]mm", str(doc.get("name") or ""), re.I):
+            return {"hidden": True, "hidden_reason": "a school's own pool"}
+    if doc.get("id") in HOURS_FROM_THEIR_OWN_PAGE:
+        return {"opening_hours": HOURS_FROM_THEIR_OWN_PAGE[doc["id"]]}
     return None
 
 
@@ -94,7 +114,8 @@ def main() -> int:
     plan = []
     for collection, query, change in (
         ("events", {"published": True, "$or": [{"start_date": {"$gte": today}}, {"end_date": {"$gte": today}}]}, event_change),
-        ("places", {"kind": "farm", "hidden": {"$ne": True}}, place_change),
+        ("places", {"$or": [{"kind": {"$in": ["farm", "swimming"]}}, {"id": {"$in": list(HOURS_FROM_THEIR_OWN_PAGE)}}],
+                    "hidden": {"$ne": True}}, place_change),
     ):
         for doc in db[collection].find(query):
             new = change(doc)
