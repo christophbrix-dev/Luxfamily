@@ -1,4 +1,4 @@
-# Google Auth (Emergent-managed) + unified get_current_user tests
+# Google Auth + unified get_current_user tests
 # Covers /api/auth/session, /api/auth/me (both auth types), /api/auth/logout,
 # and MongoDB indexes on user_sessions.
 import os
@@ -21,21 +21,20 @@ class TestGoogleSessionEndpoint:
     def test_invalid_session_id_returns_401(self, api_client):
         r = api_client.post(
             f"{BASE_URL}/api/auth/session",
-            json={"session_id": "totally_invalid"},
+            json={"session_id": "totally_invalid", "key": "x"},
             timeout=20,
         )
         assert r.status_code == 401, r.text
         body = r.json()
         assert body.get("detail") == "Invalid or expired session", body
 
-    def test_empty_session_id_returns_400(self, api_client):
+    def test_empty_session_id_returns_422(self, api_client):
         r = api_client.post(
             f"{BASE_URL}/api/auth/session",
-            json={"session_id": ""},
+            json={"session_id": "", "key": "x"},
             timeout=15,
         )
-        assert r.status_code == 400, r.text
-        assert r.json().get("detail") == "session_id is required"
+        assert r.status_code == 422, r.text
 
     def test_missing_session_id_field_returns_422(self, api_client):
         r = api_client.post(
@@ -45,14 +44,14 @@ class TestGoogleSessionEndpoint:
         )
         assert r.status_code == 422, r.text
 
-    def test_whitespace_only_session_id_returns_400(self, api_client):
+    def test_whitespace_only_session_id_returns_401(self, api_client):
         # Confirms strip() path in server.py catches whitespace payloads.
         r = api_client.post(
             f"{BASE_URL}/api/auth/session",
-            json={"session_id": "   "},
+            json={"session_id": "   ", "key": "x"},
             timeout=15,
         )
-        assert r.status_code == 400, r.text
+        assert r.status_code == 401, r.text
 
 
 # ---------------------------------------------------------------------------
@@ -161,7 +160,7 @@ class TestUserSessionsIndexes:
 class TestGoogleSessionTokenPath:
     """Insert a fake session_token + user directly into Mongo, then hit /auth/me
     with it as a Bearer to prove the session_token branch of get_current_user works.
-    This does NOT invoke the Emergent OAuth roundtrip."""
+    This does NOT ask Google; the whole way is in offline/test_google_login.py."""
 
     TEST_TOKEN = f"TEST_sess_{uuid.uuid4().hex}"
     TEST_USER_ID = f"TEST_user_{uuid.uuid4().hex[:12]}"

@@ -1,17 +1,15 @@
 /**
- * Emergent-managed Google Auth for our Expo + FastAPI app.
+ * Signing in with Google. Our server talks to Google, nobody else does
+ * (backend/google_login.py).
  *
- * Flow:
- *   1. `startGoogleLogin()` navigates to auth.emergentagent.com. On web this
- *      is a full-page navigation; on mobile we use `openAuthSessionAsync`
- *      which pops the platform's OS-provided in-app browser.
- *   2. Emergent redirects back to `redirect_url` with a one-time
- *      `session_id` (in the URL hash on web, in the query string on native).
- *   3. `finalizeGoogleLogin(sessionId)` POSTs it to our backend at
- *      `/api/auth/session`. The backend exchanges it with Emergent for a
- *      7-day session_token and returns { session_token, user }.
- *   4. We persist the token: `expo-secure-store` on native, `localStorage`
- *      on web (never AsyncStorage — unencrypted).
+ *   1. `startGoogleLogin()` asks our server to begin and opens Google's page:
+ *      on the web in this tab, on a phone in the system's own browser.
+ *   2. Google returns to our server, and that to the app, with a one-time
+ *      `session_id`: behind the # on the web, in the query on a phone.
+ *   3. `finalizeGoogleLogin()` redeems it, together with the key from step 1.
+ *      Without the key it is worth nothing to whoever else gets hold of it.
+ *   4. The session token goes into `expo-secure-store`, or `localStorage` on
+ *      the web (never AsyncStorage, which is not encrypted).
  *
  * Everything below is safe to import on web AND native.
  */
@@ -23,7 +21,9 @@ import * as WebBrowser from "expo-web-browser";
 const RAW = process.env.EXPO_PUBLIC_BACKEND_URL ?? "";
 const BASE = RAW.replace(/\/$/, "");
 export const SESSION_TOKEN_KEY = "lux.session.token";
-const AUTH_ORIGIN = "https://auth.emergentagent.com/";
+// Only for the minute at Google, and only in this tab.
+const LOGIN_KEY = "lux.login.key";
+let loginKey = "";
 
 // Required by expo-web-browser on native so returning to the app after
 // authentication completes cleanly.
@@ -80,7 +80,6 @@ export type GoogleAuthUser = {
   id: string;
   email: string;
   name?: string | null;
-  picture?: string | null;
   role: string;
 };
 
@@ -93,7 +92,7 @@ async function exchangeSessionId(sessionId: string): Promise<ExchangeResponse> {
   const res = await fetch(`${BASE}/api/auth/session`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: sessionId }),
+    body: JSON.stringify({ session_id: sessionId, key: takeLoginKey() }),
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
@@ -132,8 +131,38 @@ function buildRedirectUrl(): string {
   return Linking.createURL("");
 }
 
-function buildAuthUrl(redirectUrl: string): string {
-  return `${AUTH_ORIGIN}?redirect=${encodeURIComponent(redirectUrl)}`;
+function keepLoginKey(key: string): void {
+  loginKey = key;
+  if (Platform.OS !== "web") return;
+  try {
+    window.sessionStorage.setItem(LOGIN_KEY, key);
+  } catch {}
+}
+
+function takeLoginKey(): string {
+  let key = loginKey;
+  loginKey = "";
+  if (Platform.OS === "web") {
+    try {
+      key = window.sessionStorage.getItem(LOGIN_KEY) ?? key;
+      window.sessionStorage.removeItem(LOGIN_KEY);
+    } catch {}
+  }
+  return key;
+}
+
+/** Google's page for this sign-in. Throws when our server cannot be asked or has no Google. */
+async function askToBegin(redirectUrl: string): Promise<string> {
+  const res = await fetch(`${BASE}/api/auth/google/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ return_to: redirectUrl }),
+  });
+  if (!res.ok) throw new Error(`Google sign-in could not begin: HTTP ${res.status}`);
+  const { url, key } = (await res.json()) as { url: string; key: string };
+  if (!url.startsWith("https://accounts.google.com/")) throw new Error("Not Google's address");
+  keepLoginKey(key);
+  return url;
 }
 
 /**
@@ -145,8 +174,9 @@ function buildAuthUrl(redirectUrl: string): string {
  * follow-up code.
  */
 export async function startGoogleLogin(): Promise<{ sessionId: string | null }> {
+  webFailed = false;
   const redirectUrl = buildRedirectUrl();
-  const authUrl = buildAuthUrl(redirectUrl);
+  const authUrl = await askToBegin(redirectUrl);
 
   if (Platform.OS === "web") {
     // Full-page navigation. Never openAuthSessionAsync on web — cross-origin
@@ -169,8 +199,8 @@ export async function startGoogleLogin(): Promise<{ sessionId: string | null }> 
     const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
     const url =
       (result.type === "success" && result.url) ||
-      capturedUrl ||
-      (await Linking.getInitialURL());
+      capturedUrl;
+    if (loginError(url ?? "") === "failed") throw new Error("Google sign-in failed");
     return { sessionId: extractSessionId(url ?? "") };
   } finally {
     sub.remove();
@@ -182,32 +212,42 @@ export async function startGoogleLogin(): Promise<{ sessionId: string | null }> 
 // -----------------------------------------------------------------------------
 export function extractSessionId(rawUrl: string): string | null {
   if (!rawUrl) return null;
-  // Emergent returns session_id in the hash fragment OR the query string.
+  // In the hash on the web, in the query on a phone.
   // Regex over the whole URL matches both cases.
   const m = rawUrl.match(/[?#&]session_id=([^&#]+)/);
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+/** "failed", "cancelled" by the reader, or null. */
+export function loginError(rawUrl: string): string | null {
+  return /[?#&]login_error=([a-z]+)/.exec(rawUrl)?.[1] ?? null;
+}
+
+// On the web the answer arrives with a fresh page, and the button that was
+// pressed is gone. The sign-in screen asks here whether to say something.
+let webFailed = false;
+export const noteWebLoginFailed = (failed = true): void => { webFailed = failed; };
+export const webLoginFailed = (): boolean => webFailed;
+
 /**
  * Called on app cold-start (web only) to check whether we just came back
- * from Emergent's redirect. Returns the session_id if present; the caller
+ * from Google. Returns the session_id if present; the caller
  * should exchange it and then clean the URL.
  */
 export function readWebCallbackSessionId(): string | null {
   if (Platform.OS !== "web" || typeof window === "undefined") return null;
-  const fromHash = extractSessionId(window.location.hash);
-  const fromQuery = extractSessionId(window.location.search);
-  return fromHash ?? fromQuery;
+  if (loginError(window.location.hash) === "failed") noteWebLoginFailed();
+  // Only behind the #. A ?session_id= is a payment coming back from Stripe.
+  return extractSessionId(window.location.hash);
 }
 
 export function cleanWebCallbackUrl(): void {
   if (Platform.OS !== "web" || typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  url.searchParams.delete("session_id");
   // Preserve any existing hash content that isn't the session_id.
   if (url.hash) {
     const cleanedHash = url.hash
-      .replace(/[#&]?session_id=[^&]*/, "")
+      .replace(/[#&]?(?:session_id|login_error)=[^&]*/g, "")
       .replace(/^#&/, "#")
       .replace(/^#$/, "");
     url.hash = cleanedHash;

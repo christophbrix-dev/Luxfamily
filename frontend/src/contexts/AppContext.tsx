@@ -19,6 +19,7 @@ import {
   cleanWebCallbackUrl,
   finalizeGoogleLogin,
   sessionStorage as googleSession,
+  noteWebLoginFailed,
   startGoogleLogin,
 } from "@/src/utils/googleAuth";
 
@@ -155,7 +156,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setHasOnboarded(storedOnboarded === "1");
 
       // Google Auth bootstrap:
-      // 1. If we just landed back from Emergent redirect (web), exchange the
+      // 1. If we just came back from Google (web), exchange the
       //    session_id before doing anything else — it's one-time.
       const callbackSessionId = readWebCallbackSessionId();
       if (callbackSessionId) {
@@ -171,11 +172,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             storage.setItem(USER_KEY, JSON.stringify(gUser));
           }
         } catch (e) {
-          // Silent fail — user sees the login screen and can retry.
+          // The sign-in screen says so, and it can be tried again.
+          noteWebLoginFailed();
           console.warn("Google session exchange failed:", e);
         } finally {
           cleanWebCallbackUrl();
         }
+      } else {
+        cleanWebCallbackUrl();
       }
 
       // 2. Restore session from stored token (if any).
@@ -249,7 +253,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const signOutUser = useCallback(() => {
     setUser(null);
     storage.removeItem(USER_KEY);
-    // Also clear the Emergent Google session (idempotent).
+    // The Google session as well (idempotent).
     googleLogout().catch(() => {});
   }, []);
 

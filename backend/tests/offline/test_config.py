@@ -57,14 +57,14 @@ class TestOptionalGoogleSignIn:
         assert app_module.app is not None
 
     def test_the_endpoint_says_what_is_missing(self, app_module, client, run, monkeypatch):
-        monkeypatch.setattr(app_module, "EMERGENT_SESSION_URL", "")
+        monkeypatch.setattr(app_module, "GOOGLE_CLIENT_ID", "")
 
         async def call():
             async with client as c:
-                return await c.post("/api/auth/session", json={"session_id": "abc"})
+                return await c.post("/api/auth/google/start", json={"return_to": "frontend://"})
 
         res = run(call())
         assert res.status_code == 503
         # The message has to name the variable — "something went wrong" costs
         # whoever is deploying this an hour.
-        assert "EMERGENT_SESSION_URL" in res.json()["detail"]
+        assert "GOOGLE_CLIENT_ID" in res.json()["detail"]
