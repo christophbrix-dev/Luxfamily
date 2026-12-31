@@ -90,7 +90,8 @@ def _cantons() -> Dict[str, str]:
 
 def canton_of(commune: Optional[str]) -> str:
     """The canton of a commune by its display name, or ""."""
-    return _cantons().get(commune or "", "")
+    # Fischbach is a commune near Mersch and a village of Clervaux.
+    return "" if commune == "Fischbach" else _cantons().get(commune or "", "")
 
 
 def canonical_town(town: Optional[str], canton: Optional[str] = None) -> str:

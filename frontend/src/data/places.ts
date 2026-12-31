@@ -65,6 +65,8 @@ export type Place = {
   age: string;
   /** False when the source gave no age at all — the card says so. */
   ageStated?: boolean;
+  /** What the description is written in, where that is clear. */
+  textLang?: "lb" | "de" | "fr" | "en" | null;
   ageMin: number;
   ageMax: number;
   /**

@@ -128,3 +128,8 @@ def test_one_evening_two_communes_announce():
     assert len(without_duplicates([row("a", "ell"), row("b", "wal")])) == 1
     assert len(without_duplicates([row("a", "ell"), row("b", "wal", venue="Kierch")])) == 2
     assert len(without_duplicates([row("a", "ell", time=""), row("b", "wal", time="")])) == 2
+    assert len(without_duplicates([row("a", "contern", venue="Centre culturel"), row("b", "mamer", venue="Centre culturel")])) == 2
+
+
+def test_a_village_named_like_a_commune_elsewhere():
+    assert event_change({"title": {"de": "X"}, "town": "Fischbach", "canton": "Clervaux"}) is None

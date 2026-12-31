@@ -531,6 +531,20 @@ export default function Explore() {
     if (!(wentTo.current && distanceKm(wentTo.current, coords) < 2)) leaveFor(coords);
   }, [answers, coords, leaveFor]);
 
+  /** No event answers "piscine": the pools, and those around home first. */
+  const toPlaces = (group: string) => {
+    const here = coords && nearLuxembourg(coords) ? coords : homeCanton;
+    setPlaceGroup(group);
+    setCanton(null);
+    setQuery("");
+    chooseMode("places");
+    if (!here) return;
+    // Leaving a search would show the country, too far out to draw a place.
+    goingHome.current = true;
+    homeRef.current = "going";
+    mapRef.current?.focus(here.lat, here.lng, PLACES_FROM_ZOOM);
+  };
+
   const onNearMe = useCallback(async () => {
     awaitingHome.current = true;
     wentTo.current = coords;
@@ -826,11 +840,7 @@ export default function Explore() {
             </Text>
             {placeGroupFor(query) ? (
               <TouchableOpacity
-                onPress={() => {
-                  setPlaceGroup(placeGroupFor(query));
-                  setQuery("");
-                  chooseMode("places");
-                }}
+                onPress={() => toPlaces(placeGroupFor(query) as string)}
                 style={styles.emptyBtn}
                 accessibilityRole="button"
                 testID="explore-to-places"

@@ -693,7 +693,8 @@ def _build_event_doc(
     age = read_age(title, description)
     price = read_tariff(tariff, title, description)
 
-    town = canonical_town(town or source.get("town_default") or "Luxembourg", source.get("canton_default"))
+    named = town or source.get("town_default")
+    town = canonical_town(named or "Luxembourg", source.get("canton_default"))
     now = _now_iso()
     return {
         "id": str(uuid.uuid4()),
@@ -702,7 +703,7 @@ def _build_event_doc(
         "description": _default_localized(description),
         "type": "Event",
         # The town's own first: a nature park's courses are held in five cantons.
-        "canton": canton_of(town) or source.get("canton_default") or "Luxembourg",
+        "canton": (canton_of(town) if named else "") or source.get("canton_default") or "Luxembourg",
         # The hall and its street, as the source writes them. The town stays
         # the commune: that is what the filters and the lists sort by.
         "venue": venue.name,

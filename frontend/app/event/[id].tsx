@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { languageName } from "@/src/i18n/languageNames";
-import { soldOut, writtenIn } from "@/src/utils/eventLists";
+import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
@@ -112,7 +112,7 @@ export default function EventDetail() {
 
   const text = pickLang(ev.description, lang) ?? "";
   // Families who came from elsewhere asked themselves whether they were meant.
-  const written = writtenIn(text);
+  const written = ev.text_lang;
   const foreign = written && written !== lang ? written : null;
   const share = async () => {
     const lines = [

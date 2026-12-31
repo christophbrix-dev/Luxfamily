@@ -60,6 +60,7 @@ from importer_run import (
 from importers import run_all_active, run_source
 from known_facts import only_known
 from readable import is_notice
+from written_in import written_in
 
 # ---------------------------------------------------------------------------
 # Bootstrap
@@ -340,6 +341,9 @@ class EventSummary(BaseModel):
     # "event" when the page stated an age, "source" when only the feed's
     # default applied, "unknown" when nobody said. The app shows a note for
     # the last one instead of printing 0–99 as if it were a fact.
+    # The language of the whole description, or None where it is not clear.
+    text_lang: Optional[str] = None
+    text_lang: Optional[str] = None
     age_source: str = "unknown"
     # How much of the address we actually resolved — "address", "street",
     # "locality", "commune".
@@ -481,6 +485,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         price_child=doc.get("price_child"),
         price_free=bool(doc.get("price_free", False)),
         price_source=doc.get("price_source", "unknown"),
+        text_lang=written_in((doc.get("description") or {}).get("de")),
         age_source=doc.get("age_source", "unknown"),
         price_label=doc["price_label"],
         accessibility=doc["accessibility"],
@@ -1349,6 +1354,10 @@ async def list_events(
         {"id": {"$in": wanted}, "published": True}, SUMMARY_PROJECTION
     ).to_list(length=limit)
     place = {event_id: i for i, event_id in enumerate(wanted)}
+    # Judged by the whole text, which the list itself does not carry.
+    spoken = {doc["id"]: written_in((doc.get("description") or {}).get("de")) for doc in matches if doc["id"] in place}
+    for doc in docs:
+        doc["text_lang"] = spoken.get(doc["id"])
     return _summaries(sorted(docs, key=lambda doc: place[doc["id"]]))
 
 

@@ -65,13 +65,18 @@ def _in_another_language(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return bool(site_a) and site_a == site_b and bool(lang_a and lang_b) and lang_a != lang_b
 
 
+_ANY_HOUSE = re.compile(r"\b(centre culturel|centre sportif|kulturzentrum|kulturhaus|hall|sportshal|kierch|église|eglise|salle|festsall|sall|schoul|école|"
+                        r"gemeng|mairie|place|plaz|pompjeesbau|jugendhaus|veräinshaus)")
+
+
 def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """Both rows start on the same day; the caller has seen to that."""
     if a.get("time") and b.get("time") and a["time"] != b["time"]:
         return False
     # Two communes announce the same evening at the pool of a third. The hour and
-    # the house have to be stated on both: four villages burn a "Buerg" that night.
-    if (a.get("time") and a.get("venue") and _text(a.get("venue")) == _text(b.get("venue"))
+    # the house have to be stated on both, and it has to be a house with a name:
+    # there is a "Centre culturel" in Contern and one in Mamer.
+    if (a.get("source_id") != b.get("source_id") and not _ANY_HOUSE.search(_text(a.get("venue"))) and a.get("time") and a.get("venue") and _text(a.get("venue")) == _text(b.get("venue"))
             and _text(a.get("title")) == _text(b.get("title")) and a.get("time") == b.get("time")):
         return True
     page_a, page_b = _page(a), _page(b)
