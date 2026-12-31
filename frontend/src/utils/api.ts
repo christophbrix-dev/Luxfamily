@@ -329,6 +329,8 @@ export type SponsorSession = {
   plan: string;
 };
 
+export type ReportReason = "date" | "place" | "price" | "over" | "children" | "other";
+
 export const api = {
   login: (email: string, password: string) =>
     apiFetch<{ access_token: string; user: AdminUser }>("/api/auth/login", {
@@ -423,6 +425,8 @@ export const api = {
     }),
   sponsorSession: (session_id: string) =>
     apiFetch<SponsorSession>(`/api/sponsor/session/${session_id}`),
+  report: (payload: { event_id: string; reason: ReportReason; note: string; lang: string }) =>
+    apiFetch<{ status: string }>("/api/reports", { method: "POST", body: payload }),
   submitPartner: (payload: {
     name: string; venue: string; email: string;
     website: string; instagram: string; facebook: string;

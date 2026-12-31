@@ -124,12 +124,14 @@ def test_the_canton_is_the_towns_and_one_hour_is_a_beginning():
 def test_one_evening_two_communes_announce():
     def row(i, town, **over):
         return {"id": i, "title": {"de": "Sauna-Event: Carnaval"}, "start_date": "2027-02-26", "time": "18:00 - 23:00", "town": town,
-                "venue": "Réidener Schwämm", "source_id": i, "external_id": f"https://{town}.lu/e", **over}
+                "venue": "Réidener Schwämm", "venue_address": "2, rue du Stade, Redange", "source_id": i, "external_id": f"https://{town}.lu/e", **over}
     assert len(without_duplicates([row("a", "ell"), row("b", "wal")])) == 1
     assert len(without_duplicates([row("a", "ell"), row("b", "wal", venue="Kierch")])) == 2
     assert len(without_duplicates([row("a", "ell", time=""), row("b", "wal", time="")])) == 2
-    assert len(without_duplicates([row("a", "contern", venue="Centre culturel"), row("b", "mamer", venue="Centre culturel")])) == 2
+    assert len(without_duplicates([row("a", "contern", venue="Festhal", venue_address=""), row("b", "mamer", venue="Festhal", venue_address="")])) == 2
+    assert len(without_duplicates([row("a", "mamer", venue="Festhal", venue_address=""), row("b", "mamer", venue="Festhal")])) == 1
 
 
 def test_a_village_named_like_a_commune_elsewhere():
     assert event_change({"title": {"de": "X"}, "town": "Fischbach", "canton": "Clervaux"}) is None
+    assert event_change({"title": {"de": "X"}, "town": "Fischbach", "canton": "Luxembourg"}) == {"canton": "Mersch"}

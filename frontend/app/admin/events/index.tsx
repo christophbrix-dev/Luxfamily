@@ -10,11 +10,14 @@ import {
   View,
 } from "react-native";
 
+import { useApp } from "@/src/contexts/AppContext";
+import { t } from "@/src/i18n/strings";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { api, ApiEventSummary, setAdminToken } from "@/src/utils/api";
 
 export default function AdminEvents() {
+  const { lang } = useApp();
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
@@ -81,6 +84,14 @@ export default function AdminEvents() {
             testID="admin-partners"
           >
             <Ionicons name="people-outline" size={18} color={palette.textPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push("/admin/reports")}
+            style={styles.iconBtn}
+            accessibilityLabel={t("reports", lang)}
+            testID="admin-reports"
+          >
+            <Ionicons name="flag-outline" size={18} color={palette.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push("/admin/analytics")}

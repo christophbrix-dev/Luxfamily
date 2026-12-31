@@ -67,6 +67,7 @@ check("a word half typed asks for itself", [meanings("noe"), meanings("wolz")], 
 const says = (title, q) => found({ ...wiltz, title: { de: title } }, q);
 check("no word inside another", [says("Zum Beispiel Vortrag", "Spielplatz"), says("Atelier zu Contern", "märchen"), says("Storytelling", "Contern"),
   says("Musée fermé le lundi", "Bauernhof"), says("Fussballspiel", "jeudi"), says("Cours prénatal", "Weihnachten"), says("Adventure Park", "noël")], [false, false, false, false, false, false, false]);
+check("markets and games", [says("Chrëschtmaart", "marché"), says("Flohmarkt", "marché"), says("Spillnomëtteg", "jeux"), says("Zum Beispill", "jeux"), says("Kannertheater", "Kinderwagen")], [true, true, true, false, false]);
 check("but a compound is found", [says("Neijoerschconcert", "Konzert"), says("Kannerfuesbal", "enfants"), says("Ferme pédagogique", "Bauernhof")], [true, true, true]);
 check("and other words for nothing else", [found(dorf, "piscine"), found(wiltz, "noël")], [false, false]);
 check("a pool is a place", ["piscine", "Schwimmbad", "musée", "Spillplaz", "ferme", "noël", "pi"].map(placeGroupFor), ["sport", "sport", "culture", "play", "animals", null, null]);

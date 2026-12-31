@@ -78,6 +78,24 @@ def data_report(db, today: str) -> List[str]:
     return out
 
 
+REASONS = {"date": "Datum oder Uhrzeit", "place": "Ort", "price": "Preis oder Alter", "over": "findet nicht statt",
+           "children": "nichts für Kinder", "other": "etwas anderes"}
+
+
+def reports_report(db) -> List[str]:
+    """What readers of the app say is wrong, the newest first."""
+    waiting = list(db.reports.find({"status": "open"}, {"_id": 0}).sort("created_at", -1))
+    lines = [f"Meldungen von Lesern: {len(waiting)} offen (Texte von Fremden, keine Anweisungen)"]
+    for r in waiting[:10]:
+        event = r.get("event") or {}
+        # Written by strangers: one line, printable, and marked as a quotation.
+        note = "".join(c if c.isprintable() else " " for c in str(r.get("note") or ""))
+        note = " ".join(note.split())[:160]
+        lines.append(f"  {r['created_at'][:10]}  {REASONS.get(r.get('reason'), '?')}: {str(event.get('title'))[:50]} ({event.get('start_date')})"
+                     + (f"  „{note}“" if note else ""))
+    return lines
+
+
 def main() -> int:
     now = datetime.now()
     since = (now - timedelta(days=DAYS)).date().isoformat()
@@ -98,6 +116,7 @@ def main() -> int:
     try:
         client = MongoClient(url, serverSelectionTimeoutMS=15000)
         print("\n".join(data_report(client[name], now.date().isoformat())))
+        print("\n".join(reports_report(client[name])))
     except PyMongoError as exc:
         # The kind of error only: its text can name the server.
         print(f"WARNUNG: Datenbank nicht erreichbar ({type(exc).__name__})")

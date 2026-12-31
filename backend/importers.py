@@ -703,7 +703,7 @@ def _build_event_doc(
         "description": _default_localized(description),
         "type": "Event",
         # The town's own first: a nature park's courses are held in five cantons.
-        "canton": (canton_of(town) if named else "") or source.get("canton_default") or "Luxembourg",
+        "canton": (canton_of(town, source.get("canton_default")) if named else "") or source.get("canton_default") or "Luxembourg",
         # The hall and its street, as the source writes them. The town stays
         # the commune: that is what the filters and the lists sort by.
         "venue": venue.name,

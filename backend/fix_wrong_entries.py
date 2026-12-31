@@ -57,7 +57,7 @@ def event_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if known:
         return known
     new: Dict[str, Any] = {}
-    canton = canton_of(doc.get("town"))
+    canton = canton_of(doc.get("town"), doc.get("canton"))
     if canton and canton != doc.get("canton"):
         new["canton"] = canton
     if doc.get("time") and one_time(doc["time"]) != doc["time"]:

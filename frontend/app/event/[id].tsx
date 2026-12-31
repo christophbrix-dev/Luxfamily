@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
+import { ReportCard } from "@/src/components/ReportCard";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
@@ -151,7 +152,7 @@ export default function EventDetail() {
 
   return (
     <View style={styles.wrap}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
         <View style={styles.hero}>
           {ev.image ? (
             <Image source={{ uri: ev.image }} style={StyleSheet.absoluteFillObject} />
@@ -334,6 +335,7 @@ export default function EventDetail() {
               ))}
             </View>
           </View>
+          <ReportCard key={ev.id} eventId={ev.id} lang={lang} />
         </View>
       </ScrollView>
 

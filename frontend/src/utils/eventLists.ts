@@ -98,7 +98,7 @@ const SAME: readonly (readonly string[])[] = [
   ["carnaval", "karneval", "fasching", "fuesent", "fuesbal", "fuesparty", "fasbal"],
   ["paques", "ostern", "ouschter", "easter", "pascoa", "osterei"],
   ["concert", "konzert", "concerto"], ["theatre", "theater", "teatro"],
-  ["marche de", "markt", "maart", "market", "mercado", "brocante", "floumoart"],
+  ["marche", "marche de", "markt", "maart", "market", "mercado", "brocante", "floumoart"],
   ["randonnee", "wanderung", "wandern", "trëppel", "hike", "caminhada", "promenade", "balade", "spaziergang"],
   ["atelier", "workshop", "oficina"], ["jeu", "jeux", "spiel", "spiele", "spill", "spiller", "jogo", "jogos"], ["exposition", "ausstellung", "exhibition", "exposicao"],
   ["cirque", "zirkus", "circus", "circo"], ["conte", "contes", "marchen", "storytelling"], ["ferme", "ferme pedagogique", "bauernhof", "bauerenhaff", "farm", "quinta"],
@@ -107,6 +107,8 @@ const SAME: readonly (readonly string[])[] = [
 /** What the word is called elsewhere. A short one only as it stands: "Contern" is no "conte", "jeudi" no "jeu". */
 export function meanings(word: string): readonly string[] {
   if (word.length < 4) return [];
+  // "Kinderwagen" asks for a pram and not for everything with children.
+  if (/^(kinder|kanner)./.test(word)) return [];
   return SAME.find((names) => names.some((name) => word === name
     || (name.length >= 6 && (word.startsWith(name) || (word.length >= 5 && name.startsWith(word)))))) ?? [];
 }
@@ -114,7 +116,8 @@ export function meanings(word: string): readonly string[] {
 /** Long words anywhere ("Neijoerschconcert"), shorter ones where a word begins, the shortest whole. */
 function says(hay: string, name: string): boolean {
   if (name === "ferme") return false;                      // "fermé le lundi" looks the same without its accent
-  if (name.length >= 7) return hay.includes(name);
+  if (name.length >= 7 || name === "markt" || name === "maart") return hay.includes(name);
+  if (name === "spill") return /(^|[^\p{L}])spill/u.test(hay);   // Spillnomëtteg; "Beispill" is none
   return hay.split(/[^\p{L}\d]+/u).some((word) => (name.length === 6 ? word.startsWith(name) : word === name));
 }
 
