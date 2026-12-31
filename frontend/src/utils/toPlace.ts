@@ -75,6 +75,7 @@ export function toPlace(ev: ApiEventSummary): Place {
     // smaller mistake; a card must not print it as a fact.
     age: ageLabel(ev.age_min, ev.age_max, ev.age_source === "event"),
     ageStated: ev.age_source === "event",
+    textLang: ev.text_lang,
     ageMin: ev.age_min,
     ageMax: ev.age_max,
     town: ev.town,

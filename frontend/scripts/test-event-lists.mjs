@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 
 import { otherNames } from "../src/data/townNames.ts";
-import { ageKnown, asked, foldSeries, found, plain, soldOut, suitsAges, writtenIn } from "../src/utils/eventLists.ts";
+import { ageKnown, asked, foldSeries, found, meanings, placeGroupFor, plain, soldOut, suitsAges } from "../src/utils/eventLists.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -44,12 +44,6 @@ const folded = foldSeries([e("Kermesse"), e("Concert"), e("Kermesse", { start_da
 check("nine days of a fair are one entry, another town another", folded.map((f) => [f.event.title.de, f.event.town, f.later.length]),
   [["Kermesse", "Wiltz", 1], ["Concert", "Wiltz", 0], ["KERMESSE", "Esch", 0]]);
 
-check("Lëtzebuergesch", writtenIn("E bësse Keelt, vill Courage an e grousst Häerz fir de gudden Zweck! Mir ginn an de Stau a sammelen fir den Télévie, dat ass och fir Kanner."), "lb");
-check("German", writtenIn("Vorfreude auf Weihnachten und kreative Ferientage für die ganze Familie in Munshausen mit fünf Ateliers und einer Kutschfahrt."), "de");
-check("French", writtenIn("Promenade guidée avec guide et ravitaillement pour les enfants et les parents dans la forêt, avec une pause au chalet."), "fr");
-check("English", writtenIn("Through its collection, exhibitions, programmes and partnerships, the museum aims to advance its mission to collect and to present."), "en");
-check("two below each other say nothing", writtenIn("Mir ginn an de Bësch mat de Kanner fir ze spillen an ze sangen, dat ass gratis. Nous allons dans la forêt avec les enfants pour jouer et chanter, c'est gratuit pour les familles."), null);
-check("too short to tell", writtenIn("Concert mam Orchester"), null);
 
 // --- the names people from here use ---------------------------------------------
 const wiltz = { title: { de: "Repair Café" }, town: "Wiltz", canton: "Wiltz", start_date: "2027-01-23", age_min: 0, age_max: 99 };
@@ -65,6 +59,17 @@ check("and not elsewhere", [search("Klierf"), otherNames("Kirchberg"), otherName
 const communes = JSON.parse(readFileSync(new URL("../../backend/communes_lu.json", import.meta.url), "utf8"));
 check("every commune's other names are known", communes.filter((c) => [c.name_lb, c.name_de, c.name_fr, ...(c.names ?? [])]
   .some((n) => n && plain(n) !== plain(c.name) && !otherNames(c.name).includes(n))).map((c) => c.name), []);
+
+// --- the same word in another language ---------------------------------------------
+const dorf = { ...wiltz, title: { de: "Chrëschtduerf – Weihnachtsdorf" } };
+check("noël, natal, Christmas", ["noël", "Natal", "christmas"].map((q) => found(dorf, q)), [true, true, true]);
+check("a word half typed asks for itself", [meanings("noe"), meanings("wolz")], [[], []]);
+const says = (title, q) => found({ ...wiltz, title: { de: title } }, q);
+check("no word inside another", [says("Zum Beispiel Vortrag", "Spielplatz"), says("Atelier zu Contern", "märchen"), says("Storytelling", "Contern"),
+  says("Musée fermé le lundi", "Bauernhof"), says("Fussballspiel", "jeudi"), says("Cours prénatal", "Weihnachten"), says("Adventure Park", "noël")], [false, false, false, false, false, false, false]);
+check("but a compound is found", [says("Neijoerschconcert", "Konzert"), says("Kannerfuesbal", "enfants"), says("Ferme pédagogique", "Bauernhof")], [true, true, true]);
+check("and other words for nothing else", [found(dorf, "piscine"), found(wiltz, "noël")], [false, false]);
+check("a pool is a place", ["piscine", "Schwimmbad", "musée", "Spillplaz", "ferme", "noël", "pi"].map(placeGroupFor), ["sport", "sport", "culture", "play", "animals", null, null]);
 
 if (failures) process.exit(1);
 console.log("  test-event-lists: all checks passed");

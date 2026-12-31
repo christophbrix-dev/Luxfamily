@@ -16,14 +16,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { languageName } from "@/src/i18n/languageNames";
-import { soldOut, writtenIn } from "@/src/utils/eventLists";
+import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
-import { addressForMaps, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
+import { addressForMaps, announcedBy, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
 import { isOver, todayIso } from "@/src/utils/eventDates";
 import { ageLabel } from "@/src/utils/toPlace";
 import { openMaps } from "@/src/utils/openMaps";
@@ -112,7 +112,7 @@ export default function EventDetail() {
 
   const text = pickLang(ev.description, lang) ?? "";
   // Families who came from elsewhere asked themselves whether they were meant.
-  const written = writtenIn(text);
+  const written = ev.text_lang;
   const foreign = written && written !== lang ? written : null;
   const share = async () => {
     const lines = [
@@ -260,6 +260,9 @@ export default function EventDetail() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("location", lang)}</Text>
             {ev.venue ? <Text style={styles.venueTxt} testID="event-venue">{ev.venue}</Text> : null}
+            {announcedBy(ev) ? (
+              <Text style={styles.addressTxt} testID="event-source">{t("announcedBy", lang)} {announcedBy(ev)}</Text>
+            ) : null}
             {ev.venue_address ? (
               <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
             ) : null}

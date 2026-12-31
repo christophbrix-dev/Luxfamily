@@ -31,7 +31,7 @@ _PREFERRED = {"lb": 0, "de": 1, None: 1, "fr": 2, "en": 3}
 _SAYS_SOMETHING = 60
 
 # What the comparison reads, for the database projection.
-FIELDS = ("id", "title", "start_date", "end_date", "time", "town",
+FIELDS = ("id", "title", "start_date", "end_date", "time", "town", "venue",
           "source_id", "external_id", "image", "description", "page_gone_since")
 
 
@@ -65,10 +65,20 @@ def _in_another_language(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return bool(site_a) and site_a == site_b and bool(lang_a and lang_b) and lang_a != lang_b
 
 
+_ANY_HOUSE = re.compile(r"\b(centre culturel|centre sportif|kulturzentrum|kulturhaus|hall|sportshal|kierch|église|eglise|salle|festsall|sall|schoul|école|"
+                        r"gemeng|mairie|place|plaz|pompjeesbau|jugendhaus|veräinshaus)")
+
+
 def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """Both rows start on the same day; the caller has seen to that."""
     if a.get("time") and b.get("time") and a["time"] != b["time"]:
         return False
+    # Two communes announce the same evening at the pool of a third. The hour and
+    # the house have to be stated on both, and it has to be a house with a name:
+    # there is a "Centre culturel" in Contern and one in Mamer.
+    if (a.get("source_id") != b.get("source_id") and not _ANY_HOUSE.search(_text(a.get("venue"))) and a.get("time") and a.get("venue") and _text(a.get("venue")) == _text(b.get("venue"))
+            and _text(a.get("title")) == _text(b.get("title")) and a.get("time") == b.get("time")):
+        return True
     page_a, page_b = _page(a), _page(b)
     if page_a[0] and page_a[:2] == page_b[:2]:
         # The same page twice — unless it is a listing whose events share it.

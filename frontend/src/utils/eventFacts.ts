@@ -73,3 +73,13 @@ export function addressForMaps(
   if (pointIsExact || !address) return undefined;
   return [address, /\b\d{4}\b/.test(address) ? "" : ev.town, "Luxembourg"].filter(Boolean).join(", ");
 }
+
+/**
+ * Who announces it, where no house is named. "Kirchberg" alone left two parents
+ * guessing that the tour is at the Mudam; that it is held there nobody wrote,
+ * so it is said as what we know.
+ */
+export function announcedBy(ev: { venue?: string; source_name?: string | null }): string | null {
+  if (ev.venue?.trim()) return null;
+  return (ev.source_name ?? "").split(/\s[—(]/)[0].trim() || null;
+}

@@ -97,6 +97,7 @@ export type ApiEvent = {
    * from a town centroid and draws both as a pin to the metre. Three quarters
    * of the list is the second kind.
    */
+  text_lang?: "lb" | "de" | "fr" | "en" | null;
   geocode_precision?: string;
   /** The hall and its street, where the source names them; "" otherwise. */
   venue?: string;
@@ -146,7 +147,7 @@ export type ApiEventSummary = Pick<
   | "id" | "title" | "short" | "type" | "status" | "canton" | "town" | "category"
   | "age_min" | "age_max" | "start_date" | "end_date" | "time"
   | "price_adult" | "price_child" | "price_free" | "price_source"
-  | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
+  | "text_lang" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
   | "featured" | "published" | "rating" | "view_count"
   | "accessibility_wheelchair" | "sensory_friendly" | "free_parking"
 > & { source_name?: string | null };

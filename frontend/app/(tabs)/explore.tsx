@@ -24,7 +24,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
-import { ageKnown, asked, found, soldOut, suitsAges } from "@/src/utils/eventLists";
+import { ageKnown, asked, found, placeGroupFor, soldOut, suitsAges } from "@/src/utils/eventLists";
 import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
@@ -531,6 +531,20 @@ export default function Explore() {
     if (!(wentTo.current && distanceKm(wentTo.current, coords) < 2)) leaveFor(coords);
   }, [answers, coords, leaveFor]);
 
+  /** No event answers "piscine": the pools, and those around home first. */
+  const toPlaces = (group: string) => {
+    const here = coords && nearLuxembourg(coords) ? coords : homeCanton;
+    setPlaceGroup(group);
+    setCanton(null);
+    setQuery("");
+    chooseMode("places");
+    if (!here) return;
+    // Leaving a search would show the country, too far out to draw a place.
+    goingHome.current = true;
+    homeRef.current = "going";
+    mapRef.current?.focus(here.lat, here.lng, PLACES_FROM_ZOOM);
+  };
+
   const onNearMe = useCallback(async () => {
     awaitingHome.current = true;
     wentTo.current = coords;
@@ -824,6 +838,16 @@ export default function Explore() {
             <Text style={styles.emptyTxt}>
               {t(activeFilterCount > 0 || narrowed ? "noMatch" : "noResults", lang)}
             </Text>
+            {placeGroupFor(query) ? (
+              <TouchableOpacity
+                onPress={() => toPlaces(placeGroupFor(query) as string)}
+                style={styles.emptyBtn}
+                accessibilityRole="button"
+                testID="explore-to-places"
+              >
+                <Text style={styles.emptyBtnTxt}>{t("places", lang)}: {placeGroupLabel(placeGroupFor(query) as string)}</Text>
+              </TouchableOpacity>
+            ) : null}
             {activeFilterCount > 0 || narrowed ? (
               <TouchableOpacity onPress={resetAll} style={styles.emptyBtn} testID="explore-reset">
                 <Text style={styles.emptyBtnTxt}>{t("resetFilters", lang)}</Text>

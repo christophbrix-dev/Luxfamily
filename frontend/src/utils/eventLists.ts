@@ -20,7 +20,7 @@ export function found(event: Listed, question: string, more: readonly string[] =
   if (!words.length) return true;
   const hay = plain([...Object.values(event.title), ...Object.values(event.short ?? {}), event.town, event.canton, ...more]
     .filter(Boolean).join(" "));
-  return words.every((word) => hay.includes(word));
+  return words.every((word) => hay.includes(word) || meanings(word).some((name) => says(hay, name)));
 }
 
 /**
@@ -88,24 +88,47 @@ export function foldSeries<T extends Listed>(rows: readonly T[]): { event: T; la
   return out;
 }
 
-const TELLS: Record<"lb" | "de" | "fr" | "en", RegExp> = {
-  lb: /\b(an|vun|vum|dat|mat|fir|ass|sinn|op|zu|den|eng|gëtt|iech|dir|mir|kanner|och|beim|um|eis|net|oder)\b/g,
-  de: /\b(und|der|die|das|mit|für|ist|sind|auf|ein|eine|wird|sie|wir|kinder|auch|beim|am|nicht|oder|von)\b/g,
-  fr: /\b(et|le|la|les|des|avec|pour|est|sont|sur|une?|vous|nous|enfants|aussi|du|au|pas|ou|dans)\b/g,
-  en: /\b(and|the|with|for|is|are|on|an?|you|we|children|also|at|not|or|of|in|to|this)\b/g,
-};
+// The same thing in the languages events are announced in. A family searched
+// for "noël" and "piscine" and found nothing beside a Weihnachtsdorf.
+const SAME: readonly (readonly string[])[] = [
+  ["noel", "weihnacht", "chrescht", "christmas", "natal"],
+  ["piscine", "schwimm", "schwamm", "swimming", "piscina", "natation"],
+  ["enfant", "kinder", "kanner", "children", "crianca", "kids"],
+  ["bebe", "bebes", "baby", "babys", "bebee", "krabbel", "nourrisson"],
+  ["carnaval", "karneval", "fasching", "fuesent", "fuesbal", "fuesparty", "fasbal"],
+  ["paques", "ostern", "ouschter", "easter", "pascoa", "osterei"],
+  ["concert", "konzert", "concerto"], ["theatre", "theater", "teatro"],
+  ["marche de", "markt", "maart", "market", "mercado", "brocante", "floumoart"],
+  ["randonnee", "wanderung", "wandern", "trëppel", "hike", "caminhada", "promenade", "balade", "spaziergang"],
+  ["atelier", "workshop", "oficina"], ["jeu", "jeux", "spiel", "spiele", "spill", "spiller", "jogo", "jogos"], ["exposition", "ausstellung", "exhibition", "exposicao"],
+  ["cirque", "zirkus", "circus", "circo"], ["conte", "contes", "marchen", "storytelling"], ["ferme", "ferme pedagogique", "bauernhof", "bauerenhaff", "farm", "quinta"],
+].map((group) => group.map(plain));
 
-/**
- * The language a description is written in, or null when it is short, mixed or
- * simply not clear. Many communes print two or three below each other; then
- * nobody is left out and there is nothing to warn about.
- */
-export function writtenIn(text: string): "lb" | "de" | "fr" | "en" | null {
-  const clean = text.toLowerCase();
-  const words = clean.split(/\s+/).length;
-  if (words < 12) return null;
-  const scores = (Object.keys(TELLS) as (keyof typeof TELLS)[])
-    .map((lang) => [lang, (clean.match(TELLS[lang]) ?? []).length / words] as const).sort((a, b) => b[1] - a[1]);
-  const [best, second] = scores;
-  return best[1] >= 0.12 && best[1] >= second[1] * 1.8 ? best[0] : null;
+/** What the word is called elsewhere. A short one only as it stands: "Contern" is no "conte", "jeudi" no "jeu". */
+export function meanings(word: string): readonly string[] {
+  if (word.length < 4) return [];
+  return SAME.find((names) => names.some((name) => word === name
+    || (name.length >= 6 && (word.startsWith(name) || (word.length >= 5 && name.startsWith(word)))))) ?? [];
+}
+
+/** Long words anywhere ("Neijoerschconcert"), shorter ones where a word begins, the shortest whole. */
+function says(hay: string, name: string): boolean {
+  if (name === "ferme") return false;                      // "fermé le lundi" looks the same without its accent
+  if (name.length >= 7) return hay.includes(name);
+  return hay.split(/[^\p{L}\d]+/u).some((word) => (name.length === 6 ? word.startsWith(name) : word === name));
+}
+
+// Words that ask for a place and not for a date, with the group of places.
+const PLACES: readonly (readonly [string, readonly string[]])[] = [
+  ["sport", ["piscine", "schwimmbad", "schwamm", "swimming", "piscina", "bowling", "klettern", "escalade"]],
+  ["animals", ["ferme", "ferme pedagogique", "bauernhof", "bauerenhaff", "zoo", "tierpark", "deierepark", "quinta"]],
+  ["culture", ["musee", "museum", "museu", "bibliotheque", "bibliothek", "library", "biblioteca", "bibliotheik"]],
+  ["play", ["spielplatz", "spillplaz", "playground", "aire de jeux", "parque infantil"]],
+];
+
+/** Where to look when no event answers "piscine": the group of places, or null. */
+export function placeGroupFor(question: string): string | null {
+  const asked = plain(question);
+  if (asked.length < 3) return null;
+  return PLACES.find(([, names]) => names.some((name) => asked.includes(name) || (asked.length >= 5 && name.startsWith(asked))))?.[0] ?? null;
 }

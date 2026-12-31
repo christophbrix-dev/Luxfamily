@@ -427,6 +427,7 @@ export const STRINGS: Dict = {
   pickSun:           { en: "When it's sunny",   de: "Bei Sonne",            fr: "Quand il fait beau" },
   pickBaby:          { en: "With a baby",       de: "Mit Baby",             fr: "Avec bébé" },
   babySource:        { en: "Source",            de: "Quelle",               fr: "Source" },
+  announcedBy: { en: "Announced by", de: "Angekündigt von", fr: "Annoncé par" },
   moreIdeas: {
     en: "More ideas that work in the rain", de: "Mehr Ideen, die auch bei Regen gehen", fr: "D'autres idées, même quand il pleut",
   },
@@ -1018,6 +1019,7 @@ const LB_OVERRIDES: Record<string, string> = {
   pickSun:               "Bei Sonn",
   pickBaby:              "Mat Bëbee",
   babySource:            "Quell",
+  announcedBy:           "Ugekënnegt vun",
   moreIdeas:             "Méi Iddien, déi och bei Reen ginn",
   shutToday:             "Haut zou",
   shutTomorrow:          "Muer zou",
