@@ -60,3 +60,4 @@ Heimnetz. Dann:
 - bei Google unter **Audience** auf „Publish app“ gehen; dafür braucht es die
   Datenschutzseite
 - in Expo Go geht die Anmeldung nicht, nur in der fertig gebauten App
+- auch die Web-App unter einer Heimnetz-Adresse (`http://192.168…`) wird abgelehnt, nur `localhost` oder `https://`

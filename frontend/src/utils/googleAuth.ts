@@ -199,8 +199,7 @@ export async function startGoogleLogin(): Promise<{ sessionId: string | null }> 
     const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
     const url =
       (result.type === "success" && result.url) ||
-      capturedUrl ||
-      (await Linking.getInitialURL());
+      capturedUrl;
     if (loginError(url ?? "") === "failed") throw new Error("Google sign-in failed");
     return { sessionId: extractSessionId(url ?? "") };
   } finally {
@@ -227,7 +226,7 @@ export function loginError(rawUrl: string): string | null {
 // On the web the answer arrives with a fresh page, and the button that was
 // pressed is gone. The sign-in screen asks here whether to say something.
 let webFailed = false;
-export const noteWebLoginFailed = (): void => { webFailed = true; };
+export const noteWebLoginFailed = (failed = true): void => { webFailed = failed; };
 export const webLoginFailed = (): boolean => webFailed;
 
 /**
@@ -238,15 +237,13 @@ export const webLoginFailed = (): boolean => webFailed;
 export function readWebCallbackSessionId(): string | null {
   if (Platform.OS !== "web" || typeof window === "undefined") return null;
   if (loginError(window.location.hash) === "failed") noteWebLoginFailed();
-  const fromHash = extractSessionId(window.location.hash);
-  const fromQuery = extractSessionId(window.location.search);
-  return fromHash ?? fromQuery;
+  // Only behind the #. A ?session_id= is a payment coming back from Stripe.
+  return extractSessionId(window.location.hash);
 }
 
 export function cleanWebCallbackUrl(): void {
   if (Platform.OS !== "web" || typeof window === "undefined") return;
   const url = new URL(window.location.href);
-  url.searchParams.delete("session_id");
   // Preserve any existing hash content that isn't the session_id.
   if (url.hash) {
     const cleanedHash = url.hash

@@ -1079,6 +1079,7 @@ async def _google_user(sub: str, email: str, name: str) -> Dict[str, Any]:
     if (user or {}).get("role") == "admin" or email == (ADMIN_EMAIL or "").lower():
         raise HTTPException(status_code=403, detail="The admin account signs in with its password")
     if user:
+        name = name or user.get("name") or ""
         await db.users.update_one({"id": user["id"]}, {"$set": {"google_sub": sub, "name": name, "last_login_at": now}, "$unset": {"picture": ""}})
         return {**user, "name": name}
     user = {"id": f"user_{uuid.uuid4().hex[:12]}", "email": email, "name": name, "provider": "google", "google_sub": sub,

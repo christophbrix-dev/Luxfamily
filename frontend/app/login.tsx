@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Image,
   ScrollView,
@@ -16,7 +16,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
-import { webLoginFailed } from "@/src/utils/googleAuth";
+import { noteWebLoginFailed, webLoginFailed } from "@/src/utils/googleAuth";
 import { takeLink } from "@/src/utils/pendingLink";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
@@ -37,6 +37,8 @@ export default function Login() {
   const { deleted } = useLocalSearchParams<{ deleted?: string }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(webLoginFailed);
+  // Said once. The next visit to this screen is not a failed attempt.
+  useEffect(() => noteWebLoginFailed(false), []);
 
   // The onboarding gate in _layout sends a new reader on to /onboarding.
   const start = () => {
