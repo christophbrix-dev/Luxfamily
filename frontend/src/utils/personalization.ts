@@ -130,12 +130,12 @@ const BUDGET_LIMITS: Record<string, number | null | undefined> = {
  */
 /**
  * What speaks against an event that matches: it is weeks away, or it begins
- * when small children sleep. Always less than one matching interest: it breaks
- * ties, it does not push out what was asked for.
+ * when small children sleep. At most one matching interest:
+ * somebody planning the weekend was shown nothing before the fifth.
  */
 function inconvenience(ev: ApiEventSummary, profile: UserProfile, today: string): number {
   const days = (Date.parse(ev.start_date) - Date.parse(today)) / 86_400_000;
-  const wait = Number.isFinite(days) ? Math.min(0.5, Math.max(0, days - 2) * 0.02) : 0;
+  const wait = Number.isFinite(days) ? Math.min(1, Math.max(0, days - 1) * 0.06) : 0;
   const small = profile.persona === "family" && profile.childAgeGroups.some((g) => parseInt(g, 10) < 9);
   return wait + (small && /^(19|2\d):/.test(ev.time ?? "") ? 0.4 : 0);
 }
@@ -143,6 +143,9 @@ function inconvenience(ev: ApiEventSummary, profile: UserProfile, today: string)
 const FOR_YOU_SLOTS = 8;
 const HOME_CANTON_RESERVED = 2;
 const MAX_PER_CANTON = 4;
+// One calendar with a group every day would fill the whole box. Not for the
+// communes: what is on at home must not make room for something far away.
+const MAX_PER_SOURCE = 3;
 
 export function rankForProfile(
   events: ApiEventSummary[],
@@ -214,6 +217,7 @@ export function rankForProfile(
   // Second pass: greedy pick with per-canton cap + home-canton reservation.
   const forYou: ApiEventSummary[] = [];
   const perCantonCount: Record<string, number> = {};
+  const perSource: Record<string, number> = {};
   let homeCount = 0;
 
   const pushIfRoom = (ev: ApiEventSummary, isHome: boolean): boolean => {
@@ -224,7 +228,9 @@ export function rankForProfile(
     // — but we soft-cap non-home cantons at half the slots so a strong
     // Luxembourg-city surplus can't shut out the rest of the country.
     const cap = isHome ? MAX_PER_CANTON : MAX_PER_CANTON;
-    if (cnt >= cap) return false;
+    const source = ev.source_name ?? "?";
+    if (cnt >= cap || (!source.includes("(Gemeng)") && (perSource[source] ?? 0) >= MAX_PER_SOURCE)) return false;
+    perSource[source] = (perSource[source] ?? 0) + 1;
     forYou.push(ev);
     perCantonCount[canton] = cnt + 1;
     if (isHome) homeCount += 1;

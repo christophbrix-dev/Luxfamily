@@ -95,6 +95,11 @@ export type HandPick = {
   access?: string;
   /** First open day after a seasonal closure, YYYY-MM-DD. */
   reopens?: string;
+  /** Closed on these weekdays in ordinary weeks, 0 is Sunday; from their own page
+   * or the tourist office's. In the school holidays some open on them. */
+  shut?: readonly number[];
+  /** Closed on these dates every year, MM-DD, from their own page. */
+  shutOn?: readonly string[];
   /** Needs a booking and is not open every day. */
   bookAhead?: boolean;
   /** Not a place that is open but something that happens on certain days. */
@@ -110,6 +115,7 @@ const VISIT = "https://www.visitluxembourg.com/place/";
 export const PICKS: readonly HandPick[] = [
   // Indoor play
   { id: "migo", what: "indoorGolf", name: "MIGO", town: "Eschweiler", sign: "⛳", lists: ["rain", "baby"],
+    shut: [1, 5], shutOn: ["01-01"],
     lat: 49.99622, lng: 5.9485, url: "https://www.migo.lu/",
     baby: { says: ["fromZero", "smallest", "freeUnderTwo"],
       sources: ["https://www.migo.lu/fr/spillpark/informations-generales-spillpark", "https://www.migo.lu/fr/tarifs"] } },
@@ -117,6 +123,7 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground",
     baby: { says: ["smallest"], sources: ["https://www.fuussekaul.lu/en/for-kids/indoor-playground"] } },
   { id: "all-in", what: "bowling", name: "All In Family Fun Center", town: "Heiderscheid", sign: "🎳", lists: ["rain", "baby"],
+    shut: [1], shutOn: ["12-25", "01-01"],
     lat: 49.885965, lng: 5.983132, url: `${VISIT}all-in-family-fun-center-heiderscheid`,
     baby: { says: ["smallest"], sources: [`${VISIT}all-in-family-fun-center-heiderscheid`] } },
   { id: "arkadium", what: "arcade", name: "Arkadium", town: "Huldange", sign: "🎳", lists: ["rain"],
@@ -126,6 +133,7 @@ export const PICKS: readonly HandPick[] = [
   { id: "yoyo", what: "indoorPlay", name: "YOYO", town: "Howald", sign: "🛝", lists: ["rain"],
     lat: 49.576668, lng: 6.137342, address: "105 Rue des Bruyères, L-1274 Howald", url: "https://www.yoyo.lu/" },
   { id: "fun-city", what: "indoorPlay", name: "Fun City / Gold Rush", town: "Pétange", sign: "🛝", lists: ["rain", "baby"],
+    shut: [1],
     lat: 49.5561274, lng: 5.8625045, url: `${VISIT}fun-city`,
     baby: { says: ["smallest"], sources: [`${VISIT}fun-city`] } },
   { id: "beaufort", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Beaufort", sign: "🛝", lists: ["rain"],
@@ -153,16 +161,20 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.96674, lng: 5.92445, url: "https://www.plomm.lu/",
     bookAhead: true, baby: { says: ["fromZero"], sources: ["https://www.plomm.lu/bon-a-savoir/"] } },
   { id: "science-center", what: "science", name: "Luxembourg Science Center", town: "Differdange", sign: "🔬", lists: ["rain", "wheelchair"],
+    shutOn: ["12-25", "12-26", "01-01"],
     lat: 49.5221, lng: 5.89438, osm: "osm:way/111268652", url: "https://www.science-center.lu/",
     access: "https://www.science-center.lu/en/faq" },
   { id: "naturmusee", what: "natureMuseum", name: "Naturmusée", town: "Luxembourg", sign: "🦕", lists: ["rain", "baby"],
+    shut: [1], shutOn: ["01-01", "05-01", "06-23", "11-01", "12-25"],
     lat: 49.60973, lng: 6.13561, osm: "osm:way/33767420", url: "https://www.mnhn.lu/",
     baby: { says: ["changing", "stepFree"], sources: [`${VISIT}national-museum-of-natural-history`] } },
   { id: "mudam", what: "artMuseum", name: "Mudam", town: "Luxembourg", sign: "🎨", lists: ["wheelchair", "baby"],
+    shut: [1], shutOn: ["12-25"],
     lat: 49.61679, lng: 6.14016, osm: "osm:way/9042342", url: "https://www.mudam.com/",
     access: "https://www.mudam.com/accessibility",
     baby: { says: ["changing", "stepFree"], sources: ["https://www.mudam.com/visit/accessibility"] } },
   { id: "nationalmusee", what: "historyMuseum", name: "Nationalmusée um Fëschmaart", town: "Luxembourg", sign: "🏺", lists: ["baby"],
+    shut: [1], shutOn: ["01-01", "06-23", "11-01", "12-25"],
     lat: 49.611683, lng: 6.133713, url: "https://www.nationalmusee.lu/",
     baby: { says: ["changing", "stepFree"], sources: ["https://www.nationalmusee.lu/fr/visite/infos-pratiques/accessibilite"] } },
   // The City Museum is said to be accessible as well. Its page could not be read
@@ -235,6 +247,19 @@ export type PickRow = HandPick & {
   fromHome?: { km: number; canton: string };
   closed: boolean;
 };
+
+const nextDay = (iso: string) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** "date" when it is closed on that very day, "weekday" when it usually is. */
+export function shutThen(p: HandPick, iso: string): "date" | "weekday" | null {
+  if (p.shutOn?.includes(iso.slice(5))) return "date";
+  return p.shut?.includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) ? "weekday" : null;
+}
+
+/** What somebody setting out has to hear first. */
+export function shutSoon(p: HandPick, today: string): { today: ReturnType<typeof shutThen>; tomorrow: ReturnType<typeof shutThen> } {
+  return { today: shutThen(p, today), tomorrow: shutThen(p, nextDay(today)) };
+}
 
 export function isPickList(value: unknown): value is PickList {
   return PICK_LISTS.includes(value as PickList);

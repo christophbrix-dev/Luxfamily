@@ -22,6 +22,7 @@ import { hasOwnPhoto } from "@/src/utils/photo";
 import { detailHref } from "@/src/utils/toPlace";
 import type { Lang } from "@/src/data/places";
 import { PERSONAS } from "@/src/data/onboarding";
+import { PICK_SIGNS } from "@/src/data/picks";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
 import { t } from "@/src/i18n/strings";
@@ -163,6 +164,17 @@ export default function Home() {
           {places && featured.length === 0 ? (
             <Text style={styles.sub} testID="home-no-picks">{t("noPicks", lang)}</Text>
           ) : null}
+          {places && ages?.length && featured.length < 3 ? (
+            <TouchableOpacity
+              style={styles.moreIdeas}
+              onPress={() => router.push({ pathname: "/picks/[list]", params: { list: chip === "Nature" ? "sun" : "rain" } })}
+              accessibilityRole="button"
+              testID="home-more-ideas"
+            >
+              <Text style={styles.moreIdeasTxt}>{chip === "Nature" ? `${PICK_SIGNS.sun} ${t("pickSun", lang)}` : `${PICK_SIGNS.rain} ${t("moreIdeas", lang)}`}</Text>
+              <Ionicons name="chevron-forward" size={18} color={palette.primaryDark} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <TouchableOpacity
@@ -251,6 +263,11 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   audience: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingHorizontal: 20, minHeight: 44 },
   audienceTxt: { fontSize: 14, color: palette.textSecondary },
   audienceChange: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
+  moreIdeas: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52,
+    paddingHorizontal: 16, borderRadius: radii.md, backgroundColor: palette.primaryLight,
+  },
+  moreIdeasTxt: { flex: 1, fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   feed: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
   placesEntry: {
     flexDirection: "row",
