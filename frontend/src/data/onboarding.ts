@@ -346,7 +346,7 @@ export const ONBOARDING_COPY = {
                     lb: "Wiel dat, wat am beschte passt.",
                     pt: "Escolha a opção que melhor se aplica.", },
   ageTitle:      { en: "How old are the kids?", de: "Wie alt sind die Kinder?", fr: "Quel âge ont les enfants ?", lb: "Wéi al sinn d'Kanner?", pt: "Que idade têm as crianças?", },
-  ageSub:        { en: "Tap one number for each child. You can pick several.", de: "Tippe für jedes Kind eine Zahl an. Mehrere sind möglich.", fr: "Touchez un nombre pour chaque enfant. Vous pouvez en choisir plusieurs.", lb: "Dréck fir all Kand op eng Zuel. Du kanns méi wéi eng wielen.", pt: "Toque num número para cada criança. Pode escolher vários.", },
+  ageSub:        { en: "Tap the age of each child. You can pick several.", de: "Tippe an, wie alt jedes Kind ist. Mehrere Zahlen sind möglich.", fr: "Touchez l'âge de chaque enfant. Vous pouvez en choisir plusieurs.", lb: "Dréck op den Alter vun all Kand. Du kanns méi wéi eng Zuel wielen.", pt: "Toque na idade de cada criança. Pode escolher várias.", },
   interestsTitle:{ en: "What interests you?",   de: "Was interessiert dich?",    fr: "Qu'est-ce qui vous intéresse ?", lb: "Wat interesséiert dech?", pt: "O que lhe interessa?", },
   interestsSub:  { en: "Pick as many as you like.", de: "Wähle, so viele du magst.", fr: "Choisissez-en autant que vous voulez.", lb: "Wiel, sou vill s de wëlls.", pt: "Escolha quantos quiser.", },
   cantonsTitle:  { en: "In which canton are you mostly?",

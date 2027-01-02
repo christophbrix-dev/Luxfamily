@@ -149,7 +149,7 @@ export const PT: Record<string, string> = {
   forKidsAged: "Para crianças de {ages} anos",
   forKidsYears: "Para crianças, idade: {ages}",
   agesChosen: "Escolhido: {ages}",
-  anotherChild: "Mais uma criança? Toque simplesmente no número seguinte.",
+  anotherChild: "Uma criança de outra idade? Toque também nesse número.",
   ageSoFar: "Até agora: {ages}",
   andWord: "e",
   childrenOnly: "Crianças",
