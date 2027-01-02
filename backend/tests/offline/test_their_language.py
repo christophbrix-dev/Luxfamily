@@ -61,3 +61,13 @@ def test_sign_up():
                  "No pre-registration required", "Réservation obligatoire pour les groupes.", "Anmeldung für Gruppen erforderlich",
                  "Eintritt frei. Visite guidée sur réservation."):
         assert not must_sign_up(text)
+
+
+def test_list_and_page_name_the_same_village(app_module, client, run):
+    run(app_module.db.events.insert_one(make_event(id="farm", town="Clervaux", village="Munshausen")))
+    assert get(client, run, "/api/events").json()[0]["village"] == "Munshausen"
+
+
+def test_the_page_names_the_village(app_module, client, run):
+    run(app_module.db.events.insert_one(make_event(id="farm", town="Clervaux", village="Munshausen")))
+    assert get(client, run, "/api/events/farm").json()["village"] == "Munshausen"
