@@ -1700,6 +1700,12 @@ def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting",
 IMPORTERS["eltereforum"] = _import_eltereforum
 
 
+# The houses whose point is known: the Prabbeli from OpenStreetMap (way/609579150),
+# the Brandbau from geoportail.lu, which knows its street.
+_PRABBELI_HOUSES = {"prabbeli": (49.961403, 5.934567, "address", "openstreetmap"),
+                    "brandbau": (49.961403, 5.934991, "street", "geoportail.lu")}
+
+
 async def _import_prabbeli(source: Dict[str, Any], db) -> Tuple[int, int, int]:
     """The few evenings of the culture house in Wiltz, each with its own page."""
     found = prabbeli.shows(await _fetch_text(prabbeli.PAGE), datetime.now(ZoneInfo("Europe/Luxembourg")).date())
@@ -1710,19 +1716,21 @@ async def _import_prabbeli(source: Dict[str, Any], db) -> Tuple[int, int, int]:
             skipped += 1
             continue
         try:
-            text = prabbeli.show_text(await _fetch_text(show.url), show.title)
+            page = prabbeli.show_page(await _fetch_text(show.url), show.title)
         except Exception as exc:
+            # Without its page nobody knows where it is. The next run asks again.
             logger.info("No page for %s: %s", show.url, describe_exception(exc))
-            text = ""
+            continue
+        known = _PRABBELI_HOUSES.get(page.house.lower()) if page.town == "Wiltz" else None
         doc = _build_event_doc(
-            source=source, external_id=show.url, title=show.title, description=text or show.title, start_date=show.day, end_date=None,
-            time_str=show.time, town="Wiltz", lat=49.961403, lng=5.934567, kind=show.kind,
-            venue=Venue("Prabbeli", "8, Gruberbeerig, L-9538 Wiltz"))
+            source=source, external_id=show.url, title=show.title, description=page.text or show.title, start_date=show.day, end_date=None,
+            time_str=show.time, town=page.town or "Wiltz", lat=known[0] if known else source["lat_default"],
+            lng=known[1] if known else source["lng_default"], kind=show.kind, tariff=page.tariff, venue=Venue(page.house, page.street))
         if doc is None:
             blocked += 1
             continue
-        # The house itself, from OpenStreetMap: way/609579150.
-        doc.update(geocode_precision="address", geocode_source="openstreetmap")
+        if known:
+            doc.update(geocode_precision=known[2], geocode_source=known[3])
         await db.events.insert_one(doc)
         known_ids.add(show.url)
         inserted += 1

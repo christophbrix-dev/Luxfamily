@@ -98,6 +98,24 @@ def _told_by_two_communes(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
                 and not _ANY_HALL.search(house) and house == _text(b.get("venue")) and _text(a.get("title")) == _text(b.get("title")))
 
 
+_WHICH_DAY = re.compile(r"(?:day|tag|dag|jour)\d{1,2}$")
+
+
+def _house_and_commune(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """"Jazzorwhatever!? - Day 1" on the page of the Brandbau, "Jazz or whatever!?"
+    in the agenda of the town: one house, one minute, and the same letters."""
+    if a.get("source_id") == b.get("source_id") or not _hour(a) or a.get("time") != b.get("time") or _town(a) != _town(b):
+        return False
+    short, long = sorted((_text(row.get("venue")) for row in (a, b)), key=len)
+    if len(short) < 6 or _ANY_HALL.search(short) or not f"{long} ".startswith(f"{short} "):
+        return False
+    one, two = (_text(row.get("title")).replace(" ", "") for row in (a, b))
+    if _WHICH_DAY.search(one) and _WHICH_DAY.search(two):
+        return one == two  # "Day 1" and "Day 2" are two.
+    one, two = _WHICH_DAY.sub("", one), _WHICH_DAY.sub("", two)
+    return one == two and len(one) >= 8
+
+
 def _misspelt(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """"Yasmine Hamdan" and "Hamdam", the same evening in the same town. One longer
     word differs by a letter; "Gruppe A" and "B", "VF" and "VO" are two events."""
@@ -123,7 +141,7 @@ def _one_place(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 
 def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """Both rows start on the same day; the caller has seen to that."""
-    if _told_by_two_communes(a, b) or _misspelt(a, b):
+    if _told_by_two_communes(a, b) or _house_and_commune(a, b) or _misspelt(a, b):
         return True
     if a.get("time") and b.get("time") and a["time"] != b["time"]:
         return False

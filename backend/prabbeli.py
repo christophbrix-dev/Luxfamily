@@ -70,13 +70,44 @@ def shows(html: str, today: date) -> List[Show]:
     return found
 
 
-def show_text(html: str, title: str) -> str:
-    """The prose below the title on the show's own page."""
+class Page(NamedTuple):
+    text: str
+    house: str
+    street: str
+    town: str
+    tariff: str
+
+
+def _field(soup: BeautifulSoup, css: str) -> str:
+    tag = soup.select_one(css)
+    return re.sub(r"\s+", " ", tag.get_text(" ")).strip() if tag else ""
+
+
+def _tariff(soup: BeautifulSoup) -> str:
+    """What one evening costs an adult. "Combi Ticket Adultes (09 + 10.04)" is two
+    evenings, and a student is no child: neither is said as the price."""
+    for row in soup.select(".views-field-field-prices li"):
+        who, amount = _field(row, ".double-field-first"), _field(row, ".double-field-second")
+        if re.fullmatch(r"gratis|gratuit|entrée (?:libre|gratuite)", who, re.IGNORECASE) and re.fullmatch(r"0*[.,]?0*", amount):
+            return "Gratis"
+        if re.fullmatch(r"adultes?|erwachsene[r]?|adults?", who, re.IGNORECASE) and re.fullmatch(r"\d+[.,]\d{2}", amount):
+            return f"{amount} €"
+    return ""
+
+
+def show_page(html: str, title: str) -> Page:
+    """The show's own page. Where it takes place stands in a field: the Prabbeli
+    also announces what is on next door, in the Brandbau."""
     soup = BeautifulSoup(html or "", "lxml")
-    for tag in soup(["title", "script", "style", "nav", "header", "footer", "aside"]):
+    place = [_field(soup, css) for css in (".views-field-field-lieu .field-content", ".views-field-field-adresse .address-line1",
+                                           ".views-field-field-adresse .locality")]
+    tariff = _tariff(soup)
+    for tag in soup(["title", "script", "style", "nav", "header", "footer", "aside"]) + soup.select(
+            ".views-field-field-prices, .views-field-field-lieu, .views-field-field-adresse"):
         tag.decompose()
     text = re.sub(r"\s+", " ", soup.get_text(" "))
     _, here, rest = text.partition(title)
     # Below it comes the rest of the programme: "März 06 19:30 ----- …".
-    prose = re.split(r"\s*(?:[^\W\d_]{3,10} \d{1,2} \d{1,2}:\d{2} -{3,}|Zurück Pause Weiter|Back to top)", rest, maxsplit=1)[0].strip()
-    return prose[:3000] if here and len(prose) > 20 else ""
+    prose = re.split(r"\s*(?:(?:Ticket )?Programme CULTUREL\b|[^\W\d_]{3,10} \d{1,2} \d{1,2}:\d{2} -{3,}|Zurück Pause Weiter|Back to top)",
+                     rest, maxsplit=1)[0].strip()
+    return Page(prose[:3000] if here and len(prose) > 20 else "", *place, tariff)

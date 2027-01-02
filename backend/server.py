@@ -51,7 +51,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
 from event_ics import event_ics
-from duplicates import FIELDS as DUPLICATE_FIELDS, folded
+from duplicates import FIELDS as DUPLICATE_FIELDS, folded, says_sold_out
 import google_login
 from geo import MAX_RADIUS_KM, bounding_box, near_query, within_radius
 from importer_run import (
@@ -510,7 +510,10 @@ def _shortest_walk(doc: Dict[str, Any]) -> Optional[float]:
 
 
 def _sign_up_url(doc: Dict[str, Any]) -> str:
-    """Not beside a text that says one need not: then the button is for something else."""
+    """Not beside a text that says one need not: then the button is for something else.
+    And not when every seat is gone."""
+    if any(says_sold_out(title) for title in (doc.get("title") or {}).values()):
+        return ""
     if any(no_sign_up(text) for text in (doc.get("description") or {}).values()):
         return ""
     return doc.get("sign_up_url") or ""
