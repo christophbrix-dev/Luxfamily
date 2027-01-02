@@ -66,7 +66,7 @@ export default function AdminReports() {
           <View key={r.id} style={styles.card} testID={`report-row-${r.id}`}>
             <TouchableOpacity style={{ flex: 1, gap: 4 }} onPress={() => router.push(`/event/${r.event_id}`)}>
               <Text style={styles.venue}>{t(REASONS.find(([key]) => key === r.reason)?.[1] ?? "reportOther", lang)}</Text>
-              <Text style={styles.meta}>{r.event.title} · {r.event.start_date}</Text>
+              <Text style={styles.meta}>{[r.event.title, r.event.start_date].filter(Boolean).join(" · ")}</Text>
               {r.note ? <Text style={styles.meta}>„{r.note}“</Text> : null}
             </TouchableOpacity>
             <TouchableOpacity onPress={() => void done(r.id)} style={[styles.actionBtn, { backgroundColor: palette.primary }]}>

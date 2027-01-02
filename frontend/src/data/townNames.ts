@@ -7,7 +7,7 @@
 // No imports, so that script can run it under plain node.
 
 const OTHER_NAMES: Record<string, readonly string[]> = {
-  "Beaufort": ["Befort"],
+  "Beaufort": ["Beefort", "Befort"],
   "Beckerich": ["Biekerech"],
   "Berdorf": ["Bäerdref"],
   "Bertrange": ["Bartreng", "Bartringen"],

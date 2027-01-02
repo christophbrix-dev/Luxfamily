@@ -23,6 +23,8 @@ from geo import in_luxembourg
 logger = logging.getLogger("lux-backend.importers")
 
 PAGE = "https://eltereforum.lu/de/notre-agenda"
+# The same calendar in the other languages, each date under the same id.
+TRANSLATED = ("fr", "en")
 # "Treffen und Aktivitäten". The other categories are courses and talks for
 # parents: first aid, paperwork, prenatal classes.
 MEETINGS = "84b03a9f-e9d1-4275-a808-735870c06714"
@@ -57,8 +59,8 @@ class Meeting(NamedTuple):
     cancelled: bool
 
 
-def page_url(number: int) -> str:
-    return f"{PAGE}?categories={MEETINGS}" + (f"&page={number}" if number > 1 else "")
+def page_url(number: int, lang: str = "de") -> str:
+    return f"{PAGE.replace('/de/', f'/{lang}/')}?categories={MEETINGS}" + (f"&page={number}" if number > 1 else "")
 
 
 def date_url(date_id: str) -> str:
@@ -103,37 +105,57 @@ def _plain(html: str) -> str:
     return re.sub(r"\s+", " ", BeautifulSoup(html or "", "lxml").get_text(" ")).strip()
 
 
-def _title(activity: Dict[str, Any], full: bool) -> str:
+_WORDS = {
+    "de": ("ausgebucht", "Keine Anmeldung erforderlich.", "Anmeldung: über die Webseite des Veranstalters.", "Gesprochene Sprachen", "Treffpunkt"),
+    "fr": ("complet", "Sans inscription.", "Inscription : sur le site de l'organisateur.", "Langues parlées", "Lieu de rendez-vous"),
+    "en": ("fully booked", "No registration required.", "Registration: on the organiser's website.", "Languages spoken", "Meeting point"),
+}
+
+
+def _title(activity: Dict[str, Any], full: bool, lang: str = "de") -> str:
     title = (activity.get("subtitle") or activity.get("title") or "").strip()
     title = re.sub(r"(\d)(Monate|Jahre)", r"\1 \2", title)          # "(0-12Monate)"
-    return f"{title} (ausgebucht)" if full else title
+    return f"{title} ({_WORDS[lang][0]})" if full else title
 
 
 def _ages(activity: Dict[str, Any]) -> Optional[Tuple[int, int]]:
+    # "Escape Room (2-4)" stands in their group "1-4". The title knows better.
+    own = re.search(r"\((\d{1,2})\s?[-–]\s?(\d{1,2})(?:\s?(?:Jahre|ans|years))?\)", f"{activity.get('title') or ''} {activity.get('subtitle') or ''}")
     spans = [_AGES[key] for key in activity.get("audience") or [] if key in _AGES]
+    # Only within that group: "(0-12)" may as well be months, and "(10-12)" the hours.
+    if own and spans and int(own.group(1)) < 8 and min(s[0] for s in spans) <= int(own.group(1)) < int(own.group(2)) <= max(s[1] for s in spans):
+        return int(own.group(1)), int(own.group(2))
     return (min(s[0] for s in spans), max(s[1] for s in spans)) if spans else None
 
 
-def _text(activity: Dict[str, Any]) -> str:
+def _text(activity: Dict[str, Any], lang: str = "de") -> str:
     """Their own words, and below them what they state beside them."""
     lines = [_plain(activity.get("summary") or ""), _plain(activity.get("practicalInfo") or "")]
     registration = activity.get("registration")
     if registration == "none":
-        lines.append("Keine Anmeldung erforderlich.")
+        lines.append(_WORDS[lang][1])
     elif registration:
-        lines.append("Anmeldung: über die Webseite des Veranstalters.")
+        lines.append(_WORDS[lang][2])
     spoken = [_LANGUAGES[code] for code in activity.get("spokenLanguages") or [] if code in _LANGUAGES]
     if len(spoken) > 1:
-        lines.append(f"Gesprochene Sprachen: {'/'.join(spoken)}")
+        lines.append(f"{_WORDS[lang][3]}: {'/'.join(spoken)}")
     # The people who run a group are named on the page. Their names stay there.
     return "\n".join(filter(None, lines))
+
+
+def translations(found: List[Dict[str, Any]], lang: str) -> Dict[str, Tuple[str, str]]:
+    """{address of the date: (title, text)} from the page in this language. Who is
+    meant and what is taken is decided on the German one."""
+    return {m.url: (m.title, m.text) for activity in found if activity.get("language", lang) == lang for m in _dates(activity, lang)}
 
 
 def meetings(activity: Dict[str, Any]) -> List[Meeting]:
     """One entry for each date, or none when children are not meant."""
     name = f"{activity.get('title') or ''} {activity.get('subtitle') or ''}"
-    if activity.get("online") or _WITHOUT_CHILDREN.search(name):
-        return []
+    return [] if activity.get("online") or _WITHOUT_CHILDREN.search(name) else _dates(activity, "de")
+
+
+def _dates(activity: Dict[str, Any], lang: str) -> List[Meeting]:
     out = []
     for when in activity.get("dates") or []:
         try:
@@ -148,7 +170,7 @@ def meetings(activity: Dict[str, Any]) -> List[Meeting]:
             coords = {}
         out.append(Meeting(
             id=when["id"], url=date_url(when["id"]),
-            title=_title(activity, bool(when.get("isFull"))), text=_text(activity) + (f"\nTreffpunkt: {_plain(own)}" if isinstance(own, str) and own.strip() not in ("", (place.get("name") or "").strip()) else ""),
+            title=_title(activity, bool(when.get("isFull")), lang), text=_text(activity, lang) + (f"\n{_WORDS[lang][4]}: {_plain(own)}" if isinstance(own, str) and own.strip() not in ("", (place.get("name") or "").strip()) else ""),
             day=starts.date().isoformat(), time=f"{starts:%H:%M} - {ends:%H:%M}",
             ages=_ages(activity), free=activity.get("pricing") == "free",
             venue=(place.get("name") or "").strip(),

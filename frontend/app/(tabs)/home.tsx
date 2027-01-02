@@ -17,7 +17,7 @@ import { isOver, todayIso, tooLateToday } from "@/src/utils/eventDates";
 import { useNow } from "@/src/hooks/useNow";
 import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom } from "@/src/utils/homePicks";
 import { agesInWords, asked } from "@/src/i18n/childAge";
-import { BUDGET_LIMITS } from "@/src/utils/personalization";
+import { BUDGET_LIMITS, likes } from "@/src/utils/personalization";
 import { cantonAffinity } from "@/src/utils/cantons";
 import { soldOut } from "@/src/utils/eventLists";
 import { hasOwnPhoto } from "@/src/utils/photo";
@@ -68,8 +68,8 @@ export default function Home() {
   const featured = useMemo(
     () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(now), hasOwnPhoto, 4, ages,
       (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(dated(p), now),
-      BUDGET_LIMITS[userProfile.budget] ?? null),
-    [chip, places, ages, userProfile.preferredCantons, userProfile.budget, now],
+      BUDGET_LIMITS[userProfile.budget] ?? null, (p) => likes(p.category, userProfile.interests)),
+    [chip, places, ages, userProfile.preferredCantons, userProfile.budget, userProfile.interests, now],
   );
   // What the suggestions go by, in words: whoever sees it can correct it.
   const audience = !ages ? null
@@ -179,6 +179,12 @@ export default function Home() {
               <Ionicons name="chevron-forward" size={18} color={palette.primaryDark} />
             </TouchableOpacity>
           ) : null}
+          {places ? (
+            <TouchableOpacity style={styles.allEvents} onPress={() => router.replace("/(tabs)/events")} accessibilityRole="button" testID="home-all-events">
+              <Text style={styles.allEventsTxt}>{t("allEvents", lang)}</Text>
+              <Ionicons name="chevron-forward" size={18} color={palette.primaryDark} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <TouchableOpacity
@@ -272,12 +278,14 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     paddingHorizontal: 16, borderRadius: radii.md, backgroundColor: palette.primaryLight,
   },
   moreIdeasTxt: { flex: 1, fontSize: 15, fontWeight: "700", color: palette.primaryDark },
+  allEvents: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  allEventsTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   feed: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
   placesEntry: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginTop: 20,
     padding: 14,
     borderRadius: radii.md,
@@ -292,7 +300,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginTop: 20,
     paddingVertical: 12,
     borderRadius: radii.md,

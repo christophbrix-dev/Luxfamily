@@ -54,7 +54,8 @@ export function soldOut(title: Text): boolean {
 
 const span = (group: string): [number, number] => {
   const [from, to] = group.split("-");
-  return [parseInt(from, 10), to ? parseInt(to, 10) : 99];
+  // "3" is a child of three, "15+" everybody from there on.
+  return [parseInt(from, 10), to ? parseInt(to, 10) : group.endsWith("+") ? 99 : parseInt(from, 10)];
 };
 
 /** Suits at least one of the ticked ages. An age nobody stated rules nothing out. */

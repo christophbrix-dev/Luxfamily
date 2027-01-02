@@ -241,9 +241,9 @@ export type CantonOption = {
 };
 
 export const CANTON_OPTIONS: CantonOption[] = [
-  { id: "Luxembourg",         labels: { en: "Luxembourg (city)", de: "Luxembourg (Stadt)", fr: "Luxembourg (ville)",
-      lb: "Lëtzebuerg (Stad)",
-      pt: "Luxemburgo (cidade)",
+  { id: "Luxembourg",         labels: { en: "Luxembourg", de: "Luxemburg", fr: "Luxembourg",
+      lb: "Lëtzebuerg",
+      pt: "Luxemburgo",
     } },
   { id: "Esch-sur-Alzette",   labels: { en: "Esch-sur-Alzette",  de: "Esch-sur-Alzette",   fr: "Esch-sur-Alzette",
       lb: "Esch-Uelzecht",
@@ -325,20 +325,6 @@ export const BUDGET_OPTIONS: BudgetOption[] = [
 // ---------------------------------------------------------------------------
 
 export const ONBOARDING_COPY = {
-  welcomeTitle: {
-    en: "Welcome to Wat Elo?",
-    de: "Willkommen bei Wat Elo?",
-    fr: "Bienvenue chez Wat Elo?",
-    lb: "Wëllkomm bei Wat Elo?",
-    pt: "Bem-vindo ao Wat Elo?",
-  },
-  welcomeSubtitle: {
-    en: "Answer a few quick questions so we can suggest the right places and events for you.",
-    de: "Beantworte ein paar kurze Fragen, damit wir dir die passenden Orte & Events zeigen.",
-    fr: "Répondez à quelques questions rapides pour voir les activités adaptées.",
-    lb: "Beäntwer e puer kuerz Froen, fir datt mir dir déi richteg Plazen an Eventer weisen.",
-    pt: "Responda a algumas perguntas rápidas para lhe sugerirmos os locais e eventos certos.",
-  },
   personaTitle:  { en: "Who are you?",       de: "Wer bist du?",      fr: "Qui êtes-vous ?",       lb: "Wie bass du?", pt: "Qual é o seu perfil?", },
   personaSub:    { en: "Pick the one that fits best.",
                     de: "Wähle, was am besten passt.",
@@ -364,11 +350,11 @@ export const ONBOARDING_COPY = {
                     fr: "Quel est votre budget ?",
                     lb: "Wat ass däi Budget?",
                     pt: "Qual é o seu orçamento?", },
-  budgetSub:     { en: "Per adult ticket. We'll rank cheaper options higher.",
-                    de: "Pro Erwachsenen-Ticket. Günstigere Optionen werden bevorzugt.",
-                    fr: "Par billet adulte. Les moins chers seront priorisés.",
-                    lb: "Pro Ticket fir Erwuessener. Wat méi bëlleg ass, kënnt virdrun.",
-                    pt: "Por bilhete de adulto. As opções mais baratas têm prioridade.", },
+  budgetSub:     { en: "Per adult ticket. We suggest nothing that costs more. Where no price is stated, we say so.",
+                    de: "Pro Erwachsenen-Ticket. Was mehr kostet, schlagen wir nicht vor. Wo kein Preis angegeben ist, steht das dabei.",
+                    fr: "Par billet adulte. Nous ne proposons rien de plus cher. Si aucun prix n'est indiqué, nous le disons.",
+                    lb: "Pro Ticket fir Erwuessener. Wat méi kascht, schloe mir net vir. Wou kee Präis uginn ass, steet dat derbäi.",
+                    pt: "Por bilhete de adulto. Não sugerimos nada mais caro. Quando o preço não é indicado, dizemo-lo.", },
   doneTitle:     { en: "You're all set!",       de: "Fertig!",                    fr: "C'est parti !",              lb: "Fäerdeg!", pt: "Tudo pronto!", },
   doneSub:       { en: "You can change any of this later in your Profile.",
                     de: "Du kannst das jederzeit in deinem Profil ändern.",
@@ -380,7 +366,8 @@ export const ONBOARDING_COPY = {
   // Counters appended to a subtitle: "Wielt 3 oder méi. · 5 ausgewielt".
   // These were written straight into the JSX in English, so a user who had
   // just chosen Lëtzebuergesch met "5 selected" on the next screen.
-  selected:      { en: "selected",              de: "ausgewählt",                  fr: "sélectionnés",               lb: "ausgewielt", pt: "selecionados", },
+  selected:      { en: "({n} selected)",        de: "({n} ausgewählt)",                fr: "({n} sélectionnés)",         lb: "({n} ausgewielt)", pt: "({n} selecionados)", },
+  selectedOne:   { en: "({n} selected)",        de: "({n} ausgewählt)",            fr: "({n} sélectionné)",          lb: "({n} ausgewielt)", pt: "({n} selecionado)", },
   // The summary line on the final screen. Singular and plural are separate
   // entries rather than an English-shaped "interest" + "s": the plural is not
   // a suffix in German or Luxembourgish.

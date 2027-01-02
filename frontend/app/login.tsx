@@ -154,7 +154,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     flex: 1,
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 28,
+    paddingBottom: 48,
   },
   langRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   langChip: {

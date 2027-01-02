@@ -191,14 +191,14 @@ check("and a dark-mode button takes dark text, not white",
 // One component in both places, or changing the colour later would feel like
 // a different decision from making it the first time.
 for (const [where, file] of [
-  ["onboarding", "app/onboarding.tsx"],
   ["settings", "app/preferences.tsx"],
 ]) {
   const src = readFileSync(file, "utf8");
   check(`${where} uses the picker`, /<AccentPicker/.test(src), true);
 }
-check("onboarding asks it as its own step",
-  /step === "colour"/.test(readFileSync("app/onboarding.tsx", "utf8")), true);
+// It was a question of its own at the start until January 2027. Two testers
+// counted sixteen taps before the first idea, and this one has its place in the profile.
+check("the start does not ask for it", /AccentPicker/.test(readFileSync("app/onboarding.tsx", "utf8")), false);
 
 // The context has to hand the choice out, or the app keeps the old colour
 // while the storage holds the new one.

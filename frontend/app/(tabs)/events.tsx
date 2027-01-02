@@ -9,25 +9,33 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Lang } from "@/src/data/places";
 import { townIn } from "@/src/data/lbTowns";
+import { whereIn } from "@/src/i18n/where";
+import { writtenFor } from "@/src/utils/textLang";
 import { languageLine } from "@/src/i18n/languageLine";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
 import { ageLabel } from "@/src/utils/toPlace";
 import { foldSeries, soldOut } from "@/src/utils/eventLists";
+import { timeText } from "@/src/utils/eventWhen";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
-import { MONTHS } from "@/src/i18n/dates";
+import { agesInWords } from "@/src/i18n/childAge";
+import { monthAbbr, MONTHS } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
-import { needsLocation, radiusWindow } from "@/src/utils/eventQuery";
-import { boxDate, dateNote, isOver, relevantFrom, todayIso } from "@/src/utils/eventDates";
-import { optionLabel } from "@/src/i18n/optionLabels";
+import { nextWeekendSpan, tomorrowSpan, weekendSpan } from "@/src/utils/agenda";
+import { fromHome, homeCantons } from "@/src/utils/cantons";
+import { asPickable, forReader, isForKids, kidsAges, onlyFor } from "@/src/utils/homePicks";
+import { distanceKm } from "@/src/utils/viewport";
+import { boxDate, byWhen, dateNote, isOver, isWithin, relevantFrom, todayIso } from "@/src/utils/eventDates";
+import { optionLabel, WEEKDAYS } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
 import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -44,6 +52,9 @@ type EventGroup = { label: string; items: ApiEventSummary[]; kind?: "venue" | "d
  * They should not be sorted chronologically — instead we put them in their
  * own "Always open" group.
  */
+const WHENS = ["Anytime", "Today", "Tomorrow", "This weekend", "Next weekend"] as const;
+type When = (typeof WHENS)[number];
+
 function isVenue(event: ApiEventSummary): boolean {
   return (event.source_name ?? "").startsWith("Curated");
 }
@@ -61,8 +72,7 @@ function monthLabel(d: Date, lang: Lang): string {
 /** "30. Okt" — the month names the app already carries, shortened. */
 function shortDate(iso: string, lang: Lang): string {
   const d = new Date(iso);
-  const month = MONTHS[lang]?.[d.getMonth()]?.slice(0, 3)
-                ?? d.toLocaleDateString(undefined, { month: "short" });
+  const month = MONTHS[lang][d.getMonth()];
   return lang === "fr" ? `${d.getDate()} ${month.toLowerCase()}` : lang === "en" || lang === "pt" ? `${d.getDate()} ${month}` : `${d.getDate()}. ${month}`;
 }
 
@@ -82,16 +92,12 @@ function groupEvents(
   // led the list and opened an "August" heading inside a list of what is still
   // to come. relevantFrom collapses that to today; see src/utils/eventDates.ts.
   //
-  // Inside a day the newer start wins, so what begins today sits above what
-  // has been running for weeks. The backend sorts by the same rule, so a
-  // second page arrives in the order this one expects.
+  // Inside a day it goes by the clock, and what has been running for weeks
+  // comes after what begins that day; see byWhen.
   const today = todayIso();
   dated.sort((a, b) => {
     if (a.featured !== b.featured) return a.featured ? -1 : 1;
-    const ra = relevantFrom(a.start_date, today);
-    const rb = relevantFrom(b.start_date, today);
-    if (ra !== rb) return ra.localeCompare(rb);
-    return b.start_date.localeCompare(a.start_date);
+    return byWhen(a, b, today);
   });
 
   // Group dated events by month, preserving insertion order (already sorted).
@@ -134,8 +140,15 @@ export default function EventsTab() {
   // How far the list may reach. "Anywhere" by default: an agenda that silently
   // hides everything outside a radius nobody chose is worse than a long one.
   const [distance, setDistance] = useState<string>("Anywhere");
-  // Never prompts on mount; the prompt only follows a press on a radius chip.
+  // When, for whom, for how much. The list was 768 rows with a radius and nothing else.
+  const [when, setWhen] = useState<When>("Anytime");
+  const [kids, setKids] = useState(false);
+  const [free, setFree] = useState(false);
+  // Never prompts on mount; the prompt only follows a press on a radius chip, and
+  // only where no canton is known to measure from.
   const { coords, request: requestLocation } = useUserLocation();
+  const cantons = userProfile.preferredCantons;
+  const homes = useMemo(() => homeCantons(cantons), [cantons]);
 
   // Personalization on/off — starts ON if the user has a profile, but the
   // user can flip it off with the "Show all" toggle at the top.
@@ -147,18 +160,13 @@ export default function EventsTab() {
   // "wheelchair" there opened this tab on nothing, without touching a filter.
   const load = useCallback(async () => {
     try {
-      const rows = await api.publicEvents({
-        // Narrows only. The server keeps the date in charge, so a concert in
-        // three months two streets away does not climb over tomorrow's fete.
-        ...radiusWindow(distance, coords),
-      });
-      setEvents(rows);
+      setEvents(await api.publicEvents({}));
       setError(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to load events");
       // What was loaded stays; without a connection it is still the best there is.
     }
-  }, [distance, coords]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -174,7 +182,21 @@ export default function EventsTab() {
   // events is null, and the useMemo below lists it as a dependency — so the
   // ranking ran again on every render of a screen that had nothing to rank.
   const now = useNow();
-  const filtered = useMemo(() => (events ?? []).filter((e) => !isOver(e, now)), [events, now]);
+  const km = Number(/^\d+/.exec(distance)?.[0] ?? 0);
+  // A radius is counted only when it is actually in effect: without a place to
+  // measure from it narrows nothing, and a badge would be claiming otherwise.
+  const radiusApplies = km > 0 && (coords !== null || homes.length > 0);
+  const filtered = useMemo(() => {
+    const today = todayIso(now);
+    const span = when === "Today" ? { from: today, to: today } : when === "Tomorrow" ? tomorrowSpan(today)
+      : when === "This weekend" ? weekendSpan(today) : when === "Next weekend" ? nextWeekendSpan(today) : null;
+    const ages = kidsAges(userProfile.persona, userProfile.childAgeGroups);
+    return (events ?? []).filter((e) => !isOver(e, now)
+      && (!span || isWithin(e, span.from, span.to))
+      && (!free || e.price_free)
+      && (!kids || (ages?.length ? forReader(asPickable(e), ages) : isForKids(asPickable(e))))
+      && (!radiusApplies || (coords ? distanceKm(coords, e) : fromHome(e, cantons, 0)?.km ?? Infinity) <= km));
+  }, [events, now, when, kids, free, userProfile.persona, userProfile.childAgeGroups, radiusApplies, coords, cantons, km]);
 
   const { forYou, others, isPersonalized } = useMemo(() => {
     if (!personalizationOn) {
@@ -190,11 +212,9 @@ export default function EventsTab() {
     () => groupEvents(series.map((s) => s.event), lang, t("alwaysOpen", lang)),
     [series, lang],
   );
-  // A radius is counted only when it is actually in effect: without a position
-  // it narrows nothing, and a badge that counts it would be claiming otherwise.
-  const radiusApplies = distance !== "Anywhere" && coords !== null;
-  const radiusIdle = needsLocation(distance, coords);
-  const activeFilterCount = radiusApplies ? 1 : 0;
+  const radiusIdle = km > 0 && !radiusApplies;
+  const activeFilterCount = [radiusApplies, when !== "Anytime", kids, free].filter(Boolean).length;
+  const clear = () => { setDistance("Anywhere"); setWhen("Anytime"); setKids(false); setFree(false); };
   const hasProfile = !!userProfile.persona && userProfile.persona !== "skipped";
 
   return (
@@ -210,16 +230,21 @@ export default function EventsTab() {
               : t("loading", lang)}
           </Text>
         </View>
-        <View style={styles.headerBadge}>
-          <Ionicons name="calendar" size={16} color={palette.primaryDark} />
-        </View>
       </View>
 
       {/* Shown whenever the list has loaded, not only when it has rows. A
           radius can empty the list, and hiding the chips at that moment would
           leave no way to widen it again. */}
       {events !== null && !error ? (
-        <View style={styles.chipsWrap}>
+        <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow} style={styles.chipsOuter}>
+          {WHENS.map((w) => (
+            <FilterChip key={w} label={w === "Anytime" ? t("all", lang) : optionLabel(w, lang)} icon="calendar-outline" active={when === w} onPress={() => setWhen(w)} testID={`events-when-${w}`} />
+          ))}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow} style={styles.chipsOuter}>
+          <FilterChip label={optionLabel("Kids", lang)} icon="happy-outline" active={kids} onPress={() => setKids((on) => !on)} testID="events-kids" />
+          <FilterChip label={t("freeOnly", lang)} icon="pricetag-outline" active={free} onPress={() => setFree((on) => !on)} testID="events-free" />
           {DISTANCE_OPTIONS.map((d) => (
             <FilterChip
               key={d}
@@ -230,22 +255,26 @@ export default function EventsTab() {
                 setDistance(d);
                 // The one moment where a location prompt is plainly the
                 // user's own doing.
-                if (d !== "Anywhere" && !coords) void requestLocation();
+                if (d !== "Anywhere" && !coords && !homes.length) void requestLocation();
               }}
             />
           ))}
           {activeFilterCount > 0 && (
             <TouchableOpacity
               style={styles.clearChip}
-              onPress={() => {
-                setDistance("Anywhere");
-              }}
+              onPress={clear}
               testID="events-clear-filters"
             >
               <Ionicons name="close-circle" size={14} color={palette.textSecondary} />
               <Text style={styles.clearChipTxt}>{t("clear", lang)}</Text>
             </TouchableOpacity>
           )}
+        </ScrollView>
+        {radiusApplies ? (
+          <Text style={styles.radiusNote} testID="events-radius-from">
+            {coords ? t("asCrowFlies", lang) : t("withinOf", lang).replace("{town}", homes.map((h) => townIn(lang, h.canton)).join(" / "))}
+          </Text>
+        ) : null}
         </View>
       ) : null}
 
@@ -288,6 +317,9 @@ export default function EventsTab() {
           <Ionicons name="filter-outline" size={40} color={palette.textMuted} />
           <Text style={styles.emptyTitle}>{t("noMatches", lang)}</Text>
           <Text style={styles.emptyTxt}>{t("tryRemovingFilter", lang)}</Text>
+          <TouchableOpacity onPress={clear} style={styles.clearChip} accessibilityRole="button" testID="events-empty-clear">
+            <Text style={styles.forYouLink}>{t("showEverything", lang)}</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ScrollView
@@ -375,7 +407,10 @@ function EventRow({
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const venue = isVenue(event);
   const price = priceOnCard(cardPrice(event.price_free, event.price_adult, event.price_child, event.price_source), lang);
-  const languages = languageLine({ text: event.text_lang, texts: event.text_langs, spoken: event.spoken }, lang);
+  const languages = languageLine({ text: writtenFor(event, lang), texts: event.text_langs, spoken: event.spoken }, lang);
+  const { width } = useWindowDimensions();
+  const { userProfile } = useApp();
+  const one = onlyFor({ ageStated: event.age_source === "event", ageMin: event.age_min, ageMax: event.age_max }, userProfile.persona === "family" ? userProfile.childAgeGroups : []);
   const ageStated = ageLabel(event.age_min, event.age_max, event.age_source === "event");
   const today = todayIso();
   // The box answers "when can I go", so a running event shows today rather
@@ -384,8 +419,7 @@ function EventRow({
   const date = new Date(boxDate(event, today));
   const note = dateNote(event, today);
   const day = date.getDate();
-  const monthShort = MONTHS[lang]?.[date.getMonth()]?.slice(0, 3).toUpperCase()
-                    ?? date.toLocaleDateString(undefined, { month: "short" });
+  const monthShort = monthAbbr(date.getMonth(), lang);
 
   // The button beside the row, not in it: a screen reader takes a row as one thing.
   return (
@@ -402,11 +436,12 @@ function EventRow({
           </View>
         ) : (
           <View style={styles.dateBox}>
+            <Text style={styles.dateWeekday}>{WEEKDAYS[lang][date.getDay()]}</Text>
             <Text style={styles.dateDay}>{day}</Text>
             <Text style={styles.dateMonth}>{monthShort}</Text>
           </View>
         )}
-        {event.image ? (
+        {event.image && width >= 360 ? (
           <Image source={{ uri: event.image }} style={styles.thumb} contentFit="cover" />
         ) : null}
         <View style={{ flex: 1 }}>
@@ -434,25 +469,32 @@ function EventRow({
           <View style={styles.metaRow}>
             <Ionicons name="location-outline" size={11} color={palette.textSecondary} />
             <Text style={styles.metaTxt} numberOfLines={1}>
-              {townIn(lang, event.town)}{event.canton !== event.town ? ` · ${townIn(lang, event.canton)}` : ""}
+              {whereIn(event, lang)}{event.canton !== event.town ? ` · ${townIn(lang, event.canton)}` : ""}
             </Text>
           </View>
           <View style={styles.metaRow}>
             <Ionicons name="time-outline" size={11} color={palette.textSecondary} />
             <Text style={styles.metaTxt} numberOfLines={1}>
-              {venue ? t("alwaysOpen", lang) : (event.time || t("timeNotStated", lang))}
+              {venue ? t("alwaysOpen", lang) : timeText(event, lang)}
             </Text>
           </View>
           {languages ? (
             <View style={styles.metaRow} testID={`event-language-${event.id}`}>
               <Ionicons name="chatbubble-outline" size={11} color={languages.welcome ? palette.primaryDark : palette.textSecondary} />
-              <Text style={[styles.metaTxt, languages.welcome && { color: palette.primaryDark, fontWeight: "700" }]} numberOfLines={1}>{languages.line}</Text>
+              <Text style={[styles.metaTxt, languages.welcome && { color: palette.primaryDark, fontWeight: "700" }]}>{languages.line}</Text>
             </View>
           ) : null}
           {price || ageStated ? (
             <View style={styles.metaRow} testID={`event-facts-${event.id}`}>
               <Ionicons name={ageStated ? "people-outline" : "pricetag-outline"} size={11} color={palette.textSecondary} />
               <Text style={styles.metaTxt} numberOfLines={1}>{[ageStated, price].filter(Boolean).join(" · ")}</Text>
+            </View>
+          ) : null}
+          {one.length ? <Text style={[styles.metaTxt, { fontWeight: "700", color: palette.textPrimary, marginTop: 2 }]}>{t("onlyForAge", lang).replace("{ages}", agesInWords(one, lang))}</Text> : null}
+          {event.must_sign_up ? (
+            <View style={styles.metaRow}>
+              <Ionicons name="create-outline" size={11} color={palette.textSecondary} />
+              <Text style={styles.metaTxt}>{t("mustSignUp", lang)}</Text>
             </View>
           ) : null}
           {/* Only for an entry that began before today — see dateNote.
@@ -515,7 +557,9 @@ function FilterChip({
   icon,
   active,
   onPress,
+  testID,
 }: {
+  testID?: string;
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   active: boolean;
@@ -528,12 +572,14 @@ function FilterChip({
       onPress={onPress}
       activeOpacity={0.85}
       style={[styles.chip, active && styles.chipActive]}
-      testID={`events-filter-${label.toLowerCase().replace(/\s+/g, "-")}`}
+      accessibilityRole="button"
+      aria-pressed={active}
+      testID={testID ?? `events-filter-${label.toLowerCase().replace(/\s+/g, "-")}`}
     >
       <Ionicons
         name={icon}
         size={14}
-        color={active ? "#fff" : palette.textSecondary}
+        color={active ? activeFill(palette, effective).color : palette.textSecondary}
       />
       <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{label}</Text>
     </TouchableOpacity>
@@ -552,14 +598,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   },
   h1: { fontSize: 30, fontWeight: "800", color: palette.textPrimary, letterSpacing: -0.5 },
   sub: { color: palette.textSecondary, marginTop: 2, fontSize: 13 },
-  headerBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: palette.primaryLight,
-    justifyContent: "center",
-    alignItems: "center",
-  },
   loadingWrap: { flex: 1, justifyContent: "center", alignItems: "center" },
   emptyWrap: { padding: 40, alignItems: "center", gap: 10, flexGrow: 1, justifyContent: "center" },
   emptyTitle: { fontSize: 16, fontWeight: "700", color: palette.textPrimary, marginTop: 6 },
@@ -607,9 +645,13 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   laterTxt: { fontSize: 13, fontWeight: "700", color: palette.primaryDark },
   metaRow: { flexDirection: "row", gap: 4, alignItems: "center", marginTop: 2 },
   metaTxt: { fontSize: 12, color: palette.textSecondary },
+  // flexShrink: 0 because a flex child may be squeezed below its height on the web.
+  chipsOuter: { flexGrow: 0, flexShrink: 0 },
+  radiusNote: { paddingHorizontal: 20, paddingBottom: 10, fontSize: 12, color: palette.textSecondary },
+  dateWeekday: { fontSize: 11, fontWeight: "600", color: palette.primaryDark },
   chipsRow: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 10,
     gap: 8,
     flexDirection: "row",
     alignItems: "center",
@@ -627,14 +669,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   },
   locationNoticeTxt: { flex: 1, fontSize: 12, color: palette.textSecondary, lineHeight: 17 },
   locationNoticeAction: { fontWeight: "700", color: palette.primary },
-  chipsWrap: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    gap: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-  },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -710,7 +744,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   },
   forYouSub: {
     fontSize: 12,
-    color: "#047857",
+    color: palette.textSecondary,
     marginBottom: 10,
   },
   enableBanner: {

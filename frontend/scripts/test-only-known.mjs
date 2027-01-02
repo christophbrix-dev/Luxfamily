@@ -34,8 +34,8 @@ function code(path) {
 // --- price -------------------------------------------------------------------
 const same = (v) => ({ en: v, de: v, fr: v });
 check("free", priceNote({ price_free: true, price_adult: 0 }), { kind: "free" });
-check("an amount", priceNote({ price_adult: 14, price_label: same("14.00 €") }), { kind: "amount", text: "14.00 €" });
-check("a whole course", priceNote({ price_adult: 135, price_source: "course" }), { kind: "course", text: "135.00 €" });
+check("an amount", priceNote({ price_adult: 14, price_label: same("14.00 €") }), { kind: "amount", amount: 14 });
+check("a whole course", priceNote({ price_adult: 135, price_source: "course" }), { kind: "course", amount: 135 });
 check("who announces it, only where no house is named", [announcedBy({ source_name: "Mudam Luxembourg — Sitemap" }),
   announcedBy({ source_name: "Casino Luxembourg (Contemporary Art) — Sitemap" }), announcedBy({ venue: "Cube 521", source_name: "Clervaux (Gemeng) — Agenda" }), announcedBy({})],
 ["Mudam Luxembourg", "Casino Luxembourg", null, null]);

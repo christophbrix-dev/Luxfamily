@@ -72,14 +72,6 @@ export default function Calendar() {
           contentContainerStyle={styles.chipRow}
           style={styles.chipRowOuter}
         >
-          {small ? (
-            <Chip
-              label={`${kidsOnly ? "✓ " : ""}${optionLabel("Kids", lang)}`}
-              active={kidsOnly}
-              onPress={() => setKidsOnly((on) => !on)}
-              testID="cal-chip-kids"
-            />
-          ) : null}
           <Chip
             label={optionLabel("Today", lang)}
             active={chip === "today"}
@@ -120,6 +112,19 @@ export default function Calendar() {
             />
           ))}
         </ScrollView>
+
+        {small ? (
+          <View style={styles.kidsRow}>
+            <Chip
+              label={`${kidsOnly ? "✓ " : ""}${optionLabel("Kids", lang)}`}
+              active={kidsOnly}
+              onPress={() => setKidsOnly((on) => !on)}
+              testID="cal-chip-kids"
+            />
+          </View>
+        ) : null}
+        {/* The chosen chip may lie outside the screen: "1 idea" looked like all there is. */}
+        <Text style={styles.spanTxt} testID="cal-span">{from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`}</Text>
 
         {loading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
@@ -166,6 +171,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   // chips were simply not on screen.
   chipRowOuter: { marginTop: 18, marginBottom: 4, maxHeight: 56, flexShrink: 0, marginHorizontal: -20 },
   chipRow: { gap: 8, alignItems: "center", height: 56, paddingHorizontal: 20 },
+  kidsRow: { flexDirection: "row", marginTop: 4 },
+  spanTxt: { marginTop: 6, fontSize: 15, fontWeight: "600", color: palette.textSecondary },
   groupList: { marginTop: 14, gap: 28 },
   group: { gap: 12 },
   groupLabel: {

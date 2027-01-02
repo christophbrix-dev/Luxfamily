@@ -15,8 +15,10 @@
 //     for that: its page did not answer.
 //   - `calm` is a recommendation and the screen says so. Hardly any place
 //     states how loud it is.
-//   - no opening hours and no prices written down here. They change every
-//     holiday; the link does not. Where OpenStreetMap has hours, `osm` names the
+//   - no opening hours written down here. They change every holiday; the link does
+//     not. backend/pick_hours.py reads them anew each day, where a page prints them
+//     by date. `price` only with the day it was read, and the screen says that day.
+//     Where OpenStreetMap has hours, `osm` names the
 //     entry: the screen shows them as what they are, somebody's note. A closure for the season is worth a date, see `reopens`.
 //   - `osm` only after its hours were held against the place's own page. For MIGO,
 //     All In and PiKo they were wrong: MIGO is shut on Mondays and Fridays.
@@ -44,7 +46,7 @@ export const WHAT = {
   bowling: { en: "Bowling and indoor play area", de: "Bowling und Spielbereich drinnen", fr: "Bowling et espace de jeux intérieur", lb: "Bowling a Spillberäich dobannen", pt: "Bowling e espaço de jogos coberto" },
   arcade: { en: "Bowling, arcade and virtual games", de: "Bowling, Spielautomaten und virtuelle Spiele", fr: "Bowling, jeux d'arcade et jeux virtuels", lb: "Bowling, Spillautomaten a virtuell Spiller", pt: "Bowling, máquinas de jogos e jogos virtuais" },
   pool: { en: "Swimming pool", de: "Schwimmbad", fr: "Piscine", lb: "Schwämm", pt: "Piscina" },
-  childrensMuseum: { en: "Museum for children to join in", de: "Mitmach-Museum für Kinder", fr: "Musée interactif pour enfants", lb: "Musée fir matzemaachen, fir Kanner", pt: "Museu interativo para crianças" },
+  childrensMuseum: { en: "Museum for children to join in", de: "Mitmach-Museum für Kinder", fr: "Musée interactif pour enfants", lb: "Musée fir Kanner, fir matzemaachen", pt: "Museu interativo para crianças" },
   science: { en: "Science to try out", de: "Wissenschaft zum Ausprobieren", fr: "Les sciences à expérimenter", lb: "Wëssenschaft fir auszeprobéieren", pt: "Ciência para experimentar" },
   natureMuseum: { en: "Natural history museum", de: "Naturkundemuseum", fr: "Musée d'histoire naturelle", lb: "Naturmusée", pt: "Museu de história natural" },
   artMuseum: { en: "Museum of modern art", de: "Museum für moderne Kunst", fr: "Musée d'art moderne", lb: "Musée fir modern Konscht", pt: "Museu de arte moderna" },
@@ -104,10 +106,14 @@ export type HandPick = {
   shutOn?: readonly string[];
   /** Needs a booking and is not open every day. */
   bookAhead?: boolean;
+  /** Open to everybody for a few hours a week only. */
+  fewHours?: boolean;
   /** Not a place that is open but something that happens on certain days. */
   setDates?: boolean;
   /** Required on the baby list, and only there: what is said, and where. */
   baby?: { says: readonly (keyof typeof BABY)[]; sources: readonly string[] };
+  /** In euros, as their own page or the tourist office has it on that day. */
+  price?: { child?: string; adult?: string; read: string };
   /** A way to walk: its length and how hard, as the tourist office has it. */
   walk?: { km: number; hard?: "easy" | "medium" };
   /** Nobody says whether a family can simply turn up. */
@@ -121,11 +127,11 @@ export const PICKS: readonly HandPick[] = [
   // Indoor play
   { id: "migo", what: "indoorGolf", name: "MIGO", town: "Eschweiler", sign: "⛳", lists: ["rain", "baby"],
     shut: [1, 5], shutOn: ["01-01"],
-    lat: 49.99622, lng: 5.9485, url: "https://www.migo.lu/",
+    lat: 49.99622, lng: 5.9485, url: "https://www.migo.lu/", price: { child: "7–10,50", adult: "5,50", read: "2027-01-02" },
     baby: { says: ["fromZero", "smallest", "freeUnderTwo"],
       sources: ["https://www.migo.lu/fr/spillpark/informations-generales-spillpark", "https://www.migo.lu/fr/tarifs"] } },
   { id: "fuussekaul", what: "indoorPlay", name: "Fuussekaul", town: "Heiderscheid", sign: "🛝", lists: ["rain", "baby"],
-    lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground",
+    price: { child: "7,50", read: "2027-01-02" }, lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground",
     baby: { says: ["smallest"], sources: ["https://www.fuussekaul.lu/en/for-kids/indoor-playground"] } },
   { id: "all-in", what: "bowling", name: "All In Family Fun Center", town: "Heiderscheid", sign: "🎳", lists: ["rain", "baby"],
     shut: [1], shutOn: ["12-25", "01-01"],
@@ -142,12 +148,18 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.5561274, lng: 5.8625045, url: `${VISIT}fun-city`,
     baby: { says: ["smallest"], sources: [`${VISIT}fun-city`] } },
   { id: "beaufort", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Beaufort", sign: "🛝", lists: ["rain"],
-    lat: 49.83819, lng: 6.29486, url: `${VISIT}indoor-playground-and-bowling-center` },
+    price: { child: "4,50–8,50", read: "2027-01-02" }, lat: 49.83819, lng: 6.29486, url: `${VISIT}indoor-playground-and-bowling-center` },
   { id: "lultzhausen", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Lultzhausen", sign: "🛝", lists: ["rain"],
     village: { lat: 49.90887, lng: 5.89026 }, address: "Auberge de jeunesse, Lultzhausen",
     url: "https://www.visitluxembourg.com/lu/place/indoorspielplatz-in-der-jugendherberge-lultzhausen" },
 
   // Pools with something for small children
+  // For children up to five nothing is stated, so the price of the others is not either.
+  { id: "aquanatour", what: "pool", name: "AquaNat'Our", town: "Hosingen", sign: "🏊", lists: ["rain"],
+    lat: 49.992832, lng: 6.097084, url: `${VISIT}pool-complex-aquanatour` },
+  // A school's pool: a few hours in the evening are for everybody.
+  { id: "wiltz-pool", what: "pool", name: "Schwämm Wolz", town: "Wiltz", sign: "🏊", lists: ["rain"],
+    village: { lat: 49.9663, lng: 5.9333 }, address: "Piscine, Wiltz", fewHours: true, url: `${VISIT}swimming-pool-wiltz` },
   { id: "les-thermes", what: "pool", name: "Les Thermes", town: "Strassen", sign: "🏊", lists: ["rain", "baby"],
     lat: 49.613926, lng: 6.070735, url: `${VISIT}les-thermes`,
     baby: { says: ["pool"], sources: [`${VISIT}les-thermes`] } },
@@ -155,7 +167,7 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.539911, lng: 5.845307, url: "https://www.visitluxembourg.com/fr/attraction/piko-piscine-kordall-rodange",
     // Until then its calendar at the tourist office says closed.
     reopens: "2027-01-05" },
-  { id: "reidener-schwemm", what: "pool", name: "Reidener Schwemm", town: "Redange", sign: "🏊", lists: ["rain", "baby"],
+  { id: "reidener-schwemm", what: "pool", name: "Réidener Schwemm", town: "Redange", sign: "🏊", lists: ["rain", "baby"],
     lat: 49.769847, lng: 5.89559, url: `${VISIT}reidener-schwemm`,
     baby: { says: ["pool"], sources: [`${VISIT}reidener-schwemm`] } },
   { id: "aquasud", what: "pool", name: "Aquasud", town: "Differdange", sign: "🏊", lists: ["rain"],
@@ -295,8 +307,8 @@ export function isPickList(value: unknown): value is PickList {
 }
 
 /**
- * One list, in the order a family can use it: open before closed for the
- * season, then nearest first, then those whose distance we do not know.
+ * One list, in the order a family can use it: where one can go right now, then
+ * with a booking, then what is shut today, then for the season; nearest first, then those whose distance we do not know.
  * Without a position it goes by `home`, the nearest of the cantons the reader
  * chose, and says how far from there: that is where they live, not where they stand.
  * With neither it keeps the order it was written in.
@@ -304,7 +316,12 @@ export function isPickList(value: unknown): value is PickList {
 export function picksFor(
   list: PickList, today: string, here: Point | null, distance: (a: Point, b: Point) => number,
   home: readonly (Point & { canton: string })[] = [],
+  /** What is written down for today: shut or over already, those come later. */
+  noMore: (id: string) => boolean = () => false,
 ): PickRow[] {
+  // With a child pulling at one's coat a place one cannot go to now is no first
+  // suggestion: PLOMM led the list and takes bookings only.
+  const rank = (p: PickRow) => (p.closed ? 3 : noMore(p.id) || shutThen(p, today) ? 2 : p.bookAhead || p.fewHours ? 1 : 0);
   const from: readonly Point[] = here ? [here] : home;
   const point = (p: HandPick) => (p.lat !== undefined && p.lng !== undefined ? { lat: p.lat, lng: p.lng } : p.village);
   const away = (p: HandPick) => {
@@ -323,7 +340,7 @@ export function picksFor(
         fromHome: nearest ? { km, canton: nearest.canton } : undefined,
       };
     })
-    .sort((a, b) => Number(a.closed) - Number(b.closed)
+    .sort((a, b) => rank(a) - rank(b)
       || (from.length ? away(a) - away(b) || 0 : 0));
 }
 

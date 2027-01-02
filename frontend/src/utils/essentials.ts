@@ -25,7 +25,8 @@ export type Essentials = {
   spoken: SpokenLang[];
 };
 
-const SIGN_UP = "(?:anmeldung|einschreibung|umeldung|aschreiwung|inscriptions?|réservations?|reservierung(?:en)?|reservationen|reservatioun(?:en)?|registration|booking|inscrição|reserva)(?!\\p{L})";
+// "Voranmeldung" and "pre-registration" as well: the "keine" stands before the whole word.
+const SIGN_UP = "(?<![\\p{L}-])[\\p{L}-]*(?:anmeldung|einschreibung|umeldung|aschreiwung|inscriptions?|réservations?|reservierung(?:en)?|reservationen|reservatioun(?:en)?|registration|booking|inscrição|reserva)(?!\\p{L})";
 const NEEDED = "(?:erforderlich|obligatoresch|obligatoire|obligatorisch|nötig|notwendig|noutwendeg|néideg|requise?s?|nécessaire|indispensable|required|mandatory|necessary|obrigatória)(?!\\p{L})";
 const NOT = "(?:nicht|net|non|pas|not|keine?|keng|aucune|no|sans|ohne|ouni|without|sem)";
 // "Anmeldung ist nicht erforderlich", with what stands before and between. By

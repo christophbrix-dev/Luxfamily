@@ -26,7 +26,7 @@ _LEAD = r"[\s,;|()—–-]*(?:(?:um|ab|vun|von|à partir de|dès|de|à|at|from|o
 _UNTIL = r"\s*(?:Uhr|Auer|h)?\s*(?:[—–-]|bis|à|to|until|au)\s*"
 # What follows belongs to other events.
 _OTHERS = re.compile(
-    r"related events|vous pourriez aussi|you may also|das könnte|à lire aussi|autres événements|"
+    r"related events|autres dates|weitere termine|other dates|vous pourriez aussi|you may also|das könnte|à lire aussi|autres événements|"
     r"weitere veranstaltungen|prochains événements|upcoming events", re.IGNORECASE)
 
 
@@ -104,3 +104,9 @@ def time_beside_date(html: str, start_date: str) -> str:
     ends = {end for _, end in found if end}
     begins = found[0][0]
     return f"{begins} - {ends.pop()}" if len(ends) == 1 else begins
+
+
+def first_time(text: str, start_date: str) -> str:
+    """"10:30 - 11:30" or "10:15" from a calendar's own line, "" without one."""
+    found = list(dict.fromkeys(times_behind_date(text, start_date)))
+    return " - ".join(filter(None, found[0])) if len(found) == 1 else ""

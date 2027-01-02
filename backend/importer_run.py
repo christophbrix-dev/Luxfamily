@@ -31,7 +31,9 @@ from pymongo.errors import DuplicateKeyError
 from check_family_safe import audit_family_safety
 from geocode_events import geocode_pending
 from importers import run_all_active
+from pick_hours import read_pick_hours
 from refresh_events import refresh_due
+from villages import name_waiting
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +174,18 @@ async def run_once(db) -> bool:
                 )
         except Exception:
             logger.exception("Scheduled geocoding failed")
+
+        try:
+            named, asked = await asyncio.to_thread(name_waiting)
+            if asked:
+                logger.info("Named the village of %d of %d points", named, asked)
+        except Exception:
+            logger.exception("Naming villages failed")
+
+        try:
+            logger.info("Hours of the rain list: %s", await read_pick_hours(db))
+        except Exception:
+            logger.exception("Reading the hours of the rain list failed")
 
         try:
             # Ask the family-safety question of the whole database, not just of

@@ -35,6 +35,8 @@ from crawler_utils import describe_exception, polite_get
 from event_places import fold
 from event_times import declared_times, time_in_title, uses_mec, visible_time
 from importers import _extract_jsonld_events, _extract_open_graph_event, _to_iso_date
+from duplicates import says_sold_out, without_sold_out
+from page_facts import facts_to_store, stated_facts
 from page_times import time_on_page
 
 logger = logging.getLogger("lux-backend.refresh")
@@ -61,6 +63,7 @@ class Facts(NamedTuple):
     time: str
     status: str
     declared: bool    # said in JSON-LD, not read out of a page's preview text
+    name: str = ""    # as it stands there now
 
 
 def _first(value: Any) -> str:
@@ -106,8 +109,18 @@ def facts_on_page(html: str, url: str, title: str, known_day: str = "") -> Optio
         shown = visible_time(html)
         clock = clock if shown is None else shown
     clock = clock or time_in_title(_first(event.get("name")), start) or time_on_page(html, start)
-    return Facts(start, end, clock,
-                 status_of(event), declared)
+    name = _first(event.get("name")).strip()
+    return Facts(start, end, clock, status_of(event), declared, name)
+
+
+def seats_in_title(stored: Dict[str, str], now: str) -> Optional[Dict[str, str]]:
+    """The stored title with or without "sold out", as the page has it now. None
+    when nothing changed, or when the page is called something else by now."""
+    was, full = any(says_sold_out(t) for t in stored.values()), says_sold_out(now)
+    if was == full or fold(without_sold_out(now)) not in {fold(without_sold_out(t)) for t in stored.values()}:
+        return None
+    mark = {"de": "ausgebucht", "fr": "complet", "en": "fully booked"}
+    return {lang: f"{without_sold_out(t)} ({mark.get(lang, 'ausgebucht')})" if full else without_sold_out(t) for lang, t in stored.items()}
 
 
 def difference(doc: Dict[str, Any], facts: Facts, today: str, alone: bool) -> Dict[str, Any]:
@@ -121,6 +134,8 @@ def difference(doc: Dict[str, Any], facts: Facts, today: str, alone: bool) -> Di
         if not (alone and facts.declared and facts.start_date >= today):
             return new
         new["start_date"] = facts.start_date
+    if alone and facts.name and (title := seats_in_title(doc.get("title") or {}, facts.name)):
+        new["title"] = title
     if facts.time and facts.time != (doc.get("time") or ""):
         new["time"] = facts.time
     if facts.declared and facts.end_date and facts.end_date != doc.get("end_date"):
@@ -198,6 +213,8 @@ async def look_again(docs: List[Dict[str, Any]], read: Reader, now: datetime,
                 title = (doc.get("title") or {}).get("de") or ""
                 facts = facts_on_page(html, url, title, doc["start_date"])
                 new = difference(doc, facts, today, len(days) == 1) if facts else {}
+                if facts and len(sharing) == 1:
+                    new.update(facts_to_store(doc, stated_facts(html)))
                 tally["read" if facts else "unclear"] += 1
                 if doc.get("page_gone_since"):
                     new["page_gone_since"] = None
@@ -232,7 +249,7 @@ def due(doc: Dict[str, Any], now: datetime) -> bool:
 
 
 FIELDS = {f: 1 for f in ("id", "title", "start_date", "end_date", "time", "status", "external_id",
-                         "source_name", "checked_at", "page_gone_since")}
+                         "source_name", "checked_at", "page_gone_since", "age_source", "price_source", "age_min", "age_max", "price_adult", "price_child", "price_free", "price_label")}
 
 
 def _current(today: str) -> Dict[str, Any]:

@@ -83,7 +83,8 @@ for (const os of ["ios", "android", "web"]) {
 // --- nobody builds the old URL by hand any more ---------------------------
 for (const file of [
   "app/event/[id].tsx",
-  "app/places.tsx",
+  "src/components/PlaceRow.tsx",
+  "src/components/PickCard.tsx",
   "app/(tabs)/explore.tsx",
 ]) {
   const s = readFileSync(file, "utf8");

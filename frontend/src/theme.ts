@@ -54,8 +54,10 @@ const LIGHT_NEUTRALS: Neutrals = {
   surface:       "#FFFFFF",
   surfaceMuted:  "#F1F5F9",
   textPrimary:   "#0F172A",
-  textSecondary: "#64748B",
-  textMuted:     "#94A3B8",
+  // Both carry words, on white and on the grey ground: 4.5 : 1 is the least.
+  // textMuted was #94A3B8, 2.6 : 1, and held dates, towns and the tab bar.
+  textSecondary: "#55637A",
+  textMuted:     "#5F6D84",
   border:        "#E5E7EB",
   borderSoft:    "#F1F5F9",
   amber:         "#F59E0B",

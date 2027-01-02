@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { placeName, readableHours } from "../src/utils/placeWords.ts";
+import { placeName, placeTitle, readableHours } from "../src/utils/placeWords.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -20,7 +20,12 @@ check("a real name that begins alike", placeName("Spielplatz am See", "Spielplat
 check("a real name", placeName("Beim Kierfecht", "Spielplatz", "Spillplaz"), "Beim Kierfecht");
 check("before the categories have loaded", placeName("Spielplatz, Wiltz", undefined, undefined), "Spielplatz, Wiltz");
 
-check("Lëtzebuergesch", readableHours("Mo-Su,PH 08:00-18:00+", "lb"), "Mé-So, Feierdeeg 08:00-18:00+");
+const town = (name) => ({ Erpeldange: "Ierpeldeng", Wiltz: "Wolz" })[name] ?? name;
+check("no name, but a street and a village", placeTitle({ name: "Spielplatz, Wiltz", commune: "Wiltz", village: "Erpeldange", near_street: "An der Gaass" }, "Spielplatz", "Spillplaz", town), "Spillplaz, An der Gaass, Ierpeldeng");
+check("no name and no village yet", placeTitle({ name: "Spielplatz, Wiltz", commune: "Wiltz" }, "Spielplatz", "Spillplaz", town), "Spillplaz, Wolz");
+check("a name is a name", placeTitle({ name: "SpillPark KAUL", commune: "Wiltz", village: "Wiltz", near_street: "Campingstrooss" }, "Spielplatz", "Spillplaz", town), "SpillPark KAUL");
+check("written by hand", readableHours("misc; Sat-Sun 10:00-17:00", "de"), "Sa-So 10:00-17:00");
+check("Lëtzebuergesch", readableHours("Mo-Su,PH 08:00-18:00+", "lb"), "Méi-So, Feierdeeg 08:00-18:00+");
 check("French", readableHours("Tu-Su 10:00-18:00; PH off", "fr"), "mar-dim 10:00-18:00 · jours fériés fermé");
 check("Portuguese", readableHours("Mo,We 14:00-16:00", "pt"), "seg, qua 14:00-16:00");
 check("round the clock", readableHours("24/7", "de"), "immer offen");

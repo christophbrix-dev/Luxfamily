@@ -58,6 +58,25 @@ class TestWhatChanges:
     def test_called_off(self, html, status):
         assert look([event(time="16:30 - 23:00")], html) == [{"status": status}]
 
+    def test_the_last_seat_went(self):
+        (new,) = look([event(time="16:30 - 23:00")], page(name="ABBA Gold (AUSGEBUCHT)"))
+        assert new == {"title": {"de": "ABBA Gold (ausgebucht)"}}
+        assert look([event(time="16:30 - 23:00", title={"de": "ABBA Gold (ausgebucht)"})], page(name="ABBA Gold (AUSGEBUCHT)")) == [{}]
+
+    def test_each_language_keeps_its_words_and_seats_come_back(self):
+        stored = {"de": "ABBA Gold", "fr": "ABBA en or"}
+        (full,) = look([event(time="16:30 - 23:00", title=stored)], page(name="ABBA Gold - sold out"))
+        assert full["title"] == {"de": "ABBA Gold (ausgebucht)", "fr": "ABBA en or (complet)"}
+        assert look([event(time="16:30 - 23:00", title=full["title"])], page()) == [{"title": stored}]
+        # Renamed: that is for a person to look at.
+        assert look([event(time="16:30 - 23:00", title=stored)], page(name="Etwas anderes (ausgebucht)")) == [{}]
+
+    def test_an_age_beside_the_text(self):
+        html = page() + "<p>Alter: 3 bis 6 Jahre</p>"
+        (new,) = look([event(time="16:30 - 23:00", age_source="source", age_min=6)], html)
+        assert (new["age_min"], new["age_max"], new["age_source"]) == (3, 6, "event")
+        assert look([event(time="16:30 - 23:00", age_source="event", age_min=5)], html) == [{}]
+
     def test_on_again(self):
         assert look([event(time="16:30 - 23:00", status="cancelled")], page()) == [{"status": ""}]
 

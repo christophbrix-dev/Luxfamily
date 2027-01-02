@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/src/contexts/AppContext";
@@ -42,6 +42,9 @@ export function BottomTabBar() {
   const insets = useSafeAreaInsets();
   const { lang } = useApp();
   const { palette } = useAppPalette();
+  // Six names beside each other: at 320 points "Explorer" ran into "Événements".
+  const { width } = useWindowDimensions();
+  const small = width < 360 ? 9 : width < 400 ? 10 : 11;
   const styles = useMemo(() => makeStyles(palette), [palette]);
 
   return (
@@ -59,6 +62,9 @@ export function BottomTabBar() {
             key={tab.key}
             onPress={() => router.replace(tab.href)}
             style={styles.item}
+            accessibilityRole="tab"
+            aria-selected={active}
+            accessibilityLabel={t(tab.key, lang)}
             testID={`tab-${tab.key}`}
           >
             <Ionicons
@@ -66,7 +72,7 @@ export function BottomTabBar() {
               size={22}
               color={active ? palette.primary : palette.textMuted}
             />
-            <Text style={[styles.label, active && styles.labelActive]}>
+            <Text style={[styles.label, { fontSize: small, letterSpacing: small < 11 ? -0.3 : 0 }, active && styles.labelActive]} numberOfLines={1}>
               {t(tab.key, lang)}
             </Text>
           </Pressable>
@@ -87,15 +93,19 @@ const makeStyles = (palette: Palette) =>
       borderTopWidth: 1,
       borderTopColor: palette.borderSoft,
       paddingTop: 10,
-      paddingHorizontal: 8,
+      paddingHorizontal: 2,
     },
     item: {
-      flex: 1,
+      // By its own length: "Événements" needs more than "Profil".
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: "auto",
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
       paddingVertical: 4,
     },
     label: { fontSize: 11, color: palette.textMuted, fontWeight: "500" },
-    labelActive: { color: palette.primary, fontWeight: "700" },
+    // Not bolder than that: in bold "Événements" was cut off on its own tab.
+    labelActive: { color: palette.primary, fontWeight: "600" },
   });

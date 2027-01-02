@@ -100,6 +100,12 @@ export type ApiEvent = {
   text_lang?: "lb" | "de" | "fr" | "en" | null;
   /** Printed below each other, in this order; empty when it is one. */
   text_langs?: ("lb" | "de" | "fr" | "en")[];
+  /** Where the texts differ by language: what each of them is written in. */
+  field_langs?: Partial<Record<string, "lb" | "de" | "fr" | "en">>;
+  /** The village, where the town is its commune. */
+  village?: string;
+  /** Only with a booking, says the text. */
+  must_sign_up?: boolean;
   /** Said by the organiser to be spoken there. */
   spoken?: ("lb" | "de" | "fr" | "en" | "pt")[];
   geocode_precision?: string;
@@ -151,19 +157,28 @@ export type ApiEventSummary = Pick<
   | "id" | "title" | "short" | "type" | "status" | "canton" | "town" | "category"
   | "age_min" | "age_max" | "start_date" | "end_date" | "time"
   | "price_adult" | "price_child" | "price_free" | "price_source"
-  | "text_lang" | "text_langs" | "spoken" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
+  | "text_lang" | "text_langs" | "field_langs" | "village" | "must_sign_up" | "spoken" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
   | "featured" | "published" | "rating" | "view_count"
   | "accessibility_wheelchair" | "sensory_friendly" | "free_parking"
 > & { source_name?: string | null };
 
 // One OpenStreetMap point of interest. The ingest holds thousands of these —
 // playgrounds, parks, pools, museums — and nothing displayed them until now.
+/** `days`: "2027-01-02" to "10:00-20:00"; "" is closed. */
+export type PickHours = { id: string; days: Record<string, string>; source_url: string; read_at: string };
+
 export type ApiPlace = {
   id: string;
   slug: string;
   kind: string;
   group: string;
   name: string;
+  /** False where the name is only what it is and where. */
+  named?: boolean;
+  commune?: string;
+  /** From the cadastre: the village, and the street where it is close by. */
+  village?: string;
+  near_street?: string;
   lat: number | null;
   lng: number | null;
   age_min: number;
@@ -333,7 +348,7 @@ export type SponsorSession = {
   plan: string;
 };
 
-export type ReportReason = "date" | "place" | "price" | "over" | "children" | "other";
+export type ReportReason = "date" | "place" | "price" | "over" | "children" | "hours" | "other";
 
 export const api = {
   login: (email: string, password: string) =>
@@ -368,6 +383,9 @@ export const api = {
   publicEvents: (query?: EventQuery) => fetchAllEvents(query),
   event: (id: string) => apiFetch<ApiEvent>(`/api/events/${id}`),
 
+  /** The hours of the coming days for the hand-picked places. */
+  pickHours: () => apiFetch<PickHours[]>("/api/pick-hours"),
+
   /** The OSM taxonomy: group and category names in every language. */
   placesMeta: () => apiFetch<PlacesMeta>("/api/places/meta"),
 
@@ -383,6 +401,8 @@ export const api = {
   osmPlaces: (opts: {
     /** Just these entries, by their id. */
     ids?: readonly string[];
+    /** In the name, the street or the village. */
+    q?: string;
     group?: string;
     /** One category, such as "fitness_trail". */
     kind?: string;
@@ -395,6 +415,7 @@ export const api = {
     skip?: number;
   } = {}) => {
     const q = new URLSearchParams();
+    if (opts.q) q.set("q", opts.q);
     if (opts.group) q.set("group", opts.group);
     if (opts.kind) q.set("kind", opts.kind);
     if (opts.near) {

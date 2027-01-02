@@ -14,9 +14,10 @@ import logging
 import os
 import re
 import secrets
+import unicodedata
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
@@ -50,7 +51,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
 from event_ics import event_ics
-from duplicates import FIELDS as DUPLICATE_FIELDS, without_duplicates
+from duplicates import FIELDS as DUPLICATE_FIELDS, folded
 import google_login
 from geo import MAX_RADIUS_KM, bounding_box, near_query, within_radius
 from importer_run import (
@@ -61,6 +62,7 @@ from importer_run import (
 from importers import run_all_active, run_source
 from known_facts import only_known
 from readable import is_notice
+from sign_up import must_sign_up
 from written_in import languages_in, spoken_there
 
 # ---------------------------------------------------------------------------
@@ -292,6 +294,12 @@ class EventResponse(EventBase):
     text_langs: List[str] = []
     # Said by the organiser to be spoken there.
     spoken: List[str] = []
+    # Where the texts differ by language: what each of them is written in.
+    field_langs: Dict[str, str] = {}
+    # The village, where the town is the commune: the farm of "Clervaux" is in Munshausen.
+    village: str = ""
+    # Only with a booking, says the text.
+    must_sign_up: bool = False
     created_at: str
     updated_at: str
     created_by: Optional[str] = None
@@ -350,6 +358,12 @@ class EventSummary(BaseModel):
     text_langs: List[str] = []
     # Said by the organiser to be spoken there.
     spoken: List[str] = []
+    # Where the texts differ by language: what each of them is written in.
+    field_langs: Dict[str, str] = {}
+    # The village, where the town is the commune: the farm of "Clervaux" is in Munshausen.
+    village: str = ""
+    # Only with a booking, says the text.
+    must_sign_up: bool = False
     price_source: str = "unknown"
     # "event" when the page stated an age, "source" when only the feed's
     # default applied, "unknown" when nobody said. The app shows a note for
@@ -469,13 +483,41 @@ def _summaries(docs: List[Dict[str, Any]]) -> List[EventSummary]:
 TokenResponse.model_rebuild()
 
 
+TEXT_FIELDS = ("title", "short", "description")
+
+
 def _languages(doc: Dict[str, Any]) -> Dict[str, Any]:
     """What the description is written in, and what is spoken there. Written in
     several by an editor, everybody reads their own and nothing is said."""
-    texts = {v for v in (doc.get("description") or {}).values() if v}
+    by_field = {field: text for field, text in (doc.get("description") or {}).items() if text}
+    texts = set(by_field.values())
     found = languages_in(next(iter(texts))) if len(texts) == 1 else []
+    # A house with a German and a French page and no English one: whoever reads
+    # English gets the German text, and has to be told.
+    apart = {field: known[0] for field, text in by_field.items() if len(known := languages_in(text)) == 1} if len(texts) > 1 else {}
+    titles, prose = doc.get("title") or {}, doc.get("description") or {}
+    spoken = next((said for field in ("de", "fr", "en") if (said := spoken_there(titles.get(field), prose.get(field)))), [])
     return {"text_lang": found[0] if len(found) == 1 else None, "text_langs": found if len(found) > 1 else [],
-            "spoken": spoken_there((doc.get("title") or {}).get("de"), (doc.get("description") or {}).get("de"))}
+            "spoken": spoken, "field_langs": apart, "must_sign_up": any(must_sign_up(text) for text in texts)}
+
+
+def _in_their_language(doc: Dict[str, Any], pages: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """The event with the words of the house's own page in each language.
+
+    Every page is stored as an entry of its own, whose text stands in all three
+    fields. One card is shown for them, and it used to speak German only.
+    """
+    if not pages:
+        return doc
+    out = dict(doc)
+    for name in TEXT_FIELDS:
+        texts = dict(doc.get(name) or {})
+        for lang, page in pages.items():
+            if lang in texts and (page.get(name) or {}).get(lang):
+                texts[lang] = page[name][lang]
+        if texts:
+            out[name] = texts
+    return out
 
 
 def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
@@ -1367,21 +1409,35 @@ async def list_events(
     # in the admin list; they are just not suggestions for a family.
     # An event called off stays, and says so: somebody may have planned for it.
     # One whose page has vanished does not.
-    matches = without_duplicates(
+    matches = folded(
         m for m in matches if m.get("status") != "gone" and not is_notice(m.get("title"))
     )
     response.headers["X-Total-Count"] = str(len(matches))
 
-    wanted = [doc["id"] for doc in matches[skip:skip + limit]]
+    shown = {best["id"]: (best, pages) for best, pages in matches[skip:skip + limit]}
     docs = await db.events.find(
-        {"id": {"$in": wanted}, "published": True}, SUMMARY_PROJECTION
+        {"id": {"$in": list(shown)}, "published": True}, SUMMARY_PROJECTION
     ).to_list(length=limit)
-    place = {event_id: i for i, event_id in enumerate(wanted)}
-    # Judged by the whole text, which the list itself does not carry.
-    languages = {doc["id"]: _languages(doc) for doc in matches if doc["id"] in place}
+    place = {event_id: i for i, event_id in enumerate(shown)}
     for doc in docs:
-        doc.update(languages.get(doc["id"], {}))
+        best, pages = shown[doc["id"]]
+        # Judged by the whole text, which the list itself does not carry.
+        languages = _languages(_in_their_language(best, pages))
+        doc.update(_in_their_language(doc, pages), **languages)
     return _summaries(sorted(docs, key=lambda doc: place[doc["id"]]))
+
+
+async def _with_its_pages(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """The event in the words of its other pages, as the list shows it."""
+    if not doc.get("source_id") or not str(doc.get("external_id") or "").startswith("http"):
+        return doc
+    rows = await db.events.find(
+        {"source_id": doc["source_id"], "start_date": doc["start_date"], "published": True, "status": {"$ne": "gone"}},
+        MATCH_PROJECTION).to_list(length=200)
+    for best, pages in folded(rows):
+        if best["id"] == doc["id"]:
+            return _in_their_language(doc, pages)
+    return doc
 
 
 @app.get("/api/events/{event_id}", response_model=EventResponse)
@@ -1393,7 +1449,7 @@ async def get_event(event_id: str):
         # Found in a list without pages of its own: then the list is the source.
         source = await db.sources.find_one({"id": doc.get("source_id")}, {"_id": 0, "url": 1}) or {}
         doc["website_url"] = source.get("url") or ""
-    return _event_to_response(doc)
+    return _event_to_response(await _with_its_pages(doc))
 
 
 @app.get("/api/events/{event_id}/calendar.ics")
@@ -1402,7 +1458,7 @@ async def get_event_calendar(event_id: str, lang: str = "de"):
     doc = await db.events.find_one({"id": event_id, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Event not found")
-    return Response(event_ics(only_known(doc), lang), media_type="text/calendar",
+    return Response(event_ics(only_known(await _with_its_pages(doc)), lang), media_type="text/calendar",
                     headers={"Content-Disposition": 'inline; filename="event.ics"'})
 
 
@@ -1593,8 +1649,8 @@ async def admin_update_partner(
 class ReportCreate(BaseModel):
     """"Stëmmt eppes net?" A reason and, if they like, a sentence. No name and no
     address: whoever reports is not asked who they are."""
-    event_id: str = Field(max_length=64)
-    reason: Literal["date", "place", "price", "over", "children", "other"]
+    event_id: str = Field(max_length=64)    # or a place: "osm:way/123", "pick:migo"
+    reason: Literal["date", "place", "price", "over", "children", "hours", "other"]
     note: str = Field(default="", max_length=500)
     lang: Literal["lb", "de", "fr", "pt", "en"] = "lb"
 
@@ -1602,7 +1658,14 @@ class ReportCreate(BaseModel):
 @app.post("/api/reports", status_code=201)
 @limiter.limit("5/minute")
 async def submit_report(request: Request, body: ReportCreate = Body(...)):
-    event = await db.events.find_one({"id": body.event_id, "published": True}, {"_id": 0, "title": 1, "start_date": 1, "external_id": 1})
+    if body.event_id.startswith("osm:"):
+        place = await db.places.find_one({"id": body.event_id}, {"_id": 0, "name": 1, "source_ref": 1})
+        event = place and {"title": {"de": place.get("name") or ""}, "external_id": place.get("source_ref")}
+    elif re.fullmatch(r"pick:[a-z0-9-]{2,40}", body.event_id):
+        # They are written in the app, and the server has no list of them.
+        event = {"title": {"de": body.event_id}}
+    else:
+        event = await db.events.find_one({"id": body.event_id, "published": True}, {"_id": 0, "title": 1, "start_date": 1, "external_id": 1})
     if not event:
         raise HTTPException(status_code=404, detail="Event not found")
     # Enough people have said so, or somebody is playing: thanked, not kept.
@@ -1982,6 +2045,23 @@ async def places_meta():
     }
 
 
+_ALIKE = {c: f"[{group}]" for group in ("aàâäá", "eéèêë", "iîïí", "oôöó", "uùûüú", "cç") for c in group}
+
+
+def _accents_aside(text: str) -> str:
+    """A pattern in which "reidener" also finds "Réidener"."""
+    return "".join(_ALIKE.get(c, re.escape(c)) for c in unicodedata.normalize("NFC", text).lower())
+
+
+@app.get("/api/pick-hours")
+async def pick_hours():
+    """The hours of the coming days for the hand-picked places, each with the
+    page they were read from. Yesterday as well: open until one is open at half past twelve."""
+    today = (date.fromisoformat(today_here()) - timedelta(days=1)).isoformat()
+    rows = await db.pick_hours.find({}, {"_id": 0}).to_list(length=100)
+    return [{**row, "days": {day: hours for day, hours in (row.get("days") or {}).items() if day >= today}} for row in rows]
+
+
 @app.get("/api/places")
 async def list_places(
     response: Response,
@@ -1989,6 +2069,8 @@ async def list_places(
     group: Optional[str] = None,
     min_score: int = 0,
     limit: int = 200,
+    # "MIGO" found nothing: the search in the app knew the events only.
+    q: Optional[str] = Query(None, max_length=60),
     # There are 7,856 places and this endpoint could return at most 200 of
     # them, with no way to ask for the next ones. The events list has had skip
     # since it was written; this one never did, so the app showed the first
@@ -2023,6 +2105,10 @@ async def list_places(
         query["group"] = group
     if ids:
         query["id"] = {"$in": ids}
+    if q and q.strip():
+        needle = {"$regex": _accents_aside(q.strip()), "$options": "i"}
+        # Under $and: a position brings an $or of its own.
+        query["$and"] = [{"$or": [{field: needle} for field in ("name", "village", "near_street", "commune")]}]
 
     projection: Dict[str, Any] = {"_id": 0, "tags_raw": 0}
     if not geometry:

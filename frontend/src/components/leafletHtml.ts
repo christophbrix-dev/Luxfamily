@@ -662,7 +662,8 @@ export const LEAFLET_HTML = `<!doctype html>
         const line = L.polyline(lines, {
           color: place.colour,
           dashArray: place.dash || null,
-          weight: 4,
+          // The one that was tapped in the list: among forty it was not to be found.
+          weight: openKey === "place:" + place.id ? 8 : 4,
           opacity: 1,
           // A trail is wider than four pixels to tap, and a line is hard to hit.
           bubblingMouseEvents: false,

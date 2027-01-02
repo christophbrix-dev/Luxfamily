@@ -17,6 +17,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ACCENTS } from "@/src/accents";
 import { useApp } from "@/src/contexts/AppContext";
+import { townIn } from "@/src/data/lbTowns";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
 import { paletteFor, radii, type Palette, shadowFor } from "@/src/theme";
@@ -75,7 +76,7 @@ export function AccentPicker({ title, hint }: Props) {
             </Text>
           </View>
           <Text style={styles.previewTitle}>Spillplaatz op der Lou</Text>
-          <Text style={styles.previewMeta}>Winseler</Text>
+          <Text style={styles.previewMeta}>{townIn(lang, "Winseler")}</Text>
         </View>
         <View style={[styles.previewBtn, { backgroundColor: preview.primary }]}>
           <Text style={[styles.previewBtnTxt, { color: effective === "dark" ? "#0B1120" : "#FFFFFF" }]}>

@@ -71,6 +71,9 @@ export type Place = {
   /** How well the point is known: "address", "street", "locality", "commune", "canton". */
   precision?: string;
   textLangs?: ("lb" | "de" | "fr" | "en")[];
+  fieldLangs?: Partial<Record<string, "lb" | "de" | "fr" | "en">>;
+  village?: string;
+  mustSignUp?: boolean;
   spoken?: ("lb" | "de" | "fr" | "en" | "pt")[];
   textLang?: "lb" | "de" | "fr" | "en" | null;
   ageMin: number;

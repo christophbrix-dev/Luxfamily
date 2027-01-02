@@ -6,7 +6,7 @@
 import type { Lang } from "@/src/data/places";
 import { optionLabel, WEEKDAYS } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
-import { type DatedEntry, todayIso, whenLabel } from "@/src/utils/eventDates";
+import { type DatedEntry, firstDayOnly, todayIso, whenLabel } from "@/src/utils/eventDates";
 
 export function eventWhen(entry: DatedEntry & { time?: string }, lang: Lang): string {
   return whenLabel(entry, entry.time, todayIso(), {
@@ -15,4 +15,10 @@ export function eventWhen(entry: DatedEntry & { time?: string }, lang: Lang): st
     until: t("runsUntil", lang),
     weekdays: WEEKDAYS[lang],
   });
+}
+
+/** The hour, and whose it is where the thing lasts several days. */
+export function timeText(entry: DatedEntry & { time?: string }, lang: Lang): string {
+  if (!entry.time) return t("timeNotStated", lang);
+  return firstDayOnly(entry.start_date, entry.end_date, entry.time) ? t("firstDay", lang).replace("{time}", entry.time) : entry.time;
 }
