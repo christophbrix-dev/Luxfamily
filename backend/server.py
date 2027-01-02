@@ -2005,6 +2005,8 @@ async def list_places(
     """
     # `hidden`: looked at and found to be no place to go, see fix_wrong_entries.py.
     query: Dict[str, Any] = {"family_score": {"$gte": min_score}, "hidden": {"$ne": True}}
+    # "PC21 planned": asked each time and not marked, so it appears once it is built.
+    query["name"] = {"$not": re.compile(r"\bplanned\b|\bgeplant\b|\ben projet\b", re.IGNORECASE)}
     if kind:
         query["kind"] = kind
     if group:

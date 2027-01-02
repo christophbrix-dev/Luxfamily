@@ -63,6 +63,13 @@ function byTime(a: Dated, b: Dated): number {
   return Number(x[1]) * 60 + Number(x[2]) - Number(y[1]) * 60 - Number(y[2]);
 }
 
+/** "21:00 - 03:00" from the 31st to the 1st is one night, and not a second day. */
+function lastDate(p: Dated): string | null | undefined {
+  const hours = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/.exec((p.time ?? "").trim());
+  const night = hours && Number(hours[3]) * 60 + Number(hours[4]) <= Number(hours[1]) * 60 + Number(hours[2]);
+  return night && p.startDate && p.endDate === plusDays(p.startDate, 1) ? p.startDate : p.endDate;
+}
+
 /**
  * What begins inside the span, by day, and apart from it what is on already.
  * Only with a stated end: without one nobody knows. An exhibition that opens in
@@ -72,15 +79,16 @@ function byTime(a: Dated, b: Dated): number {
 export function agenda<T extends Dated>(all: readonly T[], span: Span, today: string): { days: [string, T[]][]; running: T[] } {
   const days = new Map<string, T[]>();
   const running: T[] = [];
-  for (const p of all) {
-    if (!p.startDate) continue;
+  for (const entry of all) {
+    if (!entry.startDate) continue;
+    const p = { ...entry, startDate: entry.startDate, endDate: lastDate(entry) };
     if (p.startDate < span.from) {
       if (!p.endDate || p.endDate < span.from) continue;
-      if (p.startDate <= today && p.endDate > plusDays(p.startDate, MANY_DAYS - 1)) running.push(p);
+      if (p.startDate <= today && p.endDate > plusDays(p.startDate, MANY_DAYS - 1)) running.push(entry);
       else {
         const short = p.endDate <= plusDays(p.startDate, MANY_DAYS - 1);
         for (let day = span.from; day <= (short && p.endDate < span.to ? p.endDate : short ? span.to : span.from); day = plusDays(day, 1)) {
-          days.set(day, [...(days.get(day) ?? []), p]);
+          days.set(day, [...(days.get(day) ?? []), entry]);
         }
       }
     } else if (p.startDate <= span.to) {
@@ -88,7 +96,7 @@ export function agenda<T extends Dated>(all: readonly T[], span: Span, today: st
       // stands under its first day only, or it would fill every day.
       const last = p.endDate && p.endDate <= plusDays(p.startDate, MANY_DAYS - 1) ? p.endDate : p.startDate;
       for (let day = p.startDate; day <= last && day <= span.to; day = plusDays(day, 1)) {
-        days.set(day, [...(days.get(day) ?? []), p]);
+        days.set(day, [...(days.get(day) ?? []), entry]);
       }
     }
   }

@@ -31,6 +31,10 @@ export function Chip({ active, onPress, label, testID }: Props) {
       activeOpacity={0.85}
       onPress={onPress}
       style={[styles.chip, active ? styles.chipActive : styles.chipIdle]}
+      accessibilityRole="button"
+      accessibilityLabel={label.replace("✓ ", "")}
+      aria-pressed={!!active}
+      accessibilityState={{ selected: !!active }}
       testID={testID}
     >
       <Text

@@ -148,6 +148,7 @@ export const PT: Record<string, string> = {
   deleteFailed: "Não temos a certeza de que a sua conta foi eliminada. Neste telemóvel continua tudo. Tente novamente, ou termine sessão e volte a iniciá-la primeiro.",
   forKidsAged: "Para crianças de {ages} anos",
   forKidsYears: "Para crianças, idade: {ages}",
+  ageSoFar: "Até agora: {ages}",
   andWord: "e",
   childrenOnly: "Crianças",
   childrenOnlyOff: "Nada para crianças neste período.",

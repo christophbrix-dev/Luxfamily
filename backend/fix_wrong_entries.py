@@ -57,7 +57,7 @@ def event_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if known:
         return known
     new: Dict[str, Any] = {}
-    if is_house(doc.get("town")) and doc.get("canton") == "Luxembourg":
+    if doc.get("source_name") == "Ville de Luxembourg — Agenda" and is_house(doc.get("town")):
         new.update(town="Luxembourg", venue=doc.get("venue") or doc["town"])
     canton = canton_of(new.get("town") or doc.get("town"), doc.get("canton"))
     if canton and canton != doc.get("canton"):
@@ -71,8 +71,6 @@ def place_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     tags = doc.get("tags_raw") or {}
     if tags.get("amenity") == "animal_boarding" and tags.get("shop") != "farm" and tags.get("tourism") != "farm":
         return {"hidden": True, "hidden_reason": "boards animals, nothing to visit"}
-    if str(doc.get("kind")).endswith("_route") and re.search(r"\bplanned\b|\bgeplant\b|\ben projet\b", str(doc.get("name") or ""), re.I):
-        return {"hidden": True, "hidden_reason": "not built yet"}
     if doc.get("kind") == "swimming":
         # "Sentosa Spa Privatif" is a sauna for couples, "Piscine scolaire" a school's.
         if tags.get("leisure") == "sauna":
@@ -118,7 +116,7 @@ def main() -> int:
     plan = []
     for collection, query, change in (
         ("events", {"published": True, "$or": [{"start_date": {"$gte": today}}, {"end_date": {"$gte": today}}]}, event_change),
-        ("places", {"$or": [{"kind": {"$in": ["farm", "swimming"]}}, {"name": {"$regex": "planned|geplant|en projet", "$options": "i"}}, {"id": {"$in": list(HOURS_FROM_THEIR_OWN_PAGE)}}],
+        ("places", {"$or": [{"kind": {"$in": ["farm", "swimming"]}}, {"id": {"$in": list(HOURS_FROM_THEIR_OWN_PAGE)}}],
                     "hidden": {"$ne": True}}, place_change),
     ):
         for doc in db[collection].find(query):

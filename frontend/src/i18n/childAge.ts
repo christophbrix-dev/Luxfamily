@@ -9,7 +9,7 @@ export const ageText = (age: string): string => (age === "0" ? "<1" : age);
 export function agesInWords(answers: readonly string[], lang: Lang): string {
   const all = [...answers].sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map(ageText);
   // The n of "an" stays before eent, zwee, dräi, aacht, néng, zéng … and not before sechs.
-  const and = lang === "lb" && !/^(?:[12389]|1[01238])$/.test(all[all.length - 1] ?? "") ? "a" : t("andWord", lang);
+  const and = lang === "lb" && !/^(?:[12389]|1[01238])(?:\D|$)/.test(all[all.length - 1] ?? "") ? "a" : t("andWord", lang);
   return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} ${and} ${all[all.length - 1]}`;
 }
 

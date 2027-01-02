@@ -101,7 +101,7 @@ _HOUSE = re.compile(r"mus[ée]e|museum|\bvilla\b|\bcercle\b|auditorium|th[ée][�
 
 def is_house(town: Optional[str]) -> bool:
     """"Villa Vauban - Musée d'Art" in the field for the town. Quarters such as Kirchberg are not meant."""
-    return bool(_HOUSE.search(town or "")) and not is_commune(town)
+    return bool(_HOUSE.search(unicodedata.normalize("NFC", town or ""))) and not is_commune(town)
 
 
 def canonical_town(town: Optional[str], canton: Optional[str] = None) -> str:

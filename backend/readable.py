@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import html
 import re
+import unicodedata
 from typing import Any, Dict
 
 # A shortcode carries settings: [pdf-embedder url="…"]. "[TEMPLE OF METAL]" and
@@ -46,7 +47,7 @@ def is_notice(title: Any) -> bool:
     """An announcement rather than an outing. Judged by the title alone."""
     if isinstance(title, dict):
         title = title.get("de") or title.get("fr") or title.get("en")
-    return bool(_NOTICE.search(str(title or "").strip()))
+    return bool(_NOTICE.search(unicodedata.normalize("NFC", str(title or "")).strip()))
 
 
 def _same(a: str, b: str) -> bool:
@@ -78,14 +79,18 @@ def whole_words(text: str, limit: int) -> str:
 # Their calendars hand out the beginning of the text only, in the middle of a word.
 _CUT_SHORT = re.compile(r"^(casino luxembourg|dudelange|château de vianden)", re.IGNORECASE)
 # The page hides the address from programs, and "per E-Mail an ." is what is left.
-_NO_ADDRESS = re.compile(r"\s*(?:,|\boder\b|\bund\b|\bou\b|\bet\b)?\s*\b(?:per|par|via)\s+(?:e-?mail|courriel)\s+(?:an|à)\s*(?=[.,;]|$)", re.IGNORECASE)
+# The space before the full stop gives it away: "Bitte melden Sie sich per E-Mail an." is whole.
+_BY_MAIL = r"(?:per|par|via)\s+(?:e-?mail|courriel)"
+_OR_NO_ADDRESS = re.compile(rf"\s*(?:,|\b(?:oder|und|ou|et))\s*{_BY_MAIL}\s+(?:an|à)\s+(?=[.,;])", re.IGNORECASE)
+_NO_ADDRESS = re.compile(rf"\b({_BY_MAIL})\s+(?:an|à)\s+(?=[.,;])", re.IGNORECASE)
 _OPEN_END = re.compile(r"\s+(?:oder|und|ou|et|or|and)\s*$", re.IGNORECASE)
 
 
 def _mended(text: str, source: str) -> str:
-    text = _OPEN_END.sub("", _NO_ADDRESS.sub("", re.sub(r"\s*\[(?:…|\.\.\.)\](?:\s|\\n)*$", " …", text)))
+    text = _OPEN_END.sub("", _NO_ADDRESS.sub(r"\1", _OR_NO_ADDRESS.sub("", re.sub(r"\s*\[(?:…|\.\.\.)\](?:\s|\\n)*$", " …", text))))
     if len(text) > 100 and _CUT_SHORT.match(source) and re.search(r"[^\W\d_]$", text):
-        text = whole_words(text, len(text) - 1)
+        # The last word stays: it may be whole, "Eintritt frei". A single letter is not.
+        text = re.sub(r"\s+[^\W\d_]$", "", text) + " …"
     return text
 
 
@@ -114,9 +119,11 @@ def readable(doc: Dict[str, Any]) -> Dict[str, Any]:
                 lang: "" if t and _same(t, titles.get(lang) or "")
                 else tidy_text(t, out["title"].get(lang) or "") if t else t
                 for lang, t in texts.items()}
-    # "mit natürlichen M" and "gi verschidde": stored up to the 120th letter.
-    for lang, text in (out.get("short") or {}).items() if isinstance(out.get("short"), dict) else ():
-        if text and len(text) in (119, 120) and not text.endswith("…"):
+    # "mit natürlichen M" and "gi verschidde": the importer keeps 120 letters, so
+    # one of exactly that length goes on, unless it happens to end a sentence.
+    raw = doc.get("short")
+    for lang, text in (out.get("short") or {}).items() if isinstance(raw, dict) else ():
+        if text and len(raw.get(lang) or "") == 120 and not re.search(r"[.!?…]$", text):
             out["short"][lang] = whole_words(text, len(text) - 1)
     for lang, text in (out.get("description") or {}).items() if isinstance(out.get("description"), dict) else ():
         if text:

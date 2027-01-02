@@ -277,6 +277,9 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <View>
             <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.ageTitle, lang)}</Text>
             <Text style={styles.subtitle}>{pickLang(ONBOARDING_COPY.ageSub, lang)}</Text>
+            {childAges.length && !childAges.every(isSingleAge) ? (
+              <Text style={styles.subtitle} testID="onb-age-before">{t("ageSoFar", lang).replace("{ages}", agesInWords(childAges, lang))}</Text>
+            ) : null}
             <View style={styles.chipsWrap}>
               {CHILD_AGES.map((age) => {
                 const active = childAges.includes(age);

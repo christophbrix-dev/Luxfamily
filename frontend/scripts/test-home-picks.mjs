@@ -198,6 +198,7 @@ check("no circle for babies, no workshop from seven", [stated("Krabbelgruppe", 0
   .map((e) => forReader(e, girls)), [false, false, true, true]);
 check("a ball until three is not under 'up to eight'", [notWithSmall(event("Gletzbal", TODAY, { time: "19:00 - 03:00" }), 8), notWithSmall(event("Gletzbal", TODAY, { time: "19:00 - 03:00" }), 18),
   notWithSmall(event("Kannerfuesbal", TODAY, { time: "14:00" }), 8), notWithSmall(event("Concert", TODAY, { time: "20:00" }), 8), notWithSmall(event("Expo", TODAY, { time: "10:00" }), 8)], [true, false, false, true, false]);
+check("the bonfire stays for those from nine on", [8, 14].map((old) => notWithSmall(event("Buergbrennen", TODAY, { time: "19:00" }), old)), [true, false]);
 check("the weekend after", [nextWeekend("2027-01-02"), nextWeekend("2027-01-03"), nextWeekend("2027-01-06")], [["2027-01-09", "2027-01-10"], ["2027-01-09", "2027-01-10"], ["2027-01-16", "2027-01-17"]]);
 
 console.log(failures === 0 ? "  test-home-picks: all checks passed" : `  test-home-picks: ${failures} failure(s)`);

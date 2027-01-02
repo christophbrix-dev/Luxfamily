@@ -154,7 +154,7 @@ const forGrownUps = (p: Pickable) => GROWN_UP.test(words(p)) && !isForKids(p);
  * stated no age, and so it stood at the top. What states one is left to that.
  */
 export function notWithSmall(p: Pickable, oldest: number): boolean {
-  return oldest < TEEN && !p.ageStated && (forGrownUps(p) || (EVENING.test(p.time ?? "") && !isForKids(p)));
+  return oldest < TEEN && !p.ageStated && (forGrownUps(p) || (oldest < 9 && EVENING.test(p.time ?? "") && !isForKids(p)));
 }
 
 type ApiRow = {
