@@ -57,7 +57,7 @@ def test_the_importer_stores_them_once(app_module, monkeypatch, run):
     assert run(importers._import_prabbeli(source, app_module.db)) == (0, 2, 0)
     doc = run(app_module.db.events.find_one({"start_date": soon.isoformat()}))
     assert (doc["venue"], doc["venue_address"], doc["town"], doc["description"]["de"], doc["geocode_precision"]) == (
-        "Brandbau", "2 Gruberbeerig", "Wiltz", "Mat Musek fir grouss a kleng.", "address")
+        "Brandbau", "2 Gruberbeerig", "Wiltz", "Mat Musek fir grouss a kleng.", "street")
     assert doc["price_adult"] == 20.0
 
 

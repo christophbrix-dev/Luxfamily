@@ -1701,8 +1701,9 @@ IMPORTERS["eltereforum"] = _import_eltereforum
 
 
 # The houses whose point is known: the Prabbeli from OpenStreetMap (way/609579150),
-# the Brandbau from the agenda of the commune.
-_PRABBELI_HOUSES = {"prabbeli": (49.961403, 5.934567, "openstreetmap"), "brandbau": (49.961403, 5.934991, "wiltz.lu")}
+# the Brandbau from geoportail.lu, which knows its street.
+_PRABBELI_HOUSES = {"prabbeli": (49.961403, 5.934567, "address", "openstreetmap"),
+                    "brandbau": (49.961403, 5.934991, "street", "geoportail.lu")}
 
 
 async def _import_prabbeli(source: Dict[str, Any], db) -> Tuple[int, int, int]:
@@ -1729,7 +1730,7 @@ async def _import_prabbeli(source: Dict[str, Any], db) -> Tuple[int, int, int]:
             blocked += 1
             continue
         if known:
-            doc.update(geocode_precision="address", geocode_source=known[2])
+            doc.update(geocode_precision=known[2], geocode_source=known[3])
         await db.events.insert_one(doc)
         known_ids.add(show.url)
         inserted += 1
