@@ -95,5 +95,10 @@ check("what is printed is not spoken", ["Broschüre erhältlich DE/FR", "Livret 
 check("nor is a film or a book", [spoken("", "Film sous-titré en français"), spoken("", "Livres en français")], [[], []]);
 check("capitals are not a row", [spoken("VILLE DE LUXEMBOURG"), spoken("CONCERT DE EN PLEIN AIR")], [[], []]);
 
+for (const [text, expected] of [["Keine Voranmeldung nötig.", "none"], ["Voranmeldung erforderlich.", "required"], ["Réservation obligatoire pour les groupes.", "offered"],
+  ["Anmeldung für Gruppen erforderlich.", "offered"], ["Eintritt frei. Visite guidée sur réservation.", "offered"], ["Anmeldung erforderlich. Gruppen bitte anrufen.", "required"]]) {
+  check(`signing up: ${text}`, essentials("", text).registration, expected);
+}
+
 if (failures) process.exit(1);
 console.log("  test-essentials: all checks passed");

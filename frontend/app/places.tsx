@@ -14,7 +14,6 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,44 +24,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Chip } from "@/src/components/Chip";
 import { LoadFailed } from "@/src/components/LoadFailed";
+import { PlaceRow, label } from "@/src/components/PlaceRow";
+import { SearchField } from "@/src/components/SearchField";
 import { LocationNote } from "@/src/components/LocationNote";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { foldPlaces } from "@/src/utils/placeLists";
 import { townIn } from "@/src/data/lbTowns";
 import { useApp } from "@/src/contexts/AppContext";
-import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { placeName, readableHours } from "@/src/utils/placeWords";
 import { homePoints } from "@/src/utils/cantons";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
-import { openMaps } from "@/src/utils/openMaps";
-import { openLabel, openState } from "@/src/utils/openingHours";
 import { type Palette, radii, shadowFor } from "@/src/theme";
-import { api, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
-
-/** The taxonomy ships every label; pick the user's, falling back like elsewhere. */
-function label(entry: PlaceLabels, lang: Lang): string {
-  if (lang === "lb") return entry.label_lb || entry.label_de;
-  if (lang === "de") return entry.label_de;
-  if (lang === "fr") return entry.label_fr;
-  if (lang === "pt") return entry.label_pt || entry.label_fr;
-  return entry.label_en;
-}
+import { api, type ApiPlace, type PlacesMeta } from "@/src/utils/api";
 
 /** One page of places. Also the yardstick for "is there more": a short page
  *  means the end, which saves asking for one that comes back empty. */
 const PAGE = 60;
-
-const GROUP_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  play: "happy-outline",
-  nature: "leaf-outline",
-  picnic: "restaurant-outline",
-  hike: "trail-sign-outline",
-  animals: "paw-outline",
-  culture: "school-outline",
-  sport: "water-outline",
-};
 
 export default function Places() {
   const { palette, shadow } = useAppPalette();
@@ -79,7 +57,7 @@ export default function Places() {
     () => coords ?? homePoints(cantons)[around] ?? null, [coords, cantons, around]);
 
   const [meta, setMeta] = useState<PlacesMeta | null>(null);
-  const [group, setGroup] = useState<string | null>(null);
+  const [group, setGroup] = useState<string | null>("play");
   const [places, setPlaces] = useState<ApiPlace[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // There are over 8,000 places. One screenful used to be all anyone could
@@ -92,6 +70,17 @@ export default function Places() {
     api.placesMeta().then(setMeta).catch(() => setMeta(null));
   }, []);
 
+  // By name, street or village, over the whole country and nearest first.
+  const [query, setQuery] = useState("");
+  const [asking, setAsking] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setAsking(query.trim().length >= 2 ? query.trim() : ""), 350);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const question = useMemo(() => ({
+    q: asking || undefined, group: asking ? undefined : group ?? undefined, near: centre ?? undefined, radiusKm: asking ? 100 : 15, limit: PAGE,
+  }), [asking, group, centre]);
+
   // Only the latest question may answer. An older one arriving late would show
   // kilometres from the canton as if they were kilometres from the phone.
   const asked = useRef(0);
@@ -102,12 +91,7 @@ export default function Places() {
     setPlaces(null);
     setMore(false);
     try {
-      const rows = await api.osmPlaces({
-        group: group ?? undefined,
-        near: centre ?? undefined,
-        radiusKm: 15,
-        limit: PAGE,
-      });
+      const rows = await api.osmPlaces(question);
       if (mine !== asked.current) return;
       setPlaces(rows);
       setExhausted(rows.length < PAGE);
@@ -116,7 +100,7 @@ export default function Places() {
       setError(e instanceof Error ? e.message : "Failed to load");
       setPlaces(null);
     }
-  }, [group, centre]);
+  }, [question]);
 
   useEffect(() => {
     void load();
@@ -128,13 +112,7 @@ export default function Places() {
     const mine = asked.current;
     setMore(true);
     try {
-      const rows = await api.osmPlaces({
-        group: group ?? undefined,
-        near: centre ?? undefined,
-        radiusKm: 15,
-        limit: PAGE,
-        skip: places.length,
-      });
+      const rows = await api.osmPlaces({ ...question, skip: places.length });
       if (mine !== asked.current) return;
       setPlaces([...places, ...rows]);
       setExhausted(rows.length < PAGE);
@@ -143,7 +121,7 @@ export default function Places() {
     } finally {
       if (mine === asked.current) setMore(false);
     }
-  }, [more, exhausted, places, group, centre]);
+  }, [more, exhausted, places, question]);
 
   /** The backend's order, which is closest-first once it has a position.
    *
@@ -160,35 +138,25 @@ export default function Places() {
     if (canton && centre && p.distance_km !== undefined) return kmFromTown({ km: p.distance_km, canton }, lang, "kmFrom", true);
     return null;
   };
-  /** Not twice: "Spillplaz, Winseler" says what it is. */
-  const kindOf = (p: ApiPlace) => {
-    const kind = meta?.categories[p.kind];
-    const own = kind ? label(kind, lang) : p.kind;
-    return nameOf(p).startsWith(own) ? null : own;
-  };
-  const nameOf = (p: ApiPlace) => {
-    const kind = meta?.categories[p.kind];
-    return placeName(p.name, kind?.label_de, kind && label(kind, lang));
-  };
-
   const groups = meta ? Object.entries(meta.groups) : [];
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.headerRow}>
-        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.backBtn} testID="places-back">
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t("back", lang)} testID="places-back">
           <Ionicons name="chevron-back" size={22} color={palette.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.h1}>{t("places", lang)}</Text>
       </View>
 
-      <ScrollView
+      <SearchField value={query} onChange={setQuery} placeholder={t("searchPlaces", lang)} testID="places-search" />
+
+      {asking ? null : <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipRow}
         style={styles.chipRowOuter}
       >
-        <Chip label={t("all", lang)} active={group === null} onPress={() => setGroup(null)} />
         {groups.map(([key, g]) => (
           <Chip
             key={key}
@@ -198,7 +166,9 @@ export default function Places() {
             testID={`places-group-${key}`}
           />
         ))}
-      </ScrollView>
+        {/* Last: what lies nearest of everything is benches and the E3 to Portugal. */}
+        <Chip label={t("all", lang)} active={group === null} onPress={() => setGroup(null)} testID="places-group-all" />
+      </ScrollView>}
 
       {!coords && locationStatus !== "denied" ? (
         <TouchableOpacity style={styles.prompt} onPress={requestLocation} testID="places-enable-location">
@@ -222,6 +192,7 @@ export default function Places() {
             ))}
           </View>
         ) : null}
+        {centre && sorted.length > 0 ? <Text style={styles.note}>{t("asCrowFlies", lang)}</Text> : null}
         {places === null && !error ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
         ) : error ? (
@@ -230,62 +201,7 @@ export default function Places() {
           <Text style={styles.empty}>{t("noPlacesHere", lang)}</Text>
         ) : (
           sorted.map((p) => (
-            <View key={p.id} style={styles.card} testID={`place-${p.id}`}>
-              <View style={[styles.iconWrap, { backgroundColor: meta?.groups[p.group]?.color ?? palette.primaryLight }]}>
-                <Ionicons name={GROUP_ICONS[p.group] ?? "location-outline"} size={18} color="#fff" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{nameOf(p)}</Text>
-                <Text style={styles.cardMeta} numberOfLines={1}>
-                  {[
-                    kindOf(p),
-                    coords && p.distance_km !== undefined ? `${p.distance_km.toFixed(1)} km` : far(p),
-                    p.opening_hours ? readableHours(p.opening_hours, lang) : null,
-                  ].filter(Boolean).join(" · ")}
-                </Text>
-                <View style={styles.badgeRow}>
-                  {/* Only when we are sure. Where hours are stored but do not
-                      settle it — a season, a holiday, "by appointment" — the
-                      row says to check instead of guessing. */}
-                  {openLabel(p.kind, p.opening_hours, lang) ? (
-                    <Text
-                      style={[
-                        styles.openState,
-                        openState(p.kind, p.opening_hours) === "open" ? styles.openNow : styles.closedNow,
-                      ]}
-                    >
-                      {openLabel(p.kind, p.opening_hours, lang)}
-                    </Text>
-                  ) : p.opening_hours ? (
-                    <Text style={styles.checkOpen}>{t("checkOpen", lang)}</Text>
-                  ) : null}
-                  {p.wheelchair ? <Ionicons name="accessibility-outline" size={13} color={palette.textMuted} /> : null}
-                  {p.toilets ? <Ionicons name="water-outline" size={13} color={palette.textMuted} /> : null}
-                </View>
-              </View>
-              {p.lat && p.lng ? (
-                <TouchableOpacity
-                  onPress={() => openMaps(p.lat as number, p.lng as number, nameOf(p))}
-                  style={styles.mapBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t("openInMaps", lang)}: ${nameOf(p)}`}
-                  testID={`place-map-${p.id}`}
-                >
-                  <Ionicons name="map-outline" size={18} color={palette.primaryDark} />
-                </TouchableOpacity>
-              ) : p.source_ref ? (
-                // A trail has no point to send a maps app to, but a page that draws it.
-                <TouchableOpacity
-                  onPress={() => void Linking.openURL(p.source_ref).catch(() => {})}
-                  style={styles.mapBtn}
-                  accessibilityRole="link"
-                  accessibilityLabel={`${t("onOsm", lang)}: ${nameOf(p)}`}
-                  testID={`place-osm-${p.id}`}
-                >
-                  <Ionicons name="open-outline" size={18} color={palette.primaryDark} />
-                </TouchableOpacity>
-              ) : null}
-            </View>
+            <PlaceRow key={p.id} place={p} meta={meta} far={coords && p.distance_km !== undefined ? `${p.distance_km.toFixed(1)} km` : far(p)} />
           ))
         )}
 
@@ -331,20 +247,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   },
   promptTxt: { fontSize: 13, fontWeight: "700", color: palette.primaryDark },
   scroll: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
-  card: {
-    flexDirection: "row", alignItems: "center", gap: 12, padding: 12,
-    borderRadius: radii.md, backgroundColor: palette.surface,
-    borderWidth: 1, borderColor: palette.borderSoft, ...shadow,
-  },
-  iconWrap: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
-  cardTitle: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
-  cardMeta: { fontSize: 12, color: palette.textSecondary, marginTop: 2 },
-  badgeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  checkOpen: { fontSize: 12, color: palette.textSecondary },
-  openState: { fontSize: 11, fontWeight: "700" },
-  openNow: { color: palette.primaryDark },
-  closedNow: { color: palette.textMuted },
-  mapBtn: { padding: 8 },
   aroundRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
   empty: { textAlign: "center", color: palette.textSecondary, marginTop: 40 },
   moreBtn: {
@@ -352,5 +254,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     marginTop: 4, borderRadius: radii.md, backgroundColor: palette.primaryLight,
   },
   moreTxt: { fontSize: 13, fontWeight: "700", color: palette.primaryDark },
+  note: { fontSize: 12, color: palette.textSecondary },
   attribution: { textAlign: "center", fontSize: 11, color: palette.textMuted, marginTop: 16 },
 });

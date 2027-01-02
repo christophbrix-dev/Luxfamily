@@ -98,10 +98,10 @@ export default function Profile() {
         </View>
 
         <View style={styles.statsRow}>
-          <View style={styles.stat}>
+          <TouchableOpacity style={styles.stat} onPress={() => router.replace("/(tabs)/saved")} accessibilityRole="link" testID="profile-saved">
             <Text style={styles.statVal}>{saved.length}</Text>
-            <Text style={styles.statLabel}>{t("saved", lang)}</Text>
-          </View>
+            <Text style={styles.statLabel}>{t(saved.length === 1 ? "savedOne" : "saved", lang)}</Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.sectionLabel}>{t("language", lang)}</Text>
@@ -110,6 +110,8 @@ export default function Profile() {
             <TouchableOpacity
               key={l.code}
               onPress={() => setLang(l.code)}
+              accessibilityRole="radio"
+              aria-checked={lang === l.code}
               style={[styles.langRow, lang === l.code && styles.langRowActive]}
               testID={`profile-lang-${l.code}`}
             >
@@ -130,6 +132,7 @@ export default function Profile() {
           <TouchableOpacity
             style={styles.settingsRow}
             onPress={() => router.push({ pathname: "/onboarding", params: { edit: "persona" } })}
+            accessibilityRole="link"
             testID="profile-row-personalization"
           >
             <View style={styles.settingsIcon}>
@@ -151,6 +154,7 @@ export default function Profile() {
               key={row.label}
               style={styles.settingsRow}
               onPress={() => router.push(row.to)}
+              accessibilityRole="link"
               testID={`profile-row-${row.label.toLowerCase().replace(/\s+/g, "-")}`}
             >
               <View style={styles.settingsIcon}>
@@ -169,6 +173,8 @@ export default function Profile() {
             <TouchableOpacity
               key={mode}
               onPress={() => setTheme(mode)}
+              accessibilityRole="radio"
+              aria-checked={theme === mode}
               style={[styles.langRow, theme === mode && styles.langRowActive, idx === 2 && { borderBottomWidth: 0 }]}
               testID={`profile-theme-${mode}`}
             >
@@ -210,6 +216,7 @@ export default function Profile() {
               router.replace("/login");
             }}
             style={styles.signOutBtn}
+            accessibilityRole="button"
             testID="sign-out-btn"
           >
             <Ionicons name="log-out-outline" size={18} color={palette.red} />
@@ -222,6 +229,7 @@ export default function Profile() {
         ) : null}
         <TouchableOpacity
           onPress={() => setAskingToDelete(true)}
+          accessibilityRole="button"
           disabled={deleting}
           accessibilityState={{ disabled: deleting, busy: deleting }}
           style={styles.deleteAccountBtn}

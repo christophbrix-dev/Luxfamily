@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
 import { cantonAffinity, homePoints } from "../src/utils/cantons.ts";
 import { isOver, lastDay, tooLateToday, whenLabel } from "../src/utils/eventDates.ts";
-import { agesText, ageSpan, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, nextWeekend, notRuledOut, notWithSmall, openFrom, weekend } from "../src/utils/homePicks.ts";
+import { agesText, ageSpan, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, nextWeekend, notRuledOut, notWithSmall, onlyFor, openFrom, weekend } from "../src/utils/homePicks.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -175,11 +175,26 @@ check("two good ideas rather than four odd ones",
 check("asked for nature, a walk nobody gave an age to is one", homePicks([event("Dräikinnekswanderung", TODAY, { category: ["Nature"] })],
   "Nature", TODAY, photo, 4, small).length, 1);
 check("a championship that says it is for children is", isForKids(event("Championnat Judo U14", TODAY, { ageStated: true, ageMin: 9, ageMax: 14 })), true);
-check("other words for the young", ["Youth Corner | Polaroid", "Krabbelgrupp", "Atelier bébé", "Journée des jeunes"].map((s) => mine(s)), [true, true, true, true]);
+check("other words for the young", ["Krabbelgrupp", "Atelier bébé", "Journée des jeunes", "Minnie Maus Bal"].map((s) => mine(s)), [true, true, true, true]);
+check("a corner for teenagers and a meeting of twins are for some", ["Youth Corner | Polaroid", "Zwillingstreffen", "Jugendturnéier an der Hal"].map((s) => mine(s)), [false, false, false]);
 check("young pianists play for everybody", mine("JEUNES PIANISTES + BEETHOVEN"), false);
 check("whoever has no children keeps all of it", [none, null, kidsAges("family", ["15+"])].map((a) => forReader(event("Wandern", TODAY), a)), [true, true, true]);
 check("an ice bath with a good picture around the corner is not the first idea",
   near([event("Äisbueden", TODAY, { canton: "Wiltz", image: "x", short: same("Stau") }), event("Kannertheater", TODAY, { canton: "Luxembourg" })], 1, small), ["Kannertheater"]);
+
+// --- what they asked for -------------------------------------------------------
+const dear = event("Kannertheater", TODAY, { priceAdult: 20 }), gratis = event("Kannerfest", TODAY, { priceAdult: 0 }), unsaid = event("Spillnomëtteg", TODAY);
+const paying = (most) => homePicks([dear, gratis, unsaid], "All", TODAY, photo, 4, null, () => 0, () => false, most).map((p) => p.title.de).sort();
+check("only free: nothing for 20 €, and no price is no price", paying(0), ["Kannerfest", "Spillnomëtteg"]);
+check("up to 15 €", paying(15), ["Kannerfest", "Spillnomëtteg"]);
+check("any price", paying(null).length, 3);
+check("only free finds first what says so", homePicks([unsaid, gratis], "All", TODAY, photo, 1, null, () => 0, () => false, 0)[0].title.de, "Kannerfest");
+check("a workshop from six on is for one of the two", [onlyFor({ ageStated: true, ageMin: 6, ageMax: 12 }, ["3", "6"]), onlyFor({ ageStated: true, ageMin: 3, ageMax: 99 }, ["3", "6"]),
+  onlyFor({ ageStated: false, ageMin: 6, ageMax: 99 }, ["3", "6"]), onlyFor({ ageStated: true, ageMin: 6, ageMax: 12 }, ["4-8"])], [["6"], [], [], []]);
+check("what suits both comes before it", forAges([event("Kannerwierkstat", TODAY, { ageStated: true, ageMin: 6, ageMax: 12 }), event("Kannertheater", TODAY, { ageStated: true, ageMin: 3, ageMax: 99 })],
+  kidsAges("family", ["3", "6"]), 1), ["Kannertheater"]);
+check("six to eight kilometres are no walk at three", homePicks([event("Wandern (6-8 km)", TODAY, { category: ["Nature"] }), event("Spadséiergang, 3 km", TODAY, { category: ["Nature"] })],
+  "Nature", TODAY, photo, 4, kidsAges("family", ["3", "6"])).map((p) => p.title.de), ["Spadséiergang, 3 km"]);
 
 // --- when --------------------------------------------------------------------
 const words = { today: "Haut", tomorrow: "Muer", until: "Leeft bis", weekdays: ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"] };

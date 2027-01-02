@@ -42,7 +42,7 @@ export const WEEKDAYS: Record<Lang, readonly string[]> = {
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   de: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
   fr: ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"],
-  lb: ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"],
+  lb: ["So", "Méi", "Dë", "Mët", "Do", "Fr", "Sa"],
   pt: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"],
 };
 

@@ -6,6 +6,7 @@ import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native"
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { languageName } from "@/src/i18n/languageNames";
+import { euro } from "@/src/i18n/priceText";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii } from "@/src/theme";
 import { type Essentials, essentials, type YoungPrice } from "@/src/utils/essentials";
@@ -13,7 +14,7 @@ import { type Essentials, essentials, type YoungPrice } from "@/src/utils/essent
 const SIGN_UP = { required: "signUpRequired", offered: "signUpOffered", none: "signUpNone" } as const;
 
 function youngLine(p: YoungPrice, lang: Lang): string {
-  const price = p.price ? `${Number.isInteger(p.price) ? p.price : p.price.toFixed(2)} €` : t("freeOfCharge", lang);
+  const price = p.price ? euro(p.price, lang) : t("freeOfCharge", lang);
   const line = p.who === "under" ? t("youngUnder", lang).replace("{age}", String(p.age))
     : p.who === "upTo" ? t("youngUpTo", lang).replace("{age}", String(p.age))
     : p.who === "range" ? t("youngRange", lang).replace("{from}", String(p.from)).replace("{to}", String(p.to))

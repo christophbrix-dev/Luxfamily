@@ -112,13 +112,14 @@ function makeStyles(palette: Palette, effective: "light" | "dark") {
     btn: { flex: 1, paddingVertical: 13, borderRadius: radii.md, alignItems: "center" },
     cancel: { backgroundColor: palette.surfaceMuted },
     confirm: { backgroundColor: palette.primary },
-    destructive: { backgroundColor: palette.red },
+    // Darker than the red of the texts: white on that is 3.8 : 1, and 2.8 in dark mode.
+    destructive: { backgroundColor: "#B91C1C" },
     pressed: { opacity: 0.8 },
     cancelTxt: { fontSize: 15, fontWeight: "600", color: palette.textPrimary },
     // Two buttons shared this one style, and they are not the same problem.
     // On the accent, white is 4.5 : 1 in light mode and about 1.9 : 1 in dark,
     // because the dark-mode accent is deliberately bright. On red it is right
-    // in both: red is red in either mode.
+    // in both, because that red is the same dark one.
     confirmTxt: { fontSize: 15, fontWeight: "700", color: onAccent(effective) },
     destructiveTxt: { fontSize: 15, fontWeight: "700", color: "#FFFFFF" },
   });

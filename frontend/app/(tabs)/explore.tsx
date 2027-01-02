@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -22,16 +21,19 @@ import LeafletMap, {
   type MapView,
   type MapEvent,
 } from "@/src/components/LeafletMap";
+import { PlaceHits } from "@/src/components/PlaceHits";
+import { SearchField } from "@/src/components/SearchField";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
 import { ageSpan, asPickable, notWithSmall } from "@/src/utils/homePicks";
 import { ageKnown, asked, found, placeGroupFor, soldOut, suitsAges } from "@/src/utils/eventLists";
-import { placeName } from "@/src/utils/placeWords";
+import { placeTitle } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
 import { COMMUNE_POINTS } from "@/src/data/communePoints";
 import { townIn } from "@/src/data/lbTowns";
+import { whereIn } from "@/src/i18n/where";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { foldPlaces, trailKm } from "@/src/utils/placeLists";
 import { communeAsked, isAbroad, otherNames } from "@/src/data/townNames";
@@ -46,7 +48,7 @@ import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useNow } from "@/src/hooks/useNow";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
-import { isOver } from "@/src/utils/eventDates";
+import { byWhen, isOver, todayIso } from "@/src/utils/eventDates";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
 import { dateWindow, radiusWindow } from "@/src/utils/eventQuery";
 import { uncertaintyMetres } from "@/src/utils/placePrecision";
@@ -158,15 +160,17 @@ export default function Explore() {
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
       if (filters.age.length && notWithSmall(asPickable(e), Math.max(...filters.age.map((g) => ageSpan(g)[1])))) return false;
       return suitsAges(e, filters.age) && found(e, query,
-        [...e.category.map((c) => optionLabel(c, lang)), ...asked(otherNames(e.town), query), ...asked(otherNames(e.canton), query)]);
+        [...e.category.map((c) => optionLabel(c, lang)), ...asked(otherNames(e.town), query), ...asked(otherNames(e.canton), query), e.village ?? "", townIn("lb", e.village ?? "")]);
     });
   }, [events, narrowed, canton, groups, query, lang, view, filters.age, over]);
 
   const filtered = useMemo(() => {
     const rows = select({ canton: true, groups: true });
     // Those that say who they are for come first; the others may suit as well.
+    const today = todayIso(now);
+    rows.sort((a, b) => byWhen(a, b, today));
     return filters.age.length ? [...rows.filter(ageKnown), ...rows.filter((e) => !ageKnown(e))] : rows;
-  }, [select, filters.age]);
+  }, [select, filters.age, now]);
   const [shown, setShown] = useState(PAGE);
   // A new question starts at the top again.
   useEffect(() => setShown(PAGE), [filters, query, canton, groups]);
@@ -199,7 +203,8 @@ export default function Explore() {
   const [mode, setMode] = useState<Mode>("events");
   useEffect(() => {
     storage.getItem<string>(MODE_KEY, "").then((saved) => {
-      if (saved === "places" || saved === "routes") setMode(saved);
+      // The trails have no search, and whoever came back to them missed it.
+      if (saved === "places") setMode(saved);
     });
   }, []);
   const chooseMode = useCallback((next: Mode) => {
@@ -324,8 +329,8 @@ export default function Explore() {
     (kind: string) => labelOf(placesMeta?.categories?.[kind]), [labelOf, placesMeta],
   );
   const nameOf = useCallback(
-    (p: ApiPlace) => placeName(p.name, placesMeta?.categories?.[p.kind]?.label_de, kindLabel(p.kind)),
-    [placesMeta, kindLabel],
+    (p: ApiPlace) => placeTitle(p, placesMeta?.categories?.[p.kind]?.label_de, kindLabel(p.kind), (name) => townIn(lang, name)),
+    [placesMeta, kindLabel, lang],
   );
   // "Wanderen & Weeër" would promise the trails, which have their own view.
   // What is left of that group here is its fitness trails.
@@ -545,7 +550,9 @@ export default function Explore() {
     if (mode === "routes") {
       const km = trailKm(p.path_parts);
       // Whole kilometres of what is drawn; of the long ones only a part is ours.
-      return km === null || km > 60 ? "" : `≈ ${Math.max(1, Math.round(km))} km`;
+      // "≈ 1 km" under a place is how far it is, and under a trail it was how long.
+      const long = km === null ? "" : km < 10 ? km.toFixed(1).replace(".", lang === "en" ? "." : ",") : km.toFixed(0);
+      return km === null || km > 60 ? "" : t("trailLength", lang).replace("{km}", long);
     }
     if (coords && nearLuxembourg(coords) && p.lat !== null && p.lng !== null) return `${distanceKm(coords, { lat: p.lat, lng: p.lng }).toFixed(1)} km`;
     const far = fromHome(p, userProfile.preferredCantons, 0);
@@ -650,11 +657,60 @@ export default function Explore() {
   const scrollRef = useRef<ScrollView | null>(null);
   const tooFar = view !== null && view.zoom < PLACES_FROM_ZOOM;
   // The request reaches a little past the edge of the map; the list does not.
-  const visiblePlaces = useMemo(
-    () => placeRows && view
-      ? placeRows.filter((p) => p.distance_km === undefined || p.distance_km <= view.radiusKm)
-      : null,
-    [placeRows, view],
+  const cantonsChosen = userProfile.preferredCantons;
+  const visiblePlaces = useMemo(() => {
+    if (!placeRows || !view) return null;
+    const rows = placeRows.filter((p) => p.distance_km === undefined || p.distance_km <= view.radiusKm);
+    if (mode === "routes") return rows;
+    // By the number that stands beside each: 4,9 then 5,3 then 4,9 was the order
+    // from the middle of the map, with the distance from home printed on it.
+    const from = (p: ApiPlace) => (p.lat === null || p.lng === null ? Infinity
+      : coords && nearLuxembourg(coords) ? distanceKm(coords, { lat: p.lat, lng: p.lng })
+      : fromHome(p, cantonsChosen, 0)?.km ?? p.distance_km ?? Infinity);
+    return rows.map((p) => ({ p, km: from(p) })).sort((a, b) => a.km - b.km).map(({ p }) => p);
+  }, [placeRows, view, mode, coords, cantonsChosen]);
+
+  // With the keyboard open the map filled the screen, and the answer to a search
+  // without a result stood below it, out of sight. Then it comes first.
+  const nothing = mode === "events" && !loadError && events !== null && filtered.length === 0;
+  const emptyAnswer = (
+    <View style={styles.empty} testID="explore-empty">
+      <Ionicons name="leaf-outline" size={40} color={palette.textMuted} />
+      <Text style={styles.emptyTxt}>
+        {village && activeFilterCount === 0 ? t("nothingIn", lang).replace("{town}", query.trim())
+          : t(activeFilterCount > 0 ? "noMatch" : "noResults", lang)}
+      </Text>
+      {village ? (
+        <>
+          <TouchableOpacity onPress={() => around("events")} style={styles.emptyBtn} accessibilityRole="button" testID="explore-around">
+            <Text style={styles.emptyBtnTxt}>{t("whatsAround", lang)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => around("places")} style={styles.emptyBtn} accessibilityRole="button" testID="explore-around-places">
+            <Text style={styles.emptyBtnTxt}>{t("placesAround", lang)}</Text>
+          </TouchableOpacity>
+        </>
+      ) : isAbroad(query) ? <Text style={styles.emptyTxt} testID="explore-only-lu">{t("onlyLuxembourg", lang)}</Text> : null}
+      {placeGroupFor(query) ? (
+        <TouchableOpacity
+          onPress={() => toPlaces(placeGroupFor(query) as string)}
+          style={styles.emptyBtn}
+          accessibilityRole="button"
+          testID="explore-to-places"
+        >
+          <Text style={styles.emptyBtnTxt}>{t("places", lang)}{lang === "fr" ? " : " : ": "}{placeGroupLabel(placeGroupFor(query) as string)}</Text>
+        </TouchableOpacity>
+      ) : null}
+      {activeFilterCount > 0 || narrowed ? (
+        <TouchableOpacity onPress={resetAll} style={styles.emptyBtn} testID="explore-reset">
+          <Text style={styles.emptyBtnTxt}>{t("resetFilters", lang)}</Text>
+        </TouchableOpacity>
+      ) : null}
+      {!narrowed && followsView(view) ? (
+        <TouchableOpacity onPress={showCountry} style={styles.emptyBtn} testID="explore-whole-country">
+          <Text style={styles.emptyBtnTxt}>{t("wholeCountry", lang)}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
   );
 
   return (
@@ -691,20 +747,12 @@ export default function Explore() {
         {/* The search reads events, and so does everything in the filter
             sheet. Offered beside places, both would find nothing. */}
         {mode === "events" ? <View style={styles.searchRow}>
-          <View style={styles.searchField}>
-            <Ionicons name="search-outline" size={18} color={palette.textMuted} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t("searchEvents", lang)}
-              placeholderTextColor={palette.textMuted}
-              style={styles.searchInput}
-              testID="explore-search-input"
-            />
-          </View>
+          <SearchField value={query} onChange={setQuery} placeholder={t("searchEvents", lang)} testID="explore-search-input" inRow />
           <TouchableOpacity
             onPress={() => setOpen(true)}
             style={styles.filterBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t("filter", lang)}
             testID="explore-filter-btn"
           >
             <Ionicons name="options-outline" size={20} color={palette.textPrimary} />
@@ -805,6 +853,9 @@ export default function Explore() {
           </TouchableOpacity>
         </View> : null}
 
+        {nothing && narrowed ? emptyAnswer : null}
+        {mode === "events" ? <PlaceHits query={query} first={nothing} /> : null}
+
         {/* ------------------------------------------------------------ */}
         {/* Real interactive map — pinch/scroll to street-level zoom.    */}
         {/* ------------------------------------------------------------ */}
@@ -818,6 +869,9 @@ export default function Explore() {
             onPlaceTap={onPlaceTap}
             onViewChanged={onViewChanged}
           />
+        </View>
+        {/* Below the map: on it, it lay over the pins of the north-east. */}
+        <View style={styles.nearRow}>
           <TouchableOpacity
             onPress={() => void onNearMe()}
             style={styles.nearMe}
@@ -874,43 +928,7 @@ export default function Explore() {
             <ActivityIndicator color={palette.primary} />
           </View>
         ) : filtered.length === 0 ? (
-          <View style={styles.empty} testID="explore-empty">
-            <Ionicons name="leaf-outline" size={40} color={palette.textMuted} />
-            <Text style={styles.emptyTxt}>
-              {village && activeFilterCount === 0 ? t("nothingIn", lang).replace("{town}", query.trim())
-                : t(activeFilterCount > 0 ? "noMatch" : "noResults", lang)}
-            </Text>
-            {village ? (
-              <>
-                <TouchableOpacity onPress={() => around("events")} style={styles.emptyBtn} accessibilityRole="button" testID="explore-around">
-                  <Text style={styles.emptyBtnTxt}>{t("whatsAround", lang)}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => around("places")} style={styles.emptyBtn} accessibilityRole="button" testID="explore-around-places">
-                  <Text style={styles.emptyBtnTxt}>{t("placesAround", lang)}</Text>
-                </TouchableOpacity>
-              </>
-            ) : isAbroad(query) ? <Text style={styles.emptyTxt} testID="explore-only-lu">{t("onlyLuxembourg", lang)}</Text> : null}
-            {placeGroupFor(query) ? (
-              <TouchableOpacity
-                onPress={() => toPlaces(placeGroupFor(query) as string)}
-                style={styles.emptyBtn}
-                accessibilityRole="button"
-                testID="explore-to-places"
-              >
-                <Text style={styles.emptyBtnTxt}>{t("places", lang)}{lang === "fr" ? " : " : ": "}{placeGroupLabel(placeGroupFor(query) as string)}</Text>
-              </TouchableOpacity>
-            ) : null}
-            {activeFilterCount > 0 || narrowed ? (
-              <TouchableOpacity onPress={resetAll} style={styles.emptyBtn} testID="explore-reset">
-                <Text style={styles.emptyBtnTxt}>{t("resetFilters", lang)}</Text>
-              </TouchableOpacity>
-            ) : null}
-            {!narrowed && followsView(view) ? (
-              <TouchableOpacity onPress={showCountry} style={styles.emptyBtn} testID="explore-whole-country">
-                <Text style={styles.emptyBtnTxt}>{t("wholeCountry", lang)}</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+          nothing && narrowed ? null : emptyAnswer
         ) : (
           filtered.slice(0, shown).map((e) => (
             <TouchableOpacity
@@ -929,7 +947,7 @@ export default function Explore() {
                 </Text>
                 <Text style={styles.resultSub} numberOfLines={1}>
                   {[
-                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), townIn(lang, e.town || e.canton),
+                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), whereIn({ ...e, town: e.town || e.canton }, lang),
                     filters.age.length && !ageKnown(e) ? t("ageNotStated", lang) : null,
                   ].filter(Boolean).join(" · ")}
                 </Text>
@@ -956,6 +974,7 @@ export default function Explore() {
         filters={filters}
         onChange={onFilters}
         onClose={() => setOpen(false)}
+        count={loading || events === null ? undefined : filtered.length}
         hasLocation={coords !== null}
         onRequestLocation={requestLocation}
       />
@@ -1324,19 +1343,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     letterSpacing: -0.5,
   },
   searchRow: { marginTop: 14, flexDirection: "row", gap: 10 },
-  searchField: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: palette.surface,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: palette.border,
-    height: 44,
-  },
-  searchInput: { flex: 1, fontSize: 14, color: palette.textPrimary },
   filterBtn: {
     width: 44,
     height: 44,
@@ -1381,8 +1387,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center", justifyContent: "center", backgroundColor: palette.primary,
   },
   sheetDoneTxt: { fontSize: 15, fontWeight: "700", color: onAccent(mode) },
+  nearRow: { flexDirection: "row", paddingHorizontal: 20, paddingTop: 10 },
   nearMe: {
-    position: "absolute", top: 10, right: 10,
     flexDirection: "row", alignItems: "center", gap: 6,
     minHeight: 44, paddingHorizontal: 14,
     borderRadius: 999, borderWidth: 1,

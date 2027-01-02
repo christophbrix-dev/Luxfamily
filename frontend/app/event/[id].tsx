@@ -5,6 +5,8 @@ import React, { useEffect, useState, useMemo } from "react";
 import {
   ActivityIndicator,
   Linking,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,14 +19,20 @@ import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { ReportCard } from "@/src/components/ReportCard";
 import { townIn } from "@/src/data/lbTowns";
-import { eventWhen } from "@/src/utils/eventWhen";
+import { whereIn } from "@/src/i18n/where";
+import { kmFromTown } from "@/src/i18n/fromTown";
+import { fromHome } from "@/src/utils/cantons";
+import { writtenFor } from "@/src/utils/textLang";
+import { eventWhen, timeText } from "@/src/utils/eventWhen";
 import { capital } from "@/src/i18n/languageLine";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut } from "@/src/utils/eventLists";
+import { paragraphs } from "@/src/utils/paragraphs";
 import { shareText } from "@/src/utils/shareEvent";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { optionLabel } from "@/src/i18n/optionLabels";
+import { euro } from "@/src/i18n/priceText";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { addressForMaps, announcedBy, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
@@ -50,10 +58,11 @@ export default function EventDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { lang, saved, toggleSave } = useApp();
+  const { lang, saved, toggleSave, userProfile } = useApp();
   const [ev, setEv] = useState<ApiEvent | null>(null);
   // "gone" is an answer; "offline" is none, and can be asked again.
   const [err, setErr] = useState<"gone" | "offline" | null>(null);
+  const [poster, setPoster] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [shared, setShared] = useState<"shared" | "copied" | "failed" | null>(null);
 
@@ -116,23 +125,24 @@ export default function EventDetail() {
 
   const text = pickLang(ev.description, lang) ?? "";
   // Families who came from elsewhere asked themselves whether they were meant.
-  const written = ev.text_lang;
+  const written = writtenFor(ev, lang);
   const foreign = written && written !== lang ? written : null;
   const share = async () => {
     const lines = [
       [ev.status ? `${optionLabel(ev.status, lang)}: ` : soldOut(ev.title) ? `${t("soldOut", lang)}: ` : "",
         pickLang(ev.title, lang) || ev.title.en].join(""),
       [dateRange(ev.start_date, ev.end_date), ev.time].filter(Boolean).join(" · "),
-      [ev.venue, townIn(lang, ev.town)].filter(Boolean).join(", "), page,
+      [ev.venue, whereIn(ev, lang)].filter(Boolean).join(", "), page, `— ${t("appTitle", lang)}`,
     ];
     setShared(await shareText(lines.filter(Boolean).join("\n")));
   };
 
+  const far = ev.geocode_precision === "canton" ? null : fromHome(ev, userProfile.preferredCantons);
   const price = priceNote(ev);
   const priceText =
     price.kind === "free" ? t("freeEntry", lang)
-    : price.kind === "amount" ? price.text
-    : price.kind === "course" ? `${price.text} ${t("coursePrice", lang)}`
+    : price.kind === "amount" ? euro(price.amount, lang)
+    : price.kind === "course" ? `${euro(price.amount, lang)} ${t("coursePrice", lang)}`
     : price.kind === "label" ? pickLang(price.label, lang)
     : t("priceNotStated", lang);
 
@@ -158,7 +168,10 @@ export default function EventDetail() {
       <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
         <View style={[styles.hero, ev.image ? null : { height: insets.top + 74 }]}>
           {ev.image ? (
-            <Image source={{ uri: ev.image }} style={StyleSheet.absoluteFillObject} />
+            // A poster is cut off here; a tap shows all of it.
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setPoster(true)} accessibilityRole="imagebutton" accessibilityLabel={t("wholePicture", lang)} testID="event-poster">
+              <Image source={{ uri: ev.image }} style={StyleSheet.absoluteFillObject} />
+            </Pressable>
           ) : (
             <View style={[StyleSheet.absoluteFillObject, { backgroundColor: palette.primaryLight }]} />
           )}
@@ -193,7 +206,7 @@ export default function EventDetail() {
               a title printed over a poster can read neither. */}
           <Text style={styles.title} accessibilityRole="header">{pickLang(ev.title, lang) || ev.title.en}</Text>
           {/* When and where first. It came after the sharing and the essentials. */}
-          <Text style={styles.whenWhere} testID="event-when">{[eventWhen(ev, lang), townIn(lang, ev.town)].filter(Boolean).join(" · ")}</Text>
+          <Text style={styles.whenWhere} testID="event-when">{[eventWhen(ev, lang), whereIn(ev, lang)].filter(Boolean).join(" · ")}</Text>
           {ev.status ? (
             <View style={styles.calledOff} testID="event-status">
               <Ionicons name="alert-circle" size={20} color="#fff" />
@@ -254,7 +267,7 @@ export default function EventDetail() {
             <Stat
               icon="time-outline"
               label={t("timeOfDay", lang)}
-              value={ev.time || t("timeNotStated", lang)}
+              value={timeText(ev, lang)}
             />
             <Stat icon="pricetag-outline" label={t("price", lang)} value={priceText} />
             <Stat icon="people-outline" label={t("age", lang)} value={age || t("ageNotStated", lang)} />
@@ -273,8 +286,9 @@ export default function EventDetail() {
               <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
             ) : null}
             <Text style={styles.locTxt}>
-              {townIn(lang, ev.town)}{ev.canton !== ev.town ? `, ${townIn(lang, ev.canton)}` : ""} · {t("countryName", lang)}
+              {whereIn(ev, lang)}{ev.canton !== ev.town ? `, ${townIn(lang, ev.canton)}` : ""}{townIn(lang, ev.town) === t("countryName", lang) ? "" : ` · ${t("countryName", lang)}`}
             </Text>
+            {far ? <Text style={styles.locTxt} testID="event-far">{kmFromTown(far, lang, "fromCanton")}</Text> : null}
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
               <MapPreview lat={ev.lat} lng={ev.lng} height={170} approximate={!exact} />
             </View>
@@ -323,7 +337,7 @@ export default function EventDetail() {
           ) : null}
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>{t("about", lang)}</Text>
+            <Text style={styles.cardTitle}>{t(text ? "about" : "category", lang)}</Text>
             {!foreign && lang !== "pt" && ev.text_langs?.includes(lang) && ev.text_langs[0] !== lang ? (
               <Text style={styles.locTxt} testID="event-also-in">{capital(t("textAlsoIn", lang))}</Text>
             ) : null}
@@ -332,9 +346,7 @@ export default function EventDetail() {
                 {t("textIn", lang).replace("{language}", languageName(foreign, lang))}
               </Text>
             ) : null}
-            {pickLang(ev.description, lang) ? (
-              <Text style={styles.about}>{pickLang(ev.description, lang)}</Text>
-            ) : null}
+            {paragraphs(text).map((part, index) => <Text key={index} style={styles.about}>{part}</Text>)}
             <View style={styles.tagRow}>
               {ev.category.map((tag) => (
                 <View key={tag} style={styles.tag}>
@@ -347,8 +359,14 @@ export default function EventDetail() {
         </View>
       </ScrollView>
 
+      <Modal visible={poster} transparent animationType="fade" onRequestClose={() => setPoster(false)}>
+        <Pressable style={styles.posterBack} onPress={() => setPoster(false)} accessibilityRole="button" accessibilityLabel={t("back", lang)} testID="event-poster-close">
+          <Image source={{ uri: ev.image }} style={styles.poster} contentFit="contain" />
+        </Pressable>
+      </Modal>
+
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <TouchableOpacity onPress={openMapsHere} style={styles.footerSecondary}>
+        <TouchableOpacity onPress={openMapsHere} style={styles.footerSecondary} accessibilityRole="link">
           <Text style={styles.footerSecondaryTxt}>{t("openInMaps", lang)}</Text>
         </TouchableOpacity>
         {SPONSORING_OPEN ? (
@@ -361,7 +379,7 @@ export default function EventDetail() {
             <Text style={styles.footerPrimaryTxt}>{t("sponsorShort", lang)}</Text>
           </TouchableOpacity>
         ) : null}
-        <TouchableOpacity onPress={() => toggleSave(ev.id)} style={styles.footerPrimary}>
+        <TouchableOpacity onPress={() => toggleSave(ev.id)} style={styles.footerPrimary} accessibilityRole="button" aria-pressed={isSaved}>
           <Text style={styles.footerPrimaryTxt}>{isSaved ? t("unsave", lang) : t("save", lang)}</Text>
         </TouchableOpacity>
       </View>
@@ -394,7 +412,9 @@ function Stat({
 const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") =>
   StyleSheet.create({
   wrap: { flex: 1, backgroundColor: palette.background },
-  center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24 },
+  center: { flex: 1, backgroundColor: palette.background, justifyContent: "center", alignItems: "center", padding: 24 },
+  posterBack: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", padding: 12 },
+  poster: { flex: 1, width: "100%" },
   errTxt: { color: palette.textSecondary, marginBottom: 12 },
   backBtnSimple: {
     paddingHorizontal: 18,

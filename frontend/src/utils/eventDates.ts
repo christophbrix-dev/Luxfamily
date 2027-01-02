@@ -96,8 +96,14 @@ export function whenLabel(
   const last = lastDay({ ...entry, time });
   const span = last && last > entry.start_date ? `${label} – ${day(last)}` : label;
   const begins = time?.match(/^\d{1,2}:\d{2}/)?.[0];
-  return begins ? `${span} · ${begins}` : span;
+  // The hour of the first day says nothing about the second: a tournament began
+  // at eleven on Saturday and at ten on Sunday.
+  return begins && !(span !== label && firstDayOnly(entry.start_date, entry.end_date, time)) ? `${span} · ${begins}` : span;
 }
+
+/** One hour for several days: it is when the first one begins. */
+export const firstDayOnly = (start: IsoDate, end: IsoDate | null | undefined, time: string | undefined): boolean =>
+  Boolean(end && end > start && ONLY_BEGINS.test((time ?? "").trim()));
 
 const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/;
 const ONLY_BEGINS = /^(\d{1,2}):(\d{2})$/;
@@ -161,3 +167,20 @@ export function todayIso(now: Date = new Date()): IsoDate {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+const clockOfEntry = (entry: Timed) => (/^\d{1,2}:\d{2}/.exec(entry.time ?? "")?.[0] ?? "99:99").padStart(5, "0");
+
+/**
+ * By day, and within a day as it goes: nine before nineteen, then what states no
+ * hour, and last what has been running for weeks. The list read 19:00, 09:30, 16:30.
+ */
+export function byWhen(a: Timed, b: Timed, today: IsoDate): number {
+  const key = (entry: Timed) =>
+    `${relevantFrom(entry.start_date, today)} ${entry.start_date < today ? 1 : 0} ${clockOfEntry(entry)}`;
+  const [x, y] = [key(a), key(b)];
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+/** It can be gone to on one of these days. */
+export const isWithin = (entry: Timed, from: IsoDate, to: IsoDate): boolean =>
+  entry.start_date <= to && (lastDay(entry) ?? entry.start_date) >= from;

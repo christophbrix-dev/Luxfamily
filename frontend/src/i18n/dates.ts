@@ -23,3 +23,12 @@ export const WEEKDAYS_LONG: Record<Lang, readonly string[]> = {
   pt: ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"],
   en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
 };
+
+/** "16.1.2027", the same in all five languages. */
+export const shortDay = (iso: string): string => iso.split("-").reverse().map(Number).join(".");
+
+/** Juin and juillet were both "JUI": four letters where three are not enough. */
+export const monthAbbr = (month: number, lang: Lang): string => {
+  const name = MONTHS[lang][month], three = name.slice(0, 3);
+  return (MONTHS[lang].filter((other) => other.startsWith(three)).length > 1 ? name.slice(0, 4) : three).toUpperCase();
+};

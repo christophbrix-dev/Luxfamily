@@ -14,11 +14,26 @@ export function placeName(name: string, german: string | undefined, own: string 
   return name.startsWith(`${german}, `) ? own + name.slice(german.length) : name;
 }
 
+type Spot = { name: string; commune?: string; village?: string; near_street?: string };
+
+/**
+ * What to call it in a list. Wiltz has eight playgrounds without a name, so the
+ * street and the village stand in for one: "Spillplaz, Duerfstrooss, Ierpeldeng".
+ * `town` puts a commune or village into the reader's language.
+ */
+export function placeTitle(at: Spot, german: string | undefined, own: string | undefined, town: (name: string) => string = (name) => name): string {
+  const unnamed = Boolean(german && own && (at.name === german || at.name.startsWith(`${german}, `)));
+  if (!unnamed) return placeName(at.name, german, own);
+  const where = at.village || at.commune || at.name.slice((german as string).length + 2);
+  return [own, at.near_street, where && town(where)].filter(Boolean).join(", ");
+}
+
 type Words = { days: readonly string[]; months: readonly string[]; holiday: string; school: string; closed: string; always: string };
 
 /** Monday first, as OpenStreetMap counts. */
 const WORDS: Record<string, Words> = {
-  lb: { days: ["Mé", "Dë", "Më", "Do", "Fr", "Sa", "So"],
+  // "Mé" and "Më" are Monday and Wednesday, and nobody can tell them apart in small print.
+  lb: { days: ["Méi", "Dë", "Mët", "Do", "Fr", "Sa", "So"],
     months: ["Jan.", "Feb.", "Mäerz", "Abr.", "Mee", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez."],
     holiday: "Feierdeeg", school: "Schoulvakanz", closed: "zou", always: "ëmmer op" },
   de: { days: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
@@ -44,6 +59,9 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function readableHours(value: string, lang: string): string {
   const words = WORDS[lang] ?? WORDS.en;
   const inWords = (part: string) => part
+    // "misc; Sat-Sun 10:00-17:00": written by hand, and not in their shorthand.
+    .replace(/^\s*misc\s*;\s*/i, "")
+    .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, (name) => name.slice(0, 2))
     .replace(/\b24\/7\b/g, words.always)
     // One pass for days and months: "Mar" is March, and in French "mar" is Tuesday.
     .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (code) =>

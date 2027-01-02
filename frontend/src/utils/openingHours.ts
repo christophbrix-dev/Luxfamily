@@ -175,6 +175,12 @@ const SEASONAL = new Set([
   "castle", "farm", "horse", "climbing", "ice_rink",
 ]);
 
+/**
+ * Some museums shut from autumn to spring, and the stored hours of the "Family of
+ * Man" did not say so. Doubted only in those months: in summer they stand.
+ */
+const winterPause = (kind: string, at: Date): boolean => kind === "museum" && (at.getMonth() >= 10 || at.getMonth() <= 2);
+
 /** Easter Sunday, by the Gregorian rule (Meeus). */
 function easter(year: number): Date {
   const a = year % 19, b = Math.floor(year / 100), c = year % 100;
@@ -217,7 +223,7 @@ export function openState(
   if (state !== "open" || (value ?? "").trim() === "24/7") return state;
   // At one in the morning it is the evening before that decides.
   const opened = lastNight ? new Date(at.getFullYear(), at.getMonth(), at.getDate() - 1) : at;
-  return SEASONAL.has(kind) || isHoliday(opened) ? "unknown" : "open";
+  return SEASONAL.has(kind) || winterPause(kind, opened) || isHoliday(opened) ? "unknown" : "open";
 }
 
 /** A short label, or null when there is nothing honest to say. */

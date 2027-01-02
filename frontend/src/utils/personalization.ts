@@ -10,7 +10,7 @@
 import type { ApiEventSummary } from "@/src/utils/api";
 import type { UserProfile } from "@/src/contexts/AppContext";
 import { cantonAffinity } from "@/src/utils/cantons";
-import { ageSpan, asPickable, forReader, kidsAges } from "@/src/utils/homePicks";
+import { ageSpan, asPickable, forReader, kidsAges, tooDear } from "@/src/utils/homePicks";
 
 // -----------------------------------------------------------------------------
 // Interest tag → matching event categories (DB-side values)
@@ -36,6 +36,10 @@ export const INTEREST_TO_CATEGORY: Record<string, string[]> = {
   wellness:     ["Wellness"],
   shopping:     ["Shopping"],
 };
+
+/** One of the chosen interests is what this is. */
+export const likes = (category: readonly string[], interests: readonly string[]): boolean =>
+  interests.some((interest) => (INTEREST_TO_CATEGORY[interest] ?? []).some((c) => category.includes(c)));
 
 /**
  * How well does one event match the user's stated interests? Returns 0 when
@@ -155,7 +159,8 @@ export function rankForProfile(
 
   // Whether it matches is decided before what speaks against it.
   const ages = kidsAges(profile.persona, profile.childAgeGroups);
-  const suitable = (ev: ApiEventSummary) => forReader(asPickable(ev), ages);
+  const most = BUDGET_LIMITS[profile.budget] ?? null;
+  const suitable = (ev: ApiEventSummary) => forReader(asPickable(ev), ages) && !tooDear({ priceAdult: ev.price_adult }, most);
   const withHits: { ev: ApiEventSummary; score: number }[] = events
     .filter(suitable)
     .map((ev) => ({ ev, score: eventMatchScore(ev, profile) }))

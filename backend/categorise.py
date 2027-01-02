@@ -98,7 +98,7 @@ SIGNALS: Dict[str, str] = {
     ),
     "Theatre": (
         r"theater|th[ée][âa]tre|kabaret|cabaret|spectacle|spektakel|comedy|sketch|"
-        r"\bkino(?!stars?\b)|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|"
+        r"\bkino(?!stars?\b)|cin[ée]ma|\bfilm|film\b|filmno|musicals?\b|krëppespill|hänsel|\bballet|tanzst[üu]ck|tanztheater|spectacle de danse|danzst[ée]ck|"
         r"lac des cygnes|casse-noisette|nutcracker|nussknacker"
     ),
     "Music": (

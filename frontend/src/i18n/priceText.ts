@@ -1,7 +1,7 @@
 import type { Lang } from "@/src/data/places";
 import { t } from "@/src/i18n/strings";
 
-const euro = (n: number, lang: Lang): string => {
+export const euro = (n: number, lang: Lang): string => {
   const text = Number.isInteger(n) ? String(n) : n.toFixed(2);
   return lang === "en" ? `€${text}` : `${text.replace(".", ",")} €`;
 };

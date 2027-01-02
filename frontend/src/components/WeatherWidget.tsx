@@ -4,6 +4,7 @@ import React from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
+import { townIn } from "@/src/data/lbTowns";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
@@ -32,7 +33,7 @@ export function WeatherWidget({ testID }: { testID?: string }) {
         {snap ? `${snap.temperature}°C` : "--°C"}
       </Text>
       <Text style={styles.desc} numberOfLines={1}>
-        · {label} · {canton ?? t("countryName", lang)}
+        · {label} · {canton ? townIn(lang, canton) : t("countryName", lang)}
       </Text>
     </LinearGradient>
   );

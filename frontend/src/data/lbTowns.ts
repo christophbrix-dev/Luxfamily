@@ -4,7 +4,7 @@
 // No imports, so that script can run it under plain node.
 
 const LB: Record<string, string> = {
-  "Beaufort": "Befort",
+  "Beaufort": "Beefort",
   "Beckerich": "Biekerech",
   "Berdorf": "Bäerdref",
   "Bertrange": "Bartreng",
@@ -93,7 +93,18 @@ const LB: Record<string, string> = {
   "Redange": "Réiden",
 };
 
+// Villages that are no commune, where their name is another one. As
+// lb.wikipedia.org has them; everything else stays as it stands on the sign.
+const LB_VILLAGES: Record<string, string> = {
+  "Doncols": "Donkels",
+  "Eschweiler": "Eeschwëller",
+  "Heiderscheid": "Heischent",
+  "Lultzhausen": "Lëlz",
+  "Marnach": "Maarnech",
+  "Munshausen": "Munzen",
+};
+
 /** "Klierf" for Clervaux, to whoever reads Lëtzebuergesch. Quarters and everything unknown stay as they are. */
 export function townIn(lang: string, town: string): string {
-  return lang === "lb" ? LB[town.normalize("NFC")] ?? town : town;
+  return lang === "lb" ? LB[town.normalize("NFC")] ?? LB_VILLAGES[town.normalize("NFC")] ?? town : town;
 }

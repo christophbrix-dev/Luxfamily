@@ -8,9 +8,10 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { t } from "@/src/i18n/strings";
 import { onAccent, type Palette, radii } from "@/src/theme";
 import { api, type ReportReason } from "@/src/utils/api";
-import { REASONS } from "@/src/utils/reportReasons";
+import { PLACE_REASONS, REASONS } from "@/src/utils/reportReasons";
 
-export function ReportCard({ eventId, lang }: { eventId: string; lang: Lang }) {
+/** `place`: what is reported is a place, and `eventId` its id. */
+export function ReportCard({ eventId, lang, place = false }: { eventId: string; lang: Lang; place?: boolean }) {
   const { palette, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, effective), [palette, effective]);
   const [open, setOpen] = useState(false);
@@ -43,9 +44,14 @@ export function ReportCard({ eventId, lang }: { eventId: string; lang: Lang }) {
   }
   return (
     <View style={styles.card} testID="report-card">
-      <Text style={styles.title} accessibilityRole="header">{t("reportWhat", lang)}</Text>
+      <View style={styles.head}>
+        <Text style={[styles.title, { flex: 1 }]} accessibilityRole="header">{t("reportWhat", lang)}</Text>
+        <TouchableOpacity onPress={() => setOpen(false)} style={styles.close} accessibilityRole="button" accessibilityLabel={t("cancel", lang)} testID="report-close">
+          <Ionicons name="close" size={22} color={palette.textSecondary} />
+        </TouchableOpacity>
+      </View>
       <View style={styles.reasons} accessibilityRole="radiogroup" accessibilityLabel={t("reportWhat", lang)}>
-        {REASONS.map(([key, label]) => (
+        {(place ? PLACE_REASONS : REASONS).map(([key, label]) => (
           <TouchableOpacity
             key={key}
             style={[styles.chip, reason === key && styles.chipOn]}
@@ -79,7 +85,7 @@ export function ReportCard({ eventId, lang }: { eventId: string; lang: Lang }) {
             accessibilityRole="button"
             testID="report-send"
           >
-            <Text style={styles.sendTxt}>{t("reportSend", lang)}</Text>
+            <Text style={styles.sendTxt}>{t(state === "sending" ? "sending" : "reportSend", lang)}</Text>
           </TouchableOpacity>
         </>
       ) : null}
@@ -92,6 +98,8 @@ const makeStyles = (palette: Palette, mode: "light" | "dark") => StyleSheet.crea
   askTxt: { fontSize: 15, fontWeight: "700", color: palette.textSecondary, textDecorationLine: "underline" },
   thanks: { marginTop: 16, paddingVertical: 14, textAlign: "center", fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   card: { marginTop: 16, padding: 16, gap: 12, borderRadius: radii.lg, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
+  head: { flexDirection: "row", alignItems: "center" },
+  close: { width: 44, height: 44, margin: -8, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 17, fontWeight: "800", color: palette.textPrimary },
   reasons: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: palette.border },

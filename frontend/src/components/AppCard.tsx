@@ -8,7 +8,10 @@ import { optionLabel } from "@/src/i18n/optionLabels";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
 import { soldOut } from "@/src/utils/eventLists";
-import { townIn } from "@/src/data/lbTowns";
+import { whereIn } from "@/src/i18n/where";
+import { agesInWords } from "@/src/i18n/childAge";
+import { onlyFor } from "@/src/utils/homePicks";
+import { writtenFor } from "@/src/utils/textLang";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { fromHome } from "@/src/utils/cantons";
 import { languageLine } from "@/src/i18n/languageLine";
@@ -40,19 +43,27 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   const short = pickLang(item.short, lang);
   // On the card already: whoever reads no German should not have to open it to
   // find out. Where the text does not let us tell, nothing is said.
-  const languages = languageLine({ text: item.textLang, texts: item.textLangs, spoken: item.spoken }, lang);
-  const price = priceOnCard(cardPrice(item.priceFree, item.priceAdult, item.priceChild, item.priceSource), lang);
+  const languages = languageLine({ text: writtenFor({ text_lang: item.textLang, field_langs: item.fieldLangs }, lang), texts: item.textLangs, spoken: item.spoken }, lang);
+  const price = priceOnCard(cardPrice(item.priceFree, item.priceAdult, item.priceChild, item.priceSource), lang)
+    || (large && item.startDate && !item.priceAdult ? t("priceNotStated", lang) : "");
+  // Two children, and it is for one of them: that has to be on the card.
+  const family = userProfile.persona === "family" ? userProfile.childAgeGroups : [];
+  const one = onlyFor(item, family);
   // Every live card said "Event", which is what all of them are. When it is on
   // is what a parent looks for first.
   const badge = item.startDate
     ? eventWhen({ start_date: item.startDate, end_date: item.endDate, time: item.time }, lang)
     : optionLabel(item.type, lang);
 
+  // The heart lies beside the card and not in it: a screen reader takes what is
+  // inside a button as part of it, and the heart could not be reached.
   return (
+    <View>
     <TouchableOpacity
       activeOpacity={0.9}
       onPress={onPress}
       style={[styles.card, large ? styles.cardLarge : styles.cardSmall]}
+      accessibilityRole="link"
       testID={testID ?? `place-card-${item.id}`}
     >
       <View style={[styles.imageWrap, !photo ? styles.imageNone : large ? styles.imageLarge : styles.imageSmall]}>
@@ -79,23 +90,6 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
             <Text style={styles.statusText}>{item.status ? optionLabel(item.status, lang) : t("soldOut", lang)}</Text>
           </View>
         ) : null}
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={`${t(isSaved ? "unsave" : "save", lang)}: ${pickLang(item.title, lang)}`}
-          onPress={(e) => {
-            e.stopPropagation();
-            toggleSave(savedId);
-          }}
-          style={styles.saveBtn}
-          hitSlop={8}
-          testID={`save-btn-${item.id}`}
-        >
-          <Ionicons
-            name={isSaved ? "heart" : "heart-outline"}
-            size={18}
-            color={isSaved ? HEART : ON_WHITE}
-          />
-        </TouchableOpacity>
       </View>
 
       {/* Below the picture, never on it: most pictures here are posters, and a
@@ -108,13 +102,14 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
         {languages ? (
           <Text style={[styles.languages, languages.welcome && styles.welcome]} testID={`card-language-${item.id}`}>{languages.line}</Text>
         ) : null}
+        {one.length ? <Text style={styles.onlyFor} testID={`card-only-${item.id}`}>{t("onlyForAge", lang).replace("{ages}", agesInWords(one, lang))}</Text> : null}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
             <Text style={styles.metaText}>
               {item.distanceKm !== undefined
-                ? `${item.distanceKm.toFixed(1)} km · ${townIn(lang, item.town)}`
-                : [townIn(lang, item.town), far ? kmFromTown(far, lang) : ""].filter(Boolean).join(" · ")}
+                ? `${item.distanceKm.toFixed(1)} km · ${whereIn(item, lang)}`
+                : [whereIn(item, lang), far ? kmFromTown(far, lang) : ""].filter(Boolean).join(" · ")}
             </Text>
           </View>
           {/* Without a word here an ice bath stood under "for children 0-3"
@@ -131,6 +126,12 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
               <Text style={styles.metaText}>{price}</Text>
             </View>
           ) : null}
+          {item.mustSignUp ? (
+            <View style={styles.metaItem} testID={`card-signup-${item.id}`}>
+              <Ionicons name="create-outline" size={12} color={palette.textSecondary} />
+              <Text style={styles.metaText}>{t("mustSignUp", lang)}</Text>
+            </View>
+          ) : null}
           {item.rating != null ? (
             <View style={styles.metaItem}>
               <Ionicons name="star" size={12} color={palette.amber} />
@@ -140,6 +141,21 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
         </View>
       </View>
     </TouchableOpacity>
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`${t(isSaved ? "unsave" : "save", lang)}: ${pickLang(item.title, lang)}`}
+      onPress={() => toggleSave(savedId)}
+      style={styles.saveBtn}
+      hitSlop={8}
+      testID={`save-btn-${item.id}`}
+    >
+      <Ionicons
+        name={isSaved ? "heart" : "heart-outline"}
+        size={18}
+        color={isSaved ? HEART : ON_WHITE}
+      />
+    </TouchableOpacity>
+    </View>
   );
 }
 
@@ -207,6 +223,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   short: { marginTop: 4, fontSize: 13, color: palette.textSecondary },
   languages: { marginTop: 4, fontSize: 12, color: palette.textSecondary },
   welcome: { color: palette.primaryDark, fontWeight: "700" },
+  onlyFor: { fontSize: 13, fontWeight: "700", color: palette.textPrimary, marginTop: 4 },
   metaRow: {
     marginTop: 12,
     flexDirection: "row",

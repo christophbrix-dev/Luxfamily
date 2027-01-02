@@ -71,6 +71,20 @@ def test_a_date_with_a_place_in_words():
     assert meeting.venue == "Eltereforum Marnach" and meeting.text.endswith("\nTreffpunkt: Beim Lift")
 
 
+def test_the_title_knows_the_ages_better_than_the_group():
+    assert ef.meetings(activity(subtitle="Escape Room (2-4)", audience=["1-4"]))[0].ages == (2, 4)
+    assert ef.meetings(activity(subtitle="Spillmoien (10-12)", audience=["1-4", "4-12"]))[0].ages == (1, 12)
+    assert ef.meetings(activity(subtitle="Krabbelgruppe (0-12)", audience=["pregnancy-1"]))[0].ages == (0, 1)
+
+
+def test_the_same_date_in_french():
+    french = activity(title="Jeu", subtitle="Groupe parents-bébés", summary="<p>Venez.</p>", language="fr", when={"isFull": True})
+    ((url, (title, text)),) = ef.translations(ef.activities(page(french)), "fr").items()
+    assert url == f"{ef.PAGE}?activity-date={IDS[0]}" and title == "Groupe parents-bébés (complet)"
+    assert text == "Venez.\nSans inscription.\nLangues parlées: LU/FR"
+    assert ef.page_url(2, "fr").startswith("https://eltereforum.lu/fr/notre-agenda?")
+
+
 def test_mothers_with_their_babies_are_not_without_children():
     assert ef.meetings(activity(subtitle="Einführung in das Yoga nach der Geburt"))
     assert ef.meetings(activity(subtitle="Brunch für zukünftige Eltern und Eltern mit Neugeborenen"))
@@ -214,3 +228,26 @@ def test_the_daily_look_leaves_them_alone(app_module, run):
                                for i, u in (("a", f"{ef.PAGE}?activity-date=1"), ("b", "https://x.lu/1"))]))
     found = run(db.events.find(refresh_events._current(TODAY.isoformat())).to_list(length=9))
     assert [d["id"] for d in found] == ["b"]
+
+
+def test_french_words_are_kept_when_the_french_page_fails_once(app_module, monkeypatch, run):
+    german, french = activity(), activity(title="Jeu", subtitle="Groupe parents-bébés", summary="<p>Venez.</p>", language="fr")
+    answers = {"/de/": page(german, *MORE), "/fr/": page(french, *MORE)}
+
+    async def fetch(url, timeout=30.0):
+        for part, html in answers.items():
+            if part in url:
+                return html
+        raise OSError("down")
+    monkeypatch.setattr(importers, "_fetch_text", fetch)
+
+    def crawl():
+        run(importers._import_eltereforum(SOURCE, app_module.db))
+        return run(app_module.db.events.find_one({"external_id": f"{ef.PAGE}?activity-date={IDS[0]}"}))["title"]
+    assert crawl() == {"de": "Krabbelgruppe (0-12 Monate)", "fr": "Groupe parents-bébés", "en": "Krabbelgruppe (0-12 Monate)"}
+    del answers["/fr/"]
+    assert crawl()["fr"] == "Groupe parents-bébés"
+    # Somebody corrects the German, and then the French changes.
+    run(app_module.db.events.update_many({}, {"$set": {"title.de": "Krabbelgruppe Marnach"}}))
+    answers["/fr/"] = page({**french, "subtitle": "Groupe bébés"}, *MORE)
+    assert crawl() == {"de": "Krabbelgruppe Marnach", "fr": "Groupe bébés", "en": "Krabbelgruppe (0-12 Monate)"}

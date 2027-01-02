@@ -175,9 +175,17 @@ for (const file of ["src/components/FilterSheet.tsx", "app/(tabs)/explore.tsx", 
 // badge, the request and the notice all have to agree about whether there is
 // one. Checking the source is crude, but it catches the one mistake that
 // matters: passing a radius on and counting it while `coords` is null.
+// The events tab measures on the phone, from the position or from the reader's
+// canton: whoever shared no position had a lit "25 km" that did nothing.
+{
+  const src = readFileSync("app/(tabs)/events.tsx", "utf8");
+  check("Events measures from the canton where there is no position",
+    /const radiusApplies = km > 0 && \(coords !== null \|\| homes\.length > 0\);/.test(src), true);
+  check("and narrows, counts and explains by that alone",
+    /!radiusApplies \|\| \(coords \?/.test(src) && /\[radiusApplies, when/.test(src) && /const radiusIdle = km > 0 && !radiusApplies;/.test(src), true);
+}
 for (const [screen, file] of [
   ["Explore", "app/(tabs)/explore.tsx"],
-  ["Events", "app/(tabs)/events.tsx"],
 ]) {
   const src = readFileSync(file, "utf8");
 

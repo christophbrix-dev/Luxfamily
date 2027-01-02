@@ -84,12 +84,27 @@ function suits(p: Pickable, ages: KidsAges): boolean {
   return !ages?.length || ages.some(([from, to]) => p.ageMin <= to && p.ageMax >= from);
 }
 
+/**
+ * Of the children's ages those it is for, when it is not for all of them. Two
+ * girls of three and six were shown a workshop from six on, and nobody said so.
+ */
+export function onlyFor(p: { ageStated?: boolean; ageMin: number; ageMax: number }, answers: readonly string[]): string[] {
+  if (!p.ageStated || !answers.length || !answers.every(isSingleAge)) return [];
+  const fits = answers.filter((age) => p.ageMin <= Number(age) && p.ageMax >= Number(age));
+  return fits.length < answers.length ? fits : [];
+}
+
+/** More than they said they want to pay. An unknown price is no answer either way. */
+export const tooDear = (p: { priceAdult?: number | null }, most: number | null): boolean =>
+  most !== null && (p.priceAdult ?? 0) > most;
+
 export type HomeChip = "All" | "Today" | "Tomorrow" | "This weekend" | "Next weekend" | "Kids" | "Nature" | "Workshops";
 export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "This weekend", "Next weekend", "Kids", "Nature", "Workshops"];
 
-const NEVER_KIDS = /d[iî]ner[- ]?spectacle|championnat|championship|meisterschaft/i;
+// A tournament of the under-elevens is for those who play in it.
+const NEVER_KIDS = /d[iî]ner[- ]?spectacle|championnat|championship|meisterschaft|turn[ée]ier|turnier|tournoi|tournament/i;
 const KIDS =
-  /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter|\byouth\b|krabbel|teenager|\bados?\b|b[ée]b[ée]|journée des jeunes/i;
+  /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|minnie|mickey|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter|\byouth\b|krabbel|teenager|\bados?\b|b[ée]b[ée]|journée des jeunes/i;
 // In running text only the plain words count: a cast list says "matspillen",
 // and a play about growing up says "enfance".
 // And a family that is invited, not one that a play is about: "La famille est
@@ -167,6 +182,17 @@ export const asPickable = (e: ApiRow): Pickable => ({
   ageStated: e.age_source === "event", ageMin: e.age_min, ageMax: e.age_max,
 });
 
+// Twins have a meeting of their own, and "Youth Corner" is from twelve on.
+const FOR_SOME = /zwilling|jumeaux|\btwins?\b|g[ée]mell/i;
+const FOR_TEENS = /\byouth\b|teenager|\bados?\b|jugendhaus|jugendtreff|maison des jeunes/i;
+const notForThese = (p: Pickable, ages: KidsAges): boolean => FOR_SOME.test(words(p))
+  || (!p.ageStated && Boolean(ages?.length) && (ages ?? []).every(([, to]) => to < 11) && FOR_TEENS.test(`${p.title.de} ${p.title.fr}`));
+/** "Wandern (6-8 km)" is no walk for somebody of three. */
+const tooFarOnFoot = (p: Pickable, ages: KidsAges): boolean => {
+  const most = Math.max(0, ...[...words(p).matchAll(/(\d{1,2})(?:[.,]\d)?\s?km\b/gi)].map((m) => Number(m[1])));
+  return most >= 10 || (most > 5 && Boolean(ages?.some(([from]) => from < 7)));
+};
+
 /** Somebody to take along who is not a teenager yet. */
 const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) => from < TEEN));
 
@@ -178,7 +204,7 @@ const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) =>
 export function forReader(p: Pickable, ages: KidsAges): boolean {
   if (!notRuledOut(p, ages)) return false;
   if (!withChildren(ages)) return true;
-  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p))) return false;
+  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p)) || notForThese(p, ages)) return false;
   if (p.ageStated) return p.ageMin < TEEN;
   return isForKids(p) && !tooLate(p, ages);
 }
@@ -197,18 +223,23 @@ function tooLate(p: Pickable, ages: KidsAges): boolean {
   return Boolean(ages?.some(([from]) => from < 9)) && EVENING.test(p.time ?? "");
 }
 
+/** From six in the evening on: a workshop at half past six is for who has nobody to put to bed. */
+const isLate = (p: Pickable) => /^(1[89]|2\d):/.test(p.time ?? "");
+
 function score(
-  p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges, nearness: Nearness, most: number | null,
+  p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges, nearness: Nearness, most: number | null, likes: (p: Pickable) => boolean,
 ): number {
   const days = Math.max(0, (at(p.startDate as string) - at(today)) / DAY);
   // An exhibition open until January can wait; tonight's nativity play cannot.
   const running = (p.startDate as string) < today ? 1.5 : 0;
   const wrongCrowd = ages?.length !== 0 && forGrownUps(p);
-  return kidsBonus(p, ages) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
+  return kidsBonus(p, ages) + (likes(p) ? 1 : 0) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
     // A title alone, without hour or word, is nobody's plan for the afternoon.
     - (p.time || p.short.de || p.short.fr ? 0 : 3) - (wrongCrowd ? 4 : 0)
-    // Dearer than they said they like to pay. An unknown price is neither.
-    - (most !== null && (p.priceAdult ?? 0) > most ? 1.5 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
+    // For one child only, where there are two.
+    - (p.ageStated && ages?.some(([from, to]) => p.ageMin > to || p.ageMax < from) ? 2 : 0)
+    // "Only free" first finds what says it is free, and then what says nothing.
+    + (most === 0 && p.priceAdult === 0 ? 3 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
 }
 
 /** Nine before nineteen, and what states no time after those that do. */
@@ -219,6 +250,8 @@ export function homePicks<T extends Pickable>(
   all: readonly T[], chip: HomeChip, today: string, photo: (url?: string) => boolean, count = 4,
   ages: KidsAges = null, nearness: Nearness = () => 0,
   late: (p: T) => boolean = () => false, most: number | null = null,
+  /** Among the interests they were asked for, and which changed nothing here. */
+  likes: (p: Pickable) => boolean = () => false,
 ): T[] {
   const [saturday, sunday] = weekend(today);
   const span: [string, string] =
@@ -246,12 +279,12 @@ export function homePicks<T extends Pickable>(
     // Whoever asks for nature or crafts gets what there is of it, only nothing for
     // grown-ups and no hike of twelve kilometres.
     .filter((p) => !withChildren(ages) || (chip === "Nature" || chip === "Workshops"
-      ? !forGrownUps(p) && !FOR_SCHOOLS.test(words(p)) && !/\b[1-9]\d\s?km\b/i.test(words(p)) : forReader(p, ages)))
+      ? !forGrownUps(p) && !FOR_SCHOOLS.test(words(p)) && !notForThese(p, ages) && !tooFarOnFoot(p, ages) && !(isLate(p) && !isForKids(p)) : forReader(p, ages)))
     // "Spillowend" from seven to half past ten is a games night for grown-ups.
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
-    .filter((p) => notRuledOut(p, ages))
+    .filter((p) => notRuledOut(p, ages) && !tooDear(p, most))
     .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
-    .map((p) => ({ p, s: score(p, today, photo, ages, nearness, most) }))
+    .map((p) => ({ p, s: score(p, today, photo, ages, nearness, most, likes) }))
     .sort((a, b) => b.s - a.s)
     .filter(({ p }) => isNew(p))
     .slice(0, count)

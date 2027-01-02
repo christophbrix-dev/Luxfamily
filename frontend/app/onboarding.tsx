@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useBackStep } from "@/src/hooks/useBackStep";
 import { takeLink } from "@/src/utils/pendingLink";
 import { useApp, type UserProfile } from "@/src/contexts/AppContext";
 import {
@@ -29,10 +30,12 @@ import { ConfirmDialog } from "@/src/components/ConfirmDialog";
 import { townIn } from "@/src/data/lbTowns";
 import { agesInWords, ageText } from "@/src/i18n/childAge";
 import { CHILD_AGES, isSingleAge } from "@/src/utils/homePicks";
-import { AccentPicker } from "@/src/components/AccentPicker";
+import type { Lang } from "@/src/data/places";
 import { onAccent, type Palette, shadowFor } from "@/src/theme";
 
-type Step = "welcome" | "persona" | "ages" | "interests" | "cantons" | "budget" | "colour" | "done";
+// No greeting of its own, there are two before it, and no question for the colour:
+// it is in the profile. Together they were a fifth of the taps.
+type Step = "persona" | "ages" | "interests" | "cantons" | "budget" | "done";
 
 /**
  * `?edit=persona` or `?edit=ages` opens it to change answers already given:
@@ -47,7 +50,7 @@ export default function OnboardingScreen() {
   // them, the form would be empty and "Save" would write that.
   if (!ready) return null;
   const from = userProfile.persona && userProfile.persona !== "skipped" ? userProfile : null;
-  const start = edit === "ages" && from?.persona === "family" ? "ages" : edit ? "persona" : "welcome";
+  const start = edit === "ages" && from?.persona === "family" ? "ages" : "persona";
   return <Wizard editing={!!edit} start={start} from={edit ? from : null} />;
 }
 
@@ -62,15 +65,15 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
   const [childAges, setChildAges] = useState<string[]>(from?.childAgeGroups ?? []);
   const [interests, setInterests] = useState<string[]>(from?.interests ?? []);
   const [preferredCantons, setPreferredCantons] = useState<string[]>(from?.preferredCantons ?? []);
-  const [budget, setBudget] = useState<string>(from?.budget ?? "");
+  const [budget, setBudget] = useState<string>(from?.budget || "any");
 
   const selectedPersona = PERSONAS.find((p) => p.id === persona);
 
   const stepOrder: Step[] = useMemo(() => {
     if (selectedPersona?.askChildAges) {
-      return ["welcome", "persona", "ages", "interests", "cantons", "budget", "colour", "done"];
+      return ["persona", "ages", "interests", "cantons", "budget", "done"];
     }
-    return ["welcome", "persona", "interests", "cantons", "budget", "colour", "done"];
+    return ["persona", "interests", "cantons", "budget", "done"];
   }, [selectedPersona]);
 
   const currentStepIdx = stepOrder.indexOf(step);
@@ -80,17 +83,24 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
     if (next) setStep(next);
   }, [stepOrder, currentStepIdx]);
 
+  const release = useRef<() => Promise<void>>(() => Promise.resolve());
   const leave = useCallback(() => {
-    if (editing && router.canGoBack()) router.back();
-    else router.replace(takeLink() ?? "/");
+    void release.current().then(() => {
+      if (editing && router.canGoBack()) router.back();
+      else router.replace(takeLink() ?? "/");
+    });
   }, [editing, router]);
 
   const goBack = useCallback(() => {
-    // The greeting is not part of changing an answer: from here it is "never mind".
-    if (editing && step === "persona") return leave();
+    // Changing an answer began at this question: back from it is back home.
+    if (editing && (step === "persona" || step === start)) return leave();
     const prev = stepOrder[currentStepIdx - 1];
     if (prev) setStep(prev);
-  }, [stepOrder, currentStepIdx, editing, step, leave]);
+  }, [stepOrder, currentStepIdx, editing, step, start, leave]);
+
+  // The phone's own back button left the page, and every answer with it. It goes
+  // one question back, like the arrow; from the first one it leaves.
+  release.current = useBackStep(stepOrder.indexOf(step) > stepOrder.indexOf(start), goBack);
 
   const persistAndExit = useCallback(
     (profile: UserProfile) => {
@@ -139,6 +149,9 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
     setInterests((now) => interestsFor(id, persona, now));
   }, [persona]);
 
+  /** Bars and vineyards stay on the list, behind what goes with the answer before. */
+  const fits = (tag: (typeof INTEREST_TAGS)[number]) => persona === null || tag.personas.includes(persona);
+
   // Enough to be worth keeping; the later questions may stay as they are.
   const canSave = !!persona && (!selectedPersona?.askChildAges || childAges.length > 0);
 
@@ -150,8 +163,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
   // ---------------------------------------------------------------------------
   const canProceed = (() => {
     switch (step) {
-      case "welcome":
-        return true;
       case "persona":
         return !!persona;
       case "ages":
@@ -176,29 +187,29 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       {/* Top bar */}
       <View style={styles.topBar}>
-        {step !== "welcome" && step !== "done" ? (
+        {step !== "done" && (editing || step !== "persona") ? (
           <TouchableOpacity
             onPress={goBack}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel={editing && step === "persona" ? t("cancel", lang) : t("back", lang)}
+            accessibilityLabel={editing && step === start ? t("cancel", lang) : t("back", lang)}
             testID="onb-back"
           >
-            <Ionicons name={editing && step === "persona" ? "close" : "chevron-back"} size={22} color={palette.textPrimary} />
+            <Ionicons name={editing && step === start ? "close" : "chevron-back"} size={22} color={palette.textPrimary} />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 22 }} />
         )}
 
         {/* Progress dots */}
-        {step !== "welcome" && step !== "done" ? (
+        {step !== "done" ? (
           <View style={styles.dots}>
-            {stepOrder.slice(1, -1).map((s, i) => (
+            {stepOrder.slice(0, -1).map((s, i) => (
               <View
                 key={s}
                 style={[
                   styles.dot,
-                  i <= currentStepIdx - 1 && styles.dotActive,
+                  i <= currentStepIdx && styles.dotActive,
                 ]}
               />
             ))}
@@ -211,7 +222,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <View style={{ width: 22 }} />
         ) : step !== "done" ? (
           <TouchableOpacity onPress={() => setAskingToSkip(true)} hitSlop={12} testID="onb-skip">
-            <Text style={styles.skipTxt}>{pickLang(ONBOARDING_COPY.skip, lang)}</Text>
+            <Text style={styles.skipTxt} numberOfLines={2}>{pickLang(ONBOARDING_COPY.skip, lang)}</Text>
           </TouchableOpacity>
         ) : (
           <View style={{ width: 22 }} />
@@ -223,18 +234,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {step === "welcome" && (
-          <View style={styles.welcome}>
-            <View style={styles.heroIcon}>
-              <Ionicons name="compass" size={54} color={palette.primaryDark} />
-            </View>
-            <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.welcomeTitle, lang)}</Text>
-            <Text style={styles.subtitle}>
-              {pickLang(ONBOARDING_COPY.welcomeSubtitle, lang)}
-            </Text>
-          </View>
-        )}
-
         {step === "persona" && (
           <View>
             <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.personaTitle, lang)}</Text>
@@ -247,6 +246,8 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                     key={p.id}
                     style={[styles.card, active && styles.cardActive]}
                     onPress={() => onPickPersona(p.id)}
+                    accessibilityRole="radio"
+                    aria-checked={active}
                     testID={`onb-persona-${p.id}`}
                   >
                     <View style={[styles.cardIcon, active && styles.cardIconActive]}>
@@ -313,17 +314,18 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <View>
             <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.interestsTitle, lang)}</Text>
             <Text style={styles.subtitle}>
-              {pickLang(ONBOARDING_COPY.interestsSub, lang)} · {interests.length}{" "}
-                {pickLang(ONBOARDING_COPY.selected, lang)}
+              {pickLang(ONBOARDING_COPY.interestsSub, lang)}{chosen(interests.length, lang)}
             </Text>
             <View style={styles.chipsWrap}>
-              {INTEREST_TAGS.map((t) => {
+              {[...INTEREST_TAGS].sort((a, b) => Number(!fits(a)) - Number(!fits(b))).map((t) => {
                 const active = interests.includes(t.id);
                 return (
                   <TouchableOpacity
                     key={t.id}
                     style={[styles.chip, active && styles.chipActive]}
                     onPress={() => setInterests((prev) => toggle(prev, t.id))}
+                    accessibilityRole="checkbox"
+                    aria-checked={active}
                     testID={`onb-int-${t.id}`}
                   >
                     <Ionicons
@@ -346,9 +348,9 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <View>
             <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.cantonsTitle, lang)}</Text>
             <Text style={styles.subtitle}>
-              {pickLang(ONBOARDING_COPY.cantonsSub, lang)} · {preferredCantons.length}{" "}
-                {pickLang(ONBOARDING_COPY.selected, lang)}
+              {pickLang(ONBOARDING_COPY.cantonsSub, lang)}{chosen(preferredCantons.length, lang)}
             </Text>
+            <Text style={styles.subtitle} testID="onb-canton-hint">{t("cantonHint", lang)}</Text>
             <View style={styles.chipsWrap}>
               {CANTON_OPTIONS.map((c) => {
                 const active = preferredCantons.includes(c.id);
@@ -359,6 +361,8 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                     onPress={() =>
                       setPreferredCantons((prev) => toggle(prev, c.id))
                     }
+                    accessibilityRole="checkbox"
+                    aria-checked={active}
                     testID={`onb-canton-${c.id}`}
                   >
                     <Ionicons
@@ -389,6 +393,8 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                     key={b.id}
                     style={[styles.card, active && styles.cardActive]}
                     onPress={() => setBudget(b.id)}
+                    accessibilityRole="radio"
+                    aria-checked={active}
                     testID={`onb-budget-${b.id}`}
                   >
                     <View style={[styles.cardIcon, active && styles.cardIconActive]}>
@@ -408,17 +414,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                 );
               })}
             </View>
-          </View>
-        )}
-
-        {step === "colour" && (
-          <View>
-            {/* The one answer that changes the app the reader is looking at
-                while they give it — so it is asked with the app on screen. */}
-            <AccentPicker
-              title={t("accentQuestion", lang)}
-              hint={t("accentHint", lang)}
-            />
           </View>
         )}
 
@@ -483,8 +478,11 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           </Text>
           {editing ? null : <Ionicons name="arrow-forward" size={18} color="#fff" />}
         </TouchableOpacity>
+        {!editing && !canProceed ? (
+          <Text style={styles.why} testID="onb-why">{t(step === "interests" ? "pickOneInterest" : step === "ages" ? "pickOneAge" : "pickOneFirst", lang)}</Text>
+        ) : null}
         {/* One wrong age was changed through five more questions: the big button led on. */}
-        {editing && step !== "done" && step !== "colour" ? (
+        {editing && step !== "done" && step !== "budget" ? (
           <TouchableOpacity onPress={goNext} disabled={!canProceed} style={styles.onward} accessibilityRole="button" testID="onb-onward">
             <Text style={styles.onwardTxt}>{t("otherQuestions", lang)}</Text>
           </TouchableOpacity>
@@ -504,6 +502,10 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
     </SafeAreaView>
   );
 }
+
+/** " · 3 selected", and nothing while there is nothing to count. */
+const chosen = (count: number, lang: Lang): string =>
+  (count ? ` ${pickLang(count === 1 ? ONBOARDING_COPY.selectedOne : ONBOARDING_COPY.selected, lang).replace("{n}", String(count))}` : "");
 
 function SummaryRow({ icon, label }: { icon: string; label: string }) {
   const { palette, shadow, effective } = useAppPalette();
@@ -527,6 +529,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   agesChosenTxt: { fontSize: 17, fontWeight: "800", color: palette.textPrimary },
   agesMore: { fontSize: 15, lineHeight: 21, color: palette.textPrimary },
   ageChip: { minWidth: 52, minHeight: 48, justifyContent: "center" },
+  why: { marginTop: 8, textAlign: "center", fontSize: 14, color: palette.textSecondary },
   onward: { minHeight: 44, marginTop: 8, alignItems: "center", justifyContent: "center" },
   onwardTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   safe: { flex: 1, backgroundColor: palette.background },
@@ -538,15 +541,17 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     paddingVertical: 8,
     minHeight: 44,
   },
-  skipTxt: { fontSize: 14, fontWeight: "600", color: palette.textSecondary },
-  dots: { flexDirection: "row", gap: 6 },
+  skipTxt: { maxWidth: 110, textAlign: "right", fontSize: 14, fontWeight: "600", color: palette.textSecondary },
+  // The bars give way, not the words beside them.
+  dots: { flex: 1, flexDirection: "row", justifyContent: "center", gap: 6, paddingHorizontal: 12 },
   dot: {
-    width: 20,
+    flex: 1,
+    maxWidth: 24,
     height: 4,
     borderRadius: 2,
     backgroundColor: palette.border,
   },
-  dotActive: { backgroundColor: palette.primary, width: 24 },
+  dotActive: { backgroundColor: palette.primary },
   content: {
     paddingHorizontal: 20,
     paddingTop: 24,

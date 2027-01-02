@@ -34,7 +34,9 @@ export default function Business() {
   const [problem, setProblem] = useState<"bizMissing" | "bizBadEmail" | null>(null);
   const { lang } = useApp();
 
+  const [sending, setSending] = useState(false);
   const submit = async () => {
+    if (sending) return;
     // An empty form used to do nothing at all, and a mistyped address came back
     // as "try again later".
     const missing = !name.trim() || !email.trim() || !venue.trim();
@@ -42,6 +44,7 @@ export default function Business() {
     setProblem(problem);
     setFailed(false);
     if (problem) return;
+    setSending(true);
     try {
       await api.submitPartner({
         name: name.trim(),
@@ -56,6 +59,8 @@ export default function Business() {
       // This used to open a mail to an address on a domain that does not
       // exist, and then showed "Submission sent" either way.
       setFailed(true);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -63,7 +68,7 @@ export default function Business() {
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.topbar}>
-          <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.iconBtn} testID="business-back">
+          <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t("back", lang)} testID="business-back">
             <Ionicons name="chevron-back" size={20} color={palette.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.h1}>{t("forBusinesses", lang)}</Text>
@@ -123,8 +128,8 @@ export default function Business() {
                 {failed ? (
                   <Text style={styles.failedTxt} testID="biz-failed">{t("bizFailed", lang)}</Text>
                 ) : null}
-                <TouchableOpacity onPress={submit} style={styles.cta} testID="biz-submit">
-                  <Text style={styles.ctaTxt}>{t("bizSend", lang)}</Text>
+                <TouchableOpacity onPress={submit} disabled={sending} style={[styles.cta, sending && { opacity: 0.6 }]} accessibilityRole="button" aria-busy={sending} testID="biz-submit">
+                  <Text style={styles.ctaTxt}>{t(sending ? "sending" : "bizSend", lang)}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -164,6 +169,7 @@ function Field({
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
+        accessibilityLabel={label}
         placeholderTextColor={palette.textMuted}
         style={styles.input}
         autoCapitalize={keyboardType === "email-address" ? "none" : "sentences"}

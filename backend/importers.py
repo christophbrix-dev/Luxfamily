@@ -47,7 +47,8 @@ from price_hints import read_tariff
 from town_names import COMMUNES, canonical_town, canton_of, is_commune, is_house
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
-from page_times import time_on_page
+from page_facts import Stated, city_text, facts_to_store, stated_facts
+from page_times import first_time, time_on_page
 
 logger = logging.getLogger("lux-backend.importers")
 
@@ -1011,7 +1012,8 @@ IMPORTERS = {
 def _pick(el, selector: Optional[str], attr: Optional[str] = None) -> str:
     if not selector or not el:
         return ""
-    found = el.select_one(selector)
+    # "self": the whole entry is the link.
+    found = el if selector == "self" else el.select_one(selector)
     if not found:
         return ""
     if attr:
@@ -1049,6 +1051,16 @@ def _clean_location(text: str) -> str:
     if "|" in value:
         value = value.rsplit("|", 1)[-1].strip()
     return value
+
+
+async def _city_page(url: str) -> Optional[Tuple[str, Stated]]:
+    """(prose, stated facts) of an event of the capital, None when unreadable."""
+    try:
+        html = await _fetch_text(url)
+    except Exception as exc:
+        logger.info("No page for %s: %s", url, describe_exception(exc))
+        return None
+    return city_text(html) or "", stated_facts(html)
 
 
 async def _import_html_scraper(source: Dict[str, Any], db) -> Tuple[int, int]:
@@ -1114,11 +1126,21 @@ async def _import_html_scraper(source: Dict[str, Any], db) -> Tuple[int, int]:
         image_src = _pick(el, selectors.get("image"), attr="src")
         link = _pick(el, selectors.get("link"), attr="href")
         image = _abs_url(source["url"], image_src) if image_src else source.get("image_default", "")
-        external_id = link or f"{source['id']}:{start_iso}:{title[:60]}"
+        unnamed = f"{source['id']}:{start_iso}:{title[:60]}"
+        link = _abs_url(source["url"], link)
+        external_id = link or unnamed
 
-        if external_id in known_ids:
+        # Stored before its page was read. fix_city_agenda.py brings those up to date.
+        if external_id in known_ids or unnamed in known_ids:
             skipped += 1
             continue
+
+        # The calendar prints the hour behind the day and nothing else. Who may
+        # come, and a word on what it is, stand on the event's own page.
+        time_str = first_time(re.sub(r"\s+", " ", raw_date), start_iso)
+        page = await _city_page(link) if selectors.get("page") == "city" else None
+        if page:
+            description = page[0] or description
 
         doc = _build_event_doc(
             source=source,
@@ -1127,7 +1149,7 @@ async def _import_html_scraper(source: Dict[str, Any], db) -> Tuple[int, int]:
             description=description,
             start_date=start_iso,
             end_date=None,
-            time_str="",
+            time_str=time_str,
             town=canonical_town(town),
             lat=float(source.get("lat_default", 49.6116)),
             lng=float(source.get("lng_default", 6.1319)),
@@ -1136,6 +1158,8 @@ async def _import_html_scraper(source: Dict[str, Any], db) -> Tuple[int, int]:
         if doc is None:
             blocked += 1
             continue
+        if page:
+            doc.update(facts_to_store(doc, page[1]))
         await db.events.insert_one(doc)
         known_ids.add(doc["external_id"])
         inserted += 1
@@ -1522,10 +1546,36 @@ IMPORTERS["agenda"] = _import_agenda
 # What of a meeting is compared from one reading to the next. `as_read` keeps the
 # calendar's last word on each: only what changes there is changed here, so a
 # title somebody corrected by hand stays.
+_BY_LANGUAGE = ("title", "short", "description")
 _MEETING_FACTS = (
     "title", "short", "description", "start_date", "time", "town", "canton", "venue", "venue_address", "lat", "lng",
     "geocode_precision", "price_adult", "price_child", "price_free", "price_source", "price_label",
     "age_min", "age_max", "age_source", "status")
+
+
+async def _eltereforum_translated(source: Dict[str, Any], until: str, deadline: float) -> Dict[str, Dict[str, Tuple[str, str]]]:
+    """{language: {address of the date: (title, text)}}, as far as it can be read.
+
+    A French family read "Familientreffen" while the same calendar says "La
+    rencontre pour familles" one click away. No reason to lose the German one:
+    whatever goes wrong here is logged and left out.
+    """
+    out: Dict[str, Dict[str, Tuple[str, str]]] = {}
+    for lang in eltereforum.TRANSLATED:
+        out[lang] = {}
+        for number in range(1, eltereforum.MAX_PAGES + 1):
+            # Half of the time is kept for the calendar itself.
+            if _monotonic() > deadline - SOURCE_FETCH_BUDGET_SECONDS / 2:
+                return out
+            try:
+                found = eltereforum.activities(await _fetch_text(eltereforum.page_url(number, lang)))
+            except Exception as exc:
+                logger.warning("Source %s: no %s pages: %s", source.get("name"), lang, describe_exception(exc))
+                break
+            out[lang].update(eltereforum.translations(found, lang))
+            if not found or max((min(d["startsAt"][:10] for d in a["dates"]) for a in found if a.get("dates")), default="") > until:
+                break
+    return out
 
 
 async def _import_eltereforum(source: Dict[str, Any], db) -> Tuple[int, int, int]:
@@ -1542,6 +1592,7 @@ async def _import_eltereforum(source: Dict[str, Any], db) -> Tuple[int, int, int
     seen: set = set()
     told: set = set()
     complete = False
+    translated = await _eltereforum_translated(source, until, deadline)
     for number in range(1, eltereforum.MAX_PAGES + 1):
         if _out_of_time(deadline, source.get("name", ""), number - 1):
             break
@@ -1563,7 +1614,7 @@ async def _import_eltereforum(source: Dict[str, Any], db) -> Tuple[int, int, int
                 skipped += 1
                 continue
             told.add(same)
-            doc = _meeting_doc(source, meeting)
+            doc = _meeting_doc(source, meeting, {lang: words.get(meeting.url) for lang, words in translated.items()}, old)
             if doc is None or (old is None and doc["status"]):
                 blocked += 1
                 continue
@@ -1573,7 +1624,12 @@ async def _import_eltereforum(source: Dict[str, Any], db) -> Tuple[int, int, int
                 continue
             skipped += 1
             last_word = old.get("as_read") or {}
-            changed = {k: v for k, v in doc["as_read"].items() if last_word.get(k) != v}
+            changed = {k: v for k, v in doc["as_read"].items() if k not in _BY_LANGUAGE and last_word.get(k) != v}
+            # Each language by itself: a French title that is read for the first
+            # time must not take a German one with it that somebody has corrected.
+            for field in _BY_LANGUAGE:
+                changed.update({f"{field}.{lang}": text for lang, text in doc["as_read"][field].items()
+                                if (last_word.get(field) or {}).get(lang) != text})
             if old.get("status") == "gone":
                 changed["status"] = doc["status"]
             if changed or old.get("not_listed"):
@@ -1603,7 +1659,8 @@ async def _take_off_the_calendar(source: Dict[str, Any], db, known: Dict[str, An
         await db.events.update_one({"source_id": source["id"], "external_id": url}, {"$set": {**new, "updated_at": _now_iso()}})
 
 
-def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting") -> Optional[Dict[str, Any]]:
+def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting",
+                 translated: Optional[Dict[str, Optional[Tuple[str, str]]]] = None, old: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     commune = eltereforum.commune_of(meeting, json.loads(COMMUNES.read_text(encoding="utf-8")))
     if commune is None:
         logger.warning("Source %s: no commune for %s", source.get("name"), meeting.city)
@@ -1624,6 +1681,16 @@ def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting") -> Opti
         doc.update(geocode_precision="address", geocode_source="eltereforum.lu")
     if meeting.ages:
         doc.update(age_min=meeting.ages[0], age_max=meeting.ages[1], age_source="event")
+    before = (old or {}).get("as_read") or {}
+    for lang, words in (translated or {}).items():
+        if words:
+            title, text = _normalise_text(words[0]), _normalise_text(words[1])
+            doc["title"][lang], doc["short"][lang], doc["description"][lang] = title, text[:120], text
+        # Not read this time: what was read last time still stands, unless the
+        # German has changed since.
+        elif (before.get("description") or {}).get("de") == doc["description"]["de"] and (before.get("title") or {}).get("de") == doc["title"]["de"]:
+            for field in ("title", "short", "description"):
+                doc[field][lang] = before[field][lang]
     doc["status"] = "cancelled" if meeting.cancelled else ""
     doc["as_read"] = {fact: doc[fact] for fact in _MEETING_FACTS}
     return doc
@@ -1821,6 +1888,7 @@ async def _import_sitemap(source: Dict[str, Any], db) -> Tuple[int, int]:
             if doc is None:
                 blocked += 1
                 continue
+            doc.update(facts_to_store(doc, stated_facts(html)))
             await db.events.insert_one(doc)
             known_ids.add(doc["external_id"])
             inserted += 1

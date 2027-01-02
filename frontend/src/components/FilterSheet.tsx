@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View 
 
 import { Chip } from "@/src/components/Chip";
 import { useApp } from "@/src/contexts/AppContext";
+import { agesInWords } from "@/src/i18n/childAge";
 import { AGE_OPTIONS, CATEGORIES, DATE_OPTIONS, DISTANCE_OPTIONS } from "@/src/data/places";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
@@ -46,6 +47,8 @@ type Props = {
    * Passed in rather than read here so the sheet stays a presentational
    * component and the screen keeps one source of position.
    */
+  /** How many the choice leads to; left out while it is being asked. */
+  count?: number;
   hasLocation?: boolean;
   onRequestLocation?: () => void;
 };
@@ -55,10 +58,14 @@ export function FilterSheet({
   filters,
   onChange,
   onClose,
+  count,
   hasLocation = false,
   onRequestLocation,
 }: Props) {
-  const { lang } = useApp();
+  const { lang, userProfile } = useApp();
+  // What the reader said at the beginning, in one tap rather than in groups of ours.
+  const own = userProfile.persona === "family" ? userProfile.childAgeGroups : [];
+  const ownOn = own.length > 0 && own.length === filters.age.length && own.every((age) => filters.age.includes(age));
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   // A radius that is chosen but cannot be applied. The chip stays lit — the
@@ -97,42 +104,28 @@ export function FilterSheet({
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
           <Section label={t("age", lang)}>
+            {own.length ? (
+              <Chip
+                label={t("yourChildren", lang).replace("{ages}", agesInWords(own, lang))}
+                active={ownOn}
+                onPress={() => onChange({ ...filters, age: ownOn ? [] : own })}
+                testID="filter-age-own"
+              />
+            ) : null}
             {AGE_OPTIONS.map((a) => (
               <Chip
                 key={a}
                 label={optionLabel(a, lang)}
-                active={filters.age.includes(a)}
+                active={!ownOn && filters.age.includes(a)}
                 onPress={() =>
                   onChange({
                     ...filters,
-                    age: filters.age.includes(a) ? filters.age.filter((x) => x !== a) : [...filters.age, a],
+                    age: ownOn ? [a] : filters.age.includes(a) ? filters.age.filter((x) => x !== a) : [...filters.age, a],
                   })
                 }
                 testID={`filter-age-${a}`}
               />
             ))}
-          </Section>
-
-          <Section label={t("category", lang)}>
-            {CATEGORIES.map((c) => {
-              const active = filters.category.includes(c);
-              return (
-                <Chip
-                  key={c}
-                  label={optionLabel(c, lang)}
-                  active={active}
-                  onPress={() =>
-                    onChange({
-                      ...filters,
-                      category: active
-                        ? filters.category.filter((x) => x !== c)
-                        : [...filters.category, c],
-                    })
-                  }
-                  testID={`filter-category-${c}`}
-                />
-              );
-            })}
           </Section>
 
           <Section label={t("date", lang)}>
@@ -178,6 +171,27 @@ export function FilterSheet({
             </View>
           ) : null}
 
+          <Section label={t("category", lang)}>
+            {CATEGORIES.map((c) => {
+              const active = filters.category.includes(c);
+              return (
+                <Chip
+                  key={c}
+                  label={optionLabel(c, lang)}
+                  active={active}
+                  onPress={() =>
+                    onChange({
+                      ...filters,
+                      category: active
+                        ? filters.category.filter((x) => x !== c)
+                        : [...filters.category, c],
+                    })
+                  }
+                  testID={`filter-category-${c}`}
+                />
+              );
+            })}
+          </Section>
         </ScrollView>
 
         <TouchableOpacity
@@ -186,7 +200,7 @@ export function FilterSheet({
           activeOpacity={0.9}
           testID="filter-show-results-btn"
         >
-          <Text style={styles.ctaTxt}>{t("showResults", lang)}</Text>
+          <Text style={styles.ctaTxt}>{count === undefined ? t("showResults", lang) : t("showCount", lang).replace("{n}", String(count))}</Text>
         </TouchableOpacity>
       </View>
     </Modal>

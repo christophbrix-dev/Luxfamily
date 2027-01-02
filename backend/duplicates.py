@@ -32,7 +32,7 @@ _SAYS_SOMETHING = 60
 
 # What the comparison reads, for the database projection.
 FIELDS = ("id", "title", "start_date", "end_date", "time", "town", "venue", "venue_address",
-          "source_id", "external_id", "image", "description", "page_gone_since")
+          "source_id", "external_id", "image", "short", "description", "page_gone_since")
 
 
 def _text(value: Any) -> str:
@@ -68,6 +68,14 @@ def _in_another_language(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 _SOLD_PATH = re.compile(r"-(?:ausgebucht|ausverkauft|complet|sold-?out|fully-booked)(?=\?|$)", re.IGNORECASE)
 
 
+def _sold_twin(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """".../wintervoegel" and ".../wintervoegel-ausgebucht": the page moved when the last seat went."""
+    (site_a, path_a, _), (site_b, path_b, _) = _page(a), _page(b)
+    if not site_a or site_a != site_b or path_a == path_b or (a.get("time") and b.get("time") and a["time"] != b["time"]):
+        return False
+    return _SOLD_PATH.sub("", path_a) == _SOLD_PATH.sub("", path_b)
+
+
 def _one_place(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     if a.get("town") and a.get("town") == b.get("town"):
         return True
@@ -90,8 +98,7 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     if page_a[0] and page_a[:2] == page_b[:2]:
         # The same page twice — unless it is a listing whose events share it.
         return _text(a.get("title")) == _text(b.get("title"))
-    # ".../wintervoegel" and ".../wintervoegel-ausgebucht": the page moved when the last seat went.
-    if page_a[0] and page_a[0] == page_b[0] and page_a[1] != page_b[1] and _SOLD_PATH.sub("", page_a[1]) == _SOLD_PATH.sub("", page_b[1]):
+    if _sold_twin(a, b):
         return True
     if not _same_origin(a, b) or a.get("town") != b.get("town"):
         return False
@@ -121,8 +128,18 @@ _SOLD_OUT = re.compile(
     rf"|(?:^|[-–|:·]\s*)(?i:{_FULL})\s*(?:$|[-–|:·!])")
 
 
+def says_sold_out(title: Any) -> bool:
+    return bool(_SOLD_OUT.search(str(title or "")))
+
+
+def without_sold_out(title: str) -> str:
+    if not says_sold_out(title):
+        return title
+    return re.sub(r"\s{2,}", " ", _SOLD_OUT.sub(" ", title or "")).strip(" -–|:·!") or title
+
+
 def _sold_out(row: Dict[str, Any]) -> bool:
-    return any(_SOLD_OUT.search(str(v)) for v in (row.get("title") or {}).values())
+    return any(says_sold_out(v) for v in (row.get("title") or {}).values())
 
 
 def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
@@ -157,6 +174,25 @@ def _quality(row: Dict[str, Any]) -> Tuple[Any, ...]:
 
 def without_duplicates(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The rows in their order, each event once, by its best entry."""
+    return [best for best, _ in folded(rows)]
+
+
+def _by_language(best: Dict[str, Any], group: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """The entry from the house's French page for who reads French, and so on.
+    Nothing when all of them come from pages in one language."""
+    site, _, own = _page(best)
+    if not own:
+        return {}
+    found: Dict[str, Dict[str, Any]] = {}
+    for row in sorted(group, key=_quality):
+        other, _, lang = _page(row)
+        if other == site and lang and not row.get("page_gone_since"):
+            found.setdefault(lang, row)
+    return {**found, own: best} if len(found) > 1 else {}
+
+
+def folded(rows: Iterable[Dict[str, Any]]) -> List[Tuple[Dict[str, Any], Dict[str, Dict[str, Any]]]]:
+    """(best entry, {language: the entry from the page in it}) for each event."""
     rows = list(rows)
     days = defaultdict(list)
     for index, row in enumerate(rows):
@@ -186,17 +222,26 @@ def without_duplicates(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
         for group in _translations([rows[i] for i in day]):
             for other in group[1:]:
                 join(by_index[id(group[0])], by_index[id(other)], lambda a, b: True)
+        # Three languages of a workshop and the three of it sold out: the French
+        # page has nothing in common with the German one that moved, and yet they
+        # are one. What ties them is the twin; that the hours agree is asked of all.
+        for position, i in enumerate(day):
+            for j in day[position + 1:]:
+                if _sold_twin(rows[i], rows[j]):
+                    join(i, j, lambda a, b: a.get("time") == b.get("time") and _same_origin(a, b))
         for position, i in enumerate(day):
             for j in day[position + 1:]:
                 join(i, j, _same_event)
 
     best: Dict[int, Dict[str, Any]] = {}
+    groups: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
     order: List[int] = []
     for i, row in enumerate(rows):
         r = root(i)
+        groups[r].append(row)
         if r not in best:
             order.append(r)
             best[r] = row
         elif _quality(row) < _quality(best[r]):
             best[r] = row
-    return [best[r] for r in order]
+    return [(best[r], _by_language(best[r], groups[r])) for r in order]
