@@ -299,6 +299,13 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                 );
               })}
             </View>
+            {/* On a real phone the first father took it for a choice of one. */}
+            {childAges.length && childAges.every(isSingleAge) ? (
+              <View style={styles.agesChosen} accessibilityLiveRegion="polite" testID="onb-ages-chosen">
+                <Text style={styles.agesChosenTxt}>{t("agesChosen", lang).replace("{ages}", agesInWords(childAges, lang))}</Text>
+                <Text style={styles.agesMore}>{t("anotherChild", lang)}</Text>
+              </View>
+            ) : null}
           </View>
         )}
 
@@ -516,6 +523,9 @@ function SummaryRow({ icon, label }: { icon: string; label: string }) {
 }
 
 const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
+  agesChosen: { marginTop: 18, padding: 14, gap: 4, borderRadius: 16, backgroundColor: palette.primaryLight },
+  agesChosenTxt: { fontSize: 17, fontWeight: "800", color: palette.textPrimary },
+  agesMore: { fontSize: 15, lineHeight: 21, color: palette.textPrimary },
   ageChip: { minWidth: 52, minHeight: 48, justifyContent: "center" },
   onward: { minHeight: 44, marginTop: 8, alignItems: "center", justifyContent: "center" },
   onwardTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
