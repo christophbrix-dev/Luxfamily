@@ -49,7 +49,9 @@ _A_CHILD_PAYS = re.compile(
     r"^[^\d€]*(?:kind|enfant|kanner|child)|(?:für|pour|fir|for)\s+(?:les\s+|die\s+|d['’])?(?:kinder|enfants|kanner|children)"
     # "6 € pro Kind", but not "pro Kind-Erwachsenen-Paar".
     r"|(?:\b(?:pro|par|per)\s+|/\s*)(?:kind|enfant|child|kand)(?![\w-])", re.IGNORECASE)
-_FREE_WORD = re.compile(r"\s*(?:gratuit|gratis|kostenlos|free\b|fr[äe]i\b)\w*", re.IGNORECASE)
+_FREE_WORD = re.compile(r"\s*(?:gratuit|gratis|kostenlos|free\b|fr[äe]i\b)\w*"
+    # "Gratuit pour les enfants" leaves open what their parents pay.
+    r"(?!.{0,25}\b(?:für|fir|pour|for|bis|unter|ënner|jusqu|moins|under|up to|avec|mit|mat|with)\b)", re.IGNORECASE)
 
 
 def _age_of(words: str) -> AgeHint:

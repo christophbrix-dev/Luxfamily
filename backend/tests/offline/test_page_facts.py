@@ -35,7 +35,8 @@ def test_no_age_is_better_than_a_wrong_one(html):
 
 @pytest.mark.parametrize("html", [
     "Eintrittspreis: Kinder 5 €, Erwachsene 12 €", "Participation: 5 € pour les enfants, 15 € adultes", "Participation : 5 € pour les enfants",
-    "Teilnahmegebühr: 6 € pro Kind", "Teilnahmegebühr: 6 €/Kind", "Participation: 5 € par enfant", "Participation fee: 5 € per child"])
+    "Teilnahmegebühr: 6 € pro Kind", "Teilnahmegebühr: 6 €/Kind", "Participation: 5 € par enfant", "Participation fee: 5 € per child",
+    "Frais de participation : gratuit pour les enfants", "Participation : gratuite pour les membres", "Teilnahmegebühr: kostenlos für Kinder bis 12 Jahre"])
 def test_what_a_child_pays_is_not_what_a_grown_up_pays(html):
     assert stated_facts(f"<p>{html}</p>").price.source == "unknown"
 
