@@ -11,6 +11,10 @@ export const MONTHS: Record<Lang, string[]> = {
   pt: ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"],
 };
 
+/** In a sentence. French and Portuguese write days small; the others do not. */
+export const weekdayName = (day: number, lang: Lang): string =>
+  (lang === "fr" || lang === "pt" ? WEEKDAYS_LONG[lang][day].toLowerCase() : WEEKDAYS_LONG[lang][day]);
+
 /** Sunday first, as Date counts. */
 export const WEEKDAYS_LONG: Record<Lang, readonly string[]> = {
   lb: ["Sonndeg", "Méindeg", "Dënschdeg", "Mëttwoch", "Donneschdeg", "Freideg", "Samschdeg"],

@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Chip } from "@/src/components/Chip";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
+import { townIn } from "@/src/data/lbTowns";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -204,7 +205,7 @@ export default function Places() {
             {cantons.map((canton, index) => (
               <Chip
                 key={canton}
-                label={t("aroundCantons", lang).replace("{cantons}", canton)}
+                label={t("aroundCantons", lang).replace("{cantons}", townIn(lang, canton))}
                 active={index === around}
                 onPress={() => setAround(index)}
                 testID={`places-around-${canton}`}

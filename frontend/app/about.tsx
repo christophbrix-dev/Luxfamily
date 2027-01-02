@@ -47,7 +47,7 @@ export default function About() {
         <Text style={styles.note}>{t("aboutSources", lang)}</Text>
 
         <Text style={styles.footer}>
-          {t("madeInLuxembourg", lang)} {"\n"}© 2026 Wat Elo?.
+          {t("madeInLuxembourg", lang)} {"\n"}© {new Date().getFullYear()} Wat Elo?
         </Text>
       </ScrollView>
     </SafeAreaView>

@@ -30,6 +30,7 @@ import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
+import { townIn } from "@/src/data/lbTowns";
 import { otherNames } from "@/src/data/townNames";
 import { homePoints } from "@/src/utils/cantons";
 import {
@@ -744,7 +745,7 @@ export default function Explore() {
             testID="explore-canton-btn"
           >
             <Text style={styles.cantonBtnTxt} numberOfLines={1}>
-              {canton ?? t("cantonKind", lang)}
+              {canton ? townIn(lang, canton) : t("cantonKind", lang)}
             </Text>
             <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
           </TouchableOpacity>
@@ -824,7 +825,7 @@ export default function Explore() {
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
                   // a failure. Said out loud, it reads as the map working.
-                  canton ? ` · ${canton}`
+                  canton ? ` · ${townIn(lang, canton)}`
                     : !narrowed && followsView(view) ? ` · ${t("inThisView", lang)}` : ""
                 }`}
         </Text>}
@@ -847,7 +848,7 @@ export default function Explore() {
                 accessibilityRole="button"
                 testID="explore-to-places"
               >
-                <Text style={styles.emptyBtnTxt}>{t("places", lang)}: {placeGroupLabel(placeGroupFor(query) as string)}</Text>
+                <Text style={styles.emptyBtnTxt}>{t("places", lang)}{lang === "fr" ? " : " : ": "}{placeGroupLabel(placeGroupFor(query) as string)}</Text>
               </TouchableOpacity>
             ) : null}
             {activeFilterCount > 0 || narrowed ? (
@@ -879,7 +880,7 @@ export default function Explore() {
                 </Text>
                 <Text style={styles.resultSub} numberOfLines={1}>
                   {[
-                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), e.town || e.canton,
+                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), townIn(lang, e.town || e.canton),
                     filters.age.length && !ageKnown(e) ? t("ageNotStated", lang) : null,
                   ].filter(Boolean).join(" · ")}
                 </Text>
@@ -937,7 +938,7 @@ export default function Explore() {
                 accessibilityState={{ selected: canton === c }}
                 testID={`explore-canton-${c ?? "all"}`}
               >
-                <Text style={[styles.spotRowTitle, { flex: 1 }]}>{c ?? t("allCantons", lang)}</Text>
+                <Text style={[styles.spotRowTitle, { flex: 1 }]}>{c ? townIn(lang, c) : t("allCantons", lang)}</Text>
                 <Text style={styles.cantonCount}>{count(c ? perCanton.filter((e) => e.canton === c) : perCanton)}</Text>
                 <Ionicons
                   name={canton === c ? "checkmark-circle" : "ellipse-outline"}

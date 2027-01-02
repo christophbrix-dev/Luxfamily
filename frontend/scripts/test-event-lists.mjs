@@ -2,6 +2,7 @@
 //
 //   node --experimental-strip-types scripts/test-event-lists.mjs
 
+import { townIn } from "../src/data/lbTowns.ts";
 import { readFileSync } from "node:fs";
 
 import { otherNames } from "../src/data/townNames.ts";
@@ -71,6 +72,10 @@ check("markets and games", [says("Chrëschtmaart", "marché"), says("Flohmarkt",
 check("but a compound is found", [says("Neijoerschconcert", "Konzert"), says("Kannerfuesbal", "enfants"), says("Ferme pédagogique", "Bauernhof")], [true, true, true]);
 check("and other words for nothing else", [found(dorf, "piscine"), found(wiltz, "noël")], [false, false]);
 check("a pool is a place", ["piscine", "Schwimmbad", "musée", "Spillplaz", "ferme", "noël", "pi"].map(placeGroupFor), ["sport", "sport", "culture", "play", "animals", null, null]);
+
+// --- names and languages on the card, January 2027 ---------------------------------
+check("every commune by its own name", communes.filter((c) => townIn("lb", c.name) !== c.name_lb).map((c) => c.name), []);
+check("only in Lëtzebuergesch, and only what is known", [townIn("fr", "Clervaux"), townIn("lb", "Redange"), townIn("lb", "Kirchberg")], ["Clervaux", "Réiden", "Kirchberg"]);
 
 if (failures) process.exit(1);
 console.log("  test-event-lists: all checks passed");

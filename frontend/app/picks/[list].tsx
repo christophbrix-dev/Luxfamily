@@ -12,7 +12,8 @@ import { homeCantons } from "@/src/utils/cantons";
 import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, shutSoon, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
-import { WEEKDAYS_LONG } from "@/src/i18n/dates";
+import { townIn } from "@/src/data/lbTowns";
+import { weekdayName } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import { todayIso } from "@/src/utils/eventDates";
@@ -110,7 +111,7 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
           </Text>
           {pick.fromHome && pick.fromHome.km >= 1.5 ? (
             <Text style={styles.meta} testID={`pick-far-${pick.id}`}>
-              {t("fromCanton", lang).replace("{km}", pick.fromHome.km.toFixed(0)).replace("{canton}", pick.fromHome.canton)}
+              {t("fromCanton", lang).replace("{km}", pick.fromHome.km.toFixed(0)).replace("{canton}", townIn(lang, pick.fromHome.canton))}
             </Text>
           ) : null}
           {hours ? (
@@ -124,7 +125,7 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
           {shutLines.map((line) => <Text key={line} style={styles.warn} testID={`pick-shut-${pick.id}`}>{line}</Text>)}
           {pick.shut && !pick.closed ? (
             <Text style={styles.meta}>
-              {t("shutOn", lang)} {pick.shut.map((weekday) => WEEKDAYS_LONG[lang][weekday]).join(", ")}
+              {t("shutOn", lang)} {pick.shut.map((weekday) => weekdayName(weekday, lang)).join(", ")}
             </Text>
           ) : null}
           {pick.bookAhead ? <Text style={styles.warn}>{t("bookAhead", lang)}</Text> : null}

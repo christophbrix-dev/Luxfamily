@@ -61,7 +61,7 @@ from importer_run import (
 from importers import run_all_active, run_source
 from known_facts import only_known
 from readable import is_notice
-from written_in import written_in
+from written_in import languages_in, spoken_there
 
 # ---------------------------------------------------------------------------
 # Bootstrap
@@ -288,6 +288,10 @@ class EventResponse(EventBase):
     id: str
     # The language of the whole description, or None where it is not clear.
     text_lang: Optional[str] = None
+    # Where communes print several below each other: all of them, in order.
+    text_langs: List[str] = []
+    # Said by the organiser to be spoken there.
+    spoken: List[str] = []
     created_at: str
     updated_at: str
     created_by: Optional[str] = None
@@ -342,6 +346,10 @@ class EventSummary(BaseModel):
     price_free: bool = False
     # The language of the whole description, or None where it is not clear.
     text_lang: Optional[str] = None
+    # Where communes print several below each other: all of them, in order.
+    text_langs: List[str] = []
+    # Said by the organiser to be spoken there.
+    spoken: List[str] = []
     price_source: str = "unknown"
     # "event" when the page stated an age, "source" when only the feed's
     # default applied, "unknown" when nobody said. The app shows a note for
@@ -461,11 +469,13 @@ def _summaries(docs: List[Dict[str, Any]]) -> List[EventSummary]:
 TokenResponse.model_rebuild()
 
 
-def _spoken(doc: Dict[str, Any]) -> Optional[str]:
-    """The language of the description. None where it was written in several:
-    then everybody reads their own."""
+def _languages(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """What the description is written in, and what is spoken there. Written in
+    several by an editor, everybody reads their own and nothing is said."""
     texts = {v for v in (doc.get("description") or {}).values() if v}
-    return written_in(texts.pop()) if len(texts) == 1 else None
+    found = languages_in(next(iter(texts))) if len(texts) == 1 else []
+    return {"text_lang": found[0] if len(found) == 1 else None, "text_langs": found if len(found) > 1 else [],
+            "spoken": spoken_there((doc.get("title") or {}).get("de"), (doc.get("description") or {}).get("de"))}
 
 
 def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
@@ -494,7 +504,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         price_child=doc.get("price_child"),
         price_free=bool(doc.get("price_free", False)),
         price_source=doc.get("price_source", "unknown"),
-        text_lang=_spoken(doc),
+        **_languages(doc),
         age_source=doc.get("age_source", "unknown"),
         price_label=doc["price_label"],
         accessibility=doc["accessibility"],
@@ -1368,9 +1378,9 @@ async def list_events(
     ).to_list(length=limit)
     place = {event_id: i for i, event_id in enumerate(wanted)}
     # Judged by the whole text, which the list itself does not carry.
-    spoken = {doc["id"]: _spoken(doc) for doc in matches if doc["id"] in place}
+    languages = {doc["id"]: _languages(doc) for doc in matches if doc["id"] in place}
     for doc in docs:
-        doc["text_lang"] = spoken.get(doc["id"])
+        doc.update(languages.get(doc["id"], {}))
     return _summaries(sorted(docs, key=lambda doc: place[doc["id"]]))
 
 

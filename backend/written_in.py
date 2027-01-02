@@ -45,16 +45,47 @@ def _best_guess(words: List[str]) -> Optional[str]:
     return lang if best >= 0.18 and best >= second * 1.3 else None
 
 
-def written_in(text: Optional[str]) -> Optional[str]:
-    """"lb", "de", "fr" or "en"; None when it is short, mixed or not clear."""
+def languages_in(text: Optional[str]) -> List[str]:
+    """Every language the text has a part in, in their order: communes print two
+    or three below each other. Empty where it is short or not clear."""
     plain = _PRICE_LINE.sub("", unicodedata.normalize("NFC", text or "")).lower()
     words = re.findall(r"[^\W\d_]+", plain)
     if len(words) < 10:
-        return None
+        return []
+    parts = [words]
     if len(words) >= 40:
-        # Three languages below each other: ask each part.
         size = -(-len(words) // 3)
-        parts = {guess for i in range(0, len(words), size) if (guess := _best_guess(words[i:i + size]))}
-        if len(parts) > 1:
-            return None
-    return _best_guess(words)
+        parts = [words[i:i + size] for i in range(0, len(words), size)]
+    found = list(dict.fromkeys(guess for part in parts if (guess := _best_guess(part))))
+    if len(found) > 1:
+        return found
+    whole = _best_guess(words)
+    return [whole] if whole else []
+
+
+def written_in(text: Optional[str]) -> Optional[str]:
+    """"lb", "de", "fr" or "en"; None when it is short, mixed or not clear."""
+    found = languages_in(text)
+    return found[0] if len(found) == 1 else None
+
+
+_CODES = {"LU": "lb", "LB": "lb", "DE": "de", "FR": "fr", "EN": "en", "PT": "pt"}
+# The same rules as in the app, see essentials.ts: "LU/FR/DE/EN", or "LU DE FR".
+_ROW = re.compile(r"\b(?:LU|LB|DE|FR|EN|PT)(?:\s?/\s?(?:LU|LB|DE|FR|EN|PT)\b)+|\bLU(?:\s(?:DE|FR|EN|PT)\b)+")
+_WRITTEN = re.compile(r"sous-titr|subtit|untertit|ënnertit|\b(?:st|vo|ov)\b|text|flyer|broch|dokument", re.IGNORECASE)
+_TITLE = (
+    ("en", re.compile(r"\(EN\)|\bin english\b|\ben anglais\b", re.IGNORECASE)),
+    ("de", re.compile(r"\(DE\)|\bauf deutsch\b|\bin deutscher sprache\b|\ben allemand\b", re.IGNORECASE)),
+    ("fr", re.compile(r"\(FR\)|\ben français|\bauf französisch\b|\bin french\b", re.IGNORECASE)),
+    ("lb", re.compile(r"\((?:LU|LB)\)|\bop lëtzebuergesch|\bauf luxemburgisch\b|\ben luxembourgeois\b", re.IGNORECASE)),
+)
+
+
+def spoken_there(title: Optional[str], text: Optional[str]) -> List[str]:
+    """The languages the organiser says are spoken; empty where nobody says."""
+    text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or ""))
+    row = _ROW.search(text)
+    if row and not _WRITTEN.search(text[max(0, row.start() - 25):row.start()]):
+        return list(dict.fromkeys(_CODES[code] for code in re.findall(r"[A-Z]{2}", row.group())))
+    title = unicodedata.normalize("NFC", title or "")
+    return [lang for lang, sign in _TITLE if sign.search(title)]

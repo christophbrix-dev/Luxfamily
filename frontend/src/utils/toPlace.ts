@@ -76,6 +76,8 @@ export function toPlace(ev: ApiEventSummary): Place {
     age: ageLabel(ev.age_min, ev.age_max, ev.age_source === "event"),
     ageStated: ev.age_source === "event",
     textLang: ev.text_lang,
+    textLangs: ev.text_langs,
+    spoken: ev.spoken,
     ageMin: ev.age_min,
     ageMax: ev.age_max,
     town: ev.town,

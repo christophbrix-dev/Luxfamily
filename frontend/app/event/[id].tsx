@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { ReportCard } from "@/src/components/ReportCard";
+import { townIn } from "@/src/data/lbTowns";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
@@ -268,7 +269,7 @@ export default function EventDetail() {
               <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
             ) : null}
             <Text style={styles.locTxt}>
-              {ev.town}{ev.canton !== ev.town ? `, ${ev.canton}` : ""} · {t("countryName", lang)}
+              {townIn(lang, ev.town)}{ev.canton !== ev.town ? `, ${townIn(lang, ev.canton)}` : ""} · {t("countryName", lang)}
             </Text>
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
               <MapPreview lat={ev.lat} lng={ev.lng} height={170} approximate={!exact} />
@@ -319,6 +320,9 @@ export default function EventDetail() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("about", lang)}</Text>
+            {!foreign && lang !== "pt" && ev.text_langs?.includes(lang) && ev.text_langs[0] !== lang ? (
+              <Text style={styles.locTxt} testID="event-also-in">{t("textAlsoIn", lang)}</Text>
+            ) : null}
             {foreign ? (
               <Text style={styles.locTxt} testID="event-language">
                 {t("textIn", lang).replace("{language}", languageName(foreign, lang))}
