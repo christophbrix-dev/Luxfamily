@@ -805,16 +805,6 @@ export const STRINGS: Dict = {
     de: "Events stammen von den Webseiten der Gemeinden und Veranstalter. Orte: © OpenStreetMap-Mitwirkende (ODbL).",
     fr: "Les événements proviennent des sites des communes et des organisateurs. Lieux : © contributeurs OpenStreetMap (ODbL).",
   },
-  followInstagram: {
-    en: "Follow on Instagram",
-    de: "Auf Instagram folgen",
-    fr: "Suivre sur Instagram",
-  },
-  followFacebook: {
-    en: "Follow on Facebook",
-    de: "Auf Facebook folgen",
-    fr: "Suivre sur Facebook",
-  },
   madeInLuxembourg: {
     en: "Made with love in Luxembourg.",
     de: "Mit Liebe gemacht in Luxemburg.",
@@ -1188,8 +1178,6 @@ const LB_OVERRIDES: Record<string, string> = {
   aboutTagline: "Plazen, Eventer an Atelieren fir Famillen zu Lëtzebuerg.",
   aboutPreview: "Virausversioun. D'Dateschutzerklärung an d'Notzungsbedingunge stinn hei, ier d'App verëffentlecht gëtt.",
   aboutSources: "D'Eventer kommen vun de Websäite vun de Gemengen an den Organisateuren. Plazen: © OpenStreetMap-Matwierkender (ODbL).",
-  followInstagram: "Op Instagram suivéieren",
-  followFacebook: "Op Facebook suivéieren",
   madeInLuxembourg: "Mat Léift gemaach zu Lëtzebuerg.",
   bizIntroTitle: "Dro deng Plaz oder deng Eventer an",
   bizIntro: "Erziel eis vun denger Plaz, a mir huelen se op Wat Elo? op. No der Fräigab kënne mir och deng zukünfteg Eventer vun denger Websäit iwwerhuelen.",

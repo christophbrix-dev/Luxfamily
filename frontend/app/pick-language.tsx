@@ -68,9 +68,7 @@ export default function PickLanguage() {
       >
         {short ? null : <Text style={styles.wave}>👋</Text>}
         <Text style={styles.brand}>Wat Elo?</Text>
-        <Text style={styles.tagline}>
-          Family Luxembourg
-        </Text>
+        <Text style={styles.tagline}>{t("aboutTagline", selected)}</Text>
       </LinearGradient>
 
       <View style={styles.card}>
