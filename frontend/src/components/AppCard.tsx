@@ -5,6 +5,9 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useApp } from "@/src/contexts/AppContext";
 import { pickLang } from "@/src/i18n/pickLang";
 import { optionLabel } from "@/src/i18n/optionLabels";
+import { priceOnCard } from "@/src/i18n/priceText";
+import { cardPrice } from "@/src/utils/eventFacts";
+import { soldOut } from "@/src/utils/eventLists";
 import { languageName } from "@/src/i18n/languageNames";
 import { t } from "@/src/i18n/strings";
 import type { Place } from "@/src/data/places";
@@ -33,6 +36,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   // On the card already: whoever reads no German should not have to open it to
   // find out. Where the text does not let us tell, nothing is said.
   const written = item.textLang;
+  const price = priceOnCard(cardPrice(item.priceFree, item.priceAdult, item.priceChild, item.priceSource), lang);
   // Every live card said "Event", which is what all of them are. When it is on
   // is what a parent looks for first.
   const badge = item.startDate
@@ -65,9 +69,9 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge}</Text>
         </View>
-        {item.status ? (
+        {item.status || soldOut(item.title) ? (
           <View style={styles.statusBadge} testID={`card-status-${item.id}`}>
-            <Text style={styles.statusText}>{optionLabel(item.status, lang)}</Text>
+            <Text style={styles.statusText}>{item.status ? optionLabel(item.status, lang) : t("soldOut", lang)}</Text>
           </View>
         ) : null}
         <TouchableOpacity
@@ -116,6 +120,12 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
               <Text style={styles.metaText}>{item.ageStated === false ? t("ageNotStated", lang) : item.age}</Text>
             </View>
           )}
+          {price ? (
+            <View style={styles.metaItem} testID={`card-price-${item.id}`}>
+              <Ionicons name="pricetag-outline" size={12} color={palette.textSecondary} />
+              <Text style={styles.metaText}>{price}</Text>
+            </View>
+          ) : null}
           {item.rating != null ? (
             <View style={styles.metaItem}>
               <Ionicons name="star" size={12} color={palette.amber} />
@@ -193,9 +203,10 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   metaRow: {
     marginTop: 12,
     flexDirection: "row",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: 10,
+    columnGap: 14,
+    rowGap: 4,
   },
   metaItem: { flexDirection: "row", gap: 4, alignItems: "center", flexShrink: 1 },
   metaText: { flexShrink: 1, fontSize: 11, color: palette.textSecondary, fontWeight: "500" },

@@ -44,7 +44,7 @@ from event_places import Venue, declared_venue
 from event_times import declared_times, one_time, time_in_title, uses_mec, visible_time
 from known_facts import is_whole_life
 from price_hints import read_tariff
-from town_names import COMMUNES, canonical_town, canton_of
+from town_names import COMMUNES, canonical_town, canton_of, is_commune, is_house
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
 from page_times import time_on_page
@@ -693,6 +693,10 @@ def _build_event_doc(
     age = read_age(title, description)
     price = read_tariff(tariff, title, description)
 
+    if is_house(town) and is_commune(source.get("town_default")):
+        # The city writes the house where others write the town.
+        venue = venue if venue.name else Venue(town, venue.address)
+        town = source["town_default"]
     named = town or source.get("town_default")
     town = canonical_town(named or "Luxembourg", source.get("canton_default"))
     now = _now_iso()

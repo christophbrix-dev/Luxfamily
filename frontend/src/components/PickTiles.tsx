@@ -14,6 +14,7 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useWeather } from "@/src/hooks/useWeather";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii } from "@/src/theme";
+import { ageSpan } from "@/src/utils/homePicks";
 
 export const PICK_LABELS: Record<PickList, string> = {
   rain: "pickRain", sun: "pickSun", wheelchair: "wheelchair", calm: "pickCalm", baby: "pickBaby",
@@ -24,7 +25,7 @@ export function PickTiles() {
   const styles = useMemo(() => makeStyles(palette), [palette]);
   const router = useRouter();
   const { lang, userProfile } = useApp();
-  const baby = userProfile.persona === "family" && userProfile.childAgeGroups.includes("0-3");
+  const baby = userProfile.persona === "family" && userProfile.childAgeGroups.some((age) => ageSpan(age)[0] < 2);
   const { snap } = useWeather();
   // Undefined while the forecast is on its way: the doors must not change
   // places under a thumb that is already coming down. But nobody waits long.

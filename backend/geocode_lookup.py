@@ -92,7 +92,7 @@ COMMUNE_COORDS: dict[str, tuple[float, float]] = {
     "Koerich":             (49.6683, 5.9531),
 
     # Mullerthal (East) ---------------------------------------------------------
-    "Echternach":          (49.7217, 6.4225),
+    "Echternach":          (49.8119, 6.4217),
     "Berdorf":             (49.8144, 6.3419),
     "Consdorf":             (49.7864, 6.3489),
     "Bech":                (49.7361, 6.3583),
@@ -115,7 +115,7 @@ CANTON_FALLBACK: dict[str, tuple[float, float]] = {
     "Clervaux":            (50.0546, 6.0289),
     "Wiltz":               (49.9663, 5.9333),
     "Vianden":             (49.9333, 6.2036),
-    "Echternach":          (49.7217, 6.4225),
+    "Echternach":          (49.8119, 6.4217),
     "Grevenmacher":        (49.6800, 6.4400),
     "Remich":              (49.5453, 6.3667),
     "Mersch":              (49.7500, 6.1067),

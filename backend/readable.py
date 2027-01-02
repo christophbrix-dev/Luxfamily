@@ -37,6 +37,7 @@ _NOTICE = re.compile(
     r"|^(silvester\W+)?(late\s+)?night\s?(life\s?)?bus\b(?!.*(party|tour))"
     # The zoo's programmes for school classes, one page for each age, and its news page.
     r"|^programm zooschule\b|^veranstaltungen\s*\|"
+    r"|chrëschtbeem\w*\W+a?samm(el|lung)"
     r"|^valorlux$|^versammlung für die lokalen vereine$",
     re.IGNORECASE)
 
@@ -67,6 +68,27 @@ def tidy_title(title: str, start_date: str = "") -> str:
     return text or title
 
 
+def whole_words(text: str, limit: int) -> str:
+    """The beginning, up to the last whole word, and a sign that it goes on."""
+    if len(text) <= limit:
+        return text
+    return re.sub(r"[\s,;:–—-]+$", "", text[:limit + 1].rsplit(None, 1)[0]) + " …"
+
+
+# Their calendars hand out the beginning of the text only, in the middle of a word.
+_CUT_SHORT = re.compile(r"^(casino luxembourg|dudelange|château de vianden)", re.IGNORECASE)
+# The page hides the address from programs, and "per E-Mail an ." is what is left.
+_NO_ADDRESS = re.compile(r"\s*(?:,|\boder\b|\bund\b|\bou\b|\bet\b)?\s*\b(?:per|par|via)\s+(?:e-?mail|courriel)\s+(?:an|à)\s*(?=[.,;]|$)", re.IGNORECASE)
+_OPEN_END = re.compile(r"\s+(?:oder|und|ou|et|or|and)\s*$", re.IGNORECASE)
+
+
+def _mended(text: str, source: str) -> str:
+    text = _OPEN_END.sub("", _NO_ADDRESS.sub("", re.sub(r"\s*\[(?:…|\.\.\.)\](?:\s|\\n)*$", " …", text)))
+    if len(text) > 100 and _CUT_SHORT.match(source) and re.search(r"[^\W\d_]$", text):
+        text = whole_words(text, len(text) - 1)
+    return text
+
+
 def tidy_text(text: str, title: str) -> str:
     """The description, or "" when it only says the title again."""
     text = re.sub(r"\s{2,}", " ", _SHORTCODE.sub(" ", html.unescape(text or ""))).strip()
@@ -92,4 +114,11 @@ def readable(doc: Dict[str, Any]) -> Dict[str, Any]:
                 lang: "" if t and _same(t, titles.get(lang) or "")
                 else tidy_text(t, out["title"].get(lang) or "") if t else t
                 for lang, t in texts.items()}
+    # "mit natürlichen M" and "gi verschidde": stored up to the 120th letter.
+    for lang, text in (out.get("short") or {}).items() if isinstance(out.get("short"), dict) else ():
+        if text and len(text) in (119, 120) and not text.endswith("…"):
+            out["short"][lang] = whole_words(text, len(text) - 1)
+    for lang, text in (out.get("description") or {}).items() if isinstance(out.get("description"), dict) else ():
+        if text:
+            out["description"][lang] = _mended(text, str(out.get("source_name") or ""))
     return out

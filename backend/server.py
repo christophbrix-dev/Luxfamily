@@ -1379,6 +1379,10 @@ async def get_event(event_id: str):
     doc = await db.events.find_one({"id": event_id, "published": True}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Event not found")
+    if not str(doc.get("external_id") or "").startswith("http") and not doc.get("website_url"):
+        # Found in a list without pages of its own: then the list is the source.
+        source = await db.sources.find_one({"id": doc.get("source_id")}, {"_id": 0, "url": 1}) or {}
+        doc["website_url"] = source.get("url") or ""
     return _event_to_response(doc)
 
 

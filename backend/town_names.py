@@ -96,6 +96,14 @@ def canton_of(commune: Optional[str], known: Optional[str] = None) -> str:
     return _cantons().get(commune or "", "")
 
 
+_HOUSE = re.compile(r"mus[ée]e|museum|\bvilla\b|\bcercle\b|auditorium|th[ée][âa]tre|\bcasino\b|biblioth|centre culturel", re.IGNORECASE)
+
+
+def is_house(town: Optional[str]) -> bool:
+    """"Villa Vauban - Musée d'Art" in the field for the town. Quarters such as Kirchberg are not meant."""
+    return bool(_HOUSE.search(town or "")) and not is_commune(town)
+
+
 def canonical_town(town: Optional[str], canton: Optional[str] = None) -> str:
     """The one spelling for this town, or the input unchanged.
 

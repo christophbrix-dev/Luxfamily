@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
 import { cantonAffinity, homePoints } from "../src/utils/cantons.ts";
 import { isOver, lastDay, tooLateToday, whenLabel } from "../src/utils/eventDates.ts";
-import { agesText, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, notRuledOut, openFrom, weekend } from "../src/utils/homePicks.ts";
+import { agesText, ageSpan, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, nextWeekend, notRuledOut, notWithSmall, openFrom, weekend } from "../src/utils/homePicks.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -189,6 +189,16 @@ check("tomorrow, no time", when("2026-12-23", ""), "Muer");
 check("later", when("2026-12-26", "14:00"), "Sa 26.12. · 14:00");
 check("already running", when("2026-11-01", "", "2027-01-31"), "Leeft bis 31.1.");
 check("began, end unknown", when("2026-12-20", ""), "20.12.");
+
+// --- the age of each child, January 2027 -------------------------------------------
+const girls = kidsAges("family", ["6", "3"]);
+check("three and six", [girls, agesText(girls), agesText(kidsAges("family", ["3", "4"])), ageSpan("15+"), ageSpan("0-3")], [[[3, 3], [6, 6]], "3, 6", "3-4", [15, 18], [0, 3]]);
+const stated = (title, from, to) => event(title, TODAY, { ageStated: true, ageMin: from, ageMax: to });
+check("no circle for babies, no workshop from seven", [stated("Krabbelgruppe", 0, 1), stated("BeeSecure fir Kanner", 7, 9), stated("Salzteig", 5, 99), stated("Spielgruppe", 1, 4)]
+  .map((e) => forReader(e, girls)), [false, false, true, true]);
+check("a ball until three is not under 'up to eight'", [notWithSmall(event("Gletzbal", TODAY, { time: "19:00 - 03:00" }), 8), notWithSmall(event("Gletzbal", TODAY, { time: "19:00 - 03:00" }), 18),
+  notWithSmall(event("Kannerfuesbal", TODAY, { time: "14:00" }), 8), notWithSmall(event("Concert", TODAY, { time: "20:00" }), 8), notWithSmall(event("Expo", TODAY, { time: "10:00" }), 8)], [true, false, false, true, false]);
+check("the weekend after", [nextWeekend("2027-01-02"), nextWeekend("2027-01-03"), nextWeekend("2027-01-06")], [["2027-01-09", "2027-01-10"], ["2027-01-09", "2027-01-10"], ["2027-01-16", "2027-01-17"]]);
 
 console.log(failures === 0 ? "  test-home-picks: all checks passed" : `  test-home-picks: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);

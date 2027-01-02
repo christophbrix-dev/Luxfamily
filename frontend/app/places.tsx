@@ -166,7 +166,7 @@ export default function Places() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.headerRow}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} testID="places-back">
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.backBtn} testID="places-back">
           <Ionicons name="chevron-back" size={22} color={palette.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.h1}>{t("places", lang)}</Text>

@@ -92,8 +92,11 @@ export function whenLabel(
   const label = ahead === 0 ? words.today
     : ahead === 1 ? words.tomorrow
     : `${words.weekdays[new Date(noon(entry.start_date)).getUTCDay()]} ${day(entry.start_date)}`;
+  // "Haut · 11:00" stood under "tomorrow" on a tournament of two days.
+  const last = lastDay({ ...entry, time });
+  const span = last && last > entry.start_date ? `${label} – ${day(last)}` : label;
   const begins = time?.match(/^\d{1,2}:\d{2}/)?.[0];
-  return begins ? `${label} · ${begins}` : label;
+  return begins ? `${span} · ${begins}` : span;
 }
 
 const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/;

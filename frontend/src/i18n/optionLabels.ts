@@ -31,6 +31,7 @@ const OPTION_LABELS: Record<string, Record<Lang, string>> = {
   gone:            { en: "No longer announced", de: "Nicht mehr angekündigt", fr: "Plus annoncé", lb: "Net méi ugekënnegt", pt: "Já não anunciado" },
   Kids:            { en: "For kids",     de: "Für Kinder",        fr: "Pour les enfants",  lb: "Fir Kanner", pt: "Para crianças" },
   "This weekend":  { en: "This weekend", de: "Dieses Wochenende", fr: "Ce week-end",       lb: "Dëse Weekend", pt: "Este fim de semana" },
+  "Next weekend":  { en: "Next weekend", de: "Nächstes Wochenende", fr: "Week-end prochain", lb: "Nächste Weekend", pt: "Próximo fim de semana" },
   "Next 7 days":   { en: "Next 7 days",  de: "Nächste 7 Tage",    fr: "7 prochains jours", lb: "Nächst 7 Deeg", pt: "Próximos 7 dias" },
   Anytime:         { en: "Anytime",      de: "Jederzeit",         fr: "N'importe quand",   lb: "Egal wéini", pt: "Em qualquer altura" },
   Anywhere:        { en: "Anywhere",     de: "Überall",           fr: "Partout",           lb: "Iwwerall", pt: "Em todo o lado" },

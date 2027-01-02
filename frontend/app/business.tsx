@@ -63,7 +63,7 @@ export default function Business() {
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.topbar}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn} testID="business-back">
+          <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.iconBtn} testID="business-back">
             <Ionicons name="chevron-back" size={20} color={palette.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.h1}>{t("forBusinesses", lang)}</Text>

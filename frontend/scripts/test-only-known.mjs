@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 
 import { optionLabel } from "../src/i18n/optionLabels.ts";
-import { announcedBy, dateRange, originalPage, priceNote } from "../src/utils/eventFacts.ts";
+import { cardPrice, announcedBy, dateRange, originalPage, priceNote } from "../src/utils/eventFacts.ts";
 import { ageLabel } from "../src/utils/toPlace.ts";
 
 let failures = 0;
@@ -102,6 +102,9 @@ for (const path of ["app/event/[id].tsx", "app/about.tsx", "app/business.tsx", "
 for (const path of ["app/about.tsx", "app/business.tsx"]) {
   check(`${path}: no familyluxembourg.lu`, code(path).includes("familyluxembourg.lu"), false);
 }
+
+check("a price on the card only where it is one", [cardPrice(true, 0, 0), cardPrice(false, 20, 12), cardPrice(false, 5, null), cardPrice(false, 5, 5), cardPrice(false, 135, null, "course"), cardPrice(false, null, null), cardPrice(false, 10, 0)],
+  [[0], [20, 12], [5], [5], null, null, [10, 0]]);
 
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
