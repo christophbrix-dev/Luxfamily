@@ -131,7 +131,7 @@ def test_the_shortest_walk_and_the_kind_of_a_place(app_module, client, run):
 
 @pytest.mark.parametrize("text, km", [
     ("Der Hof liegt 15 km nördlich der Stadt. Basteln für Kinder.", None), ("Wanderung 12 km. Parkplatz 2 km entfernt.", 12.0),
-    ("Randonnée de 5 et 8 km", 5.0), ("Gartenmarkt mit 12 km Stau", None)])
+    ("Wanderung über 12 km von Esch nach Lultzhausen.", 12.0), ("Randonnée de 5 et 8 km", 5.0), ("Gartenmarkt mit 12 km Stau", None)])
 def test_a_distance_is_no_walk(app_module, text, km):
     assert app_module._shortest_walk({"category": ["Nature"], "title": {}, "description": {"de": text}}) == km
 

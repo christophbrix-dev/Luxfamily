@@ -4,7 +4,7 @@
 // screen. The answer that counts is the server's; this is asked only when the
 // server could not be reached, and the screen says from when it is.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/src/utils/apiError";
 import { storage } from "@/src/utils/storage";
@@ -59,4 +59,24 @@ export function useLastKnown(): string | null {
     return onChange(look);
   }, []);
   return at;
+}
+
+/**
+ * For a screen that holds a list of its own: ask again every minute while it is
+ * an old one, and as soon as any other screen has reached the server. The note
+ * disappeared then, and the old list stayed.
+ */
+export function useAgainWhenBack(load: () => void): void {
+  const latest = useRef(load);
+  latest.current = load;
+  useEffect(() => {
+    const timer = setInterval(() => { if (isOld(EVENTS)) latest.current(); }, 60_000);
+    let old = isOld(EVENTS);
+    const stop = onChange(() => {
+      const was = old;
+      old = isOld(EVENTS);
+      if (was && !old) latest.current();
+    });
+    return () => { clearInterval(timer); stop(); };
+  }, []);
 }

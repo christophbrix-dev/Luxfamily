@@ -494,7 +494,7 @@ TEXT_FIELDS = ("title", "short", "description")
 
 _KM = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d)?)\s?(?:(?:[-–/,+&]|und|et|a|an|and|oder|ou)\s?\d{1,2}(?:[.,]\d)?\s?)*km\b"
                  # "15 km nördlich der Stadt" is where it is, and no walk.
-                 r"(?!\s*(?:nördlich|südlich|östlich|westlich|entfernt|weg von|von\b|vun?\b|away|from|loin|au (?:nord|sud)|à l'(?:est|ouest)|de (?:la ville|distance)|north|south|east|west))", re.IGNORECASE)
+                 r"(?!\s*(?:nördlich|südlich|östlich|westlich|entfernt|weg von|away|from|loin|au (?:nord|sud)|à l'(?:est|ouest)|de (?:la ville|distance)|north|south|east|west))", re.IGNORECASE)
 _ON_FOOT = re.compile(r"wander|randonn|trëppel|\bmarche|\bwalk|\bhik|rundweg|sentier|spadséier|spazier|balade|promenade", re.IGNORECASE)
 
 

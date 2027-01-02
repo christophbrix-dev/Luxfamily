@@ -24,6 +24,7 @@ import { cardPrice } from "@/src/utils/eventFacts";
 import { ageLabel } from "@/src/utils/toPlace";
 import { asked, foldSeries, found, soldOut } from "@/src/utils/eventLists";
 import { timeText } from "@/src/utils/eventWhen";
+import { useAgainWhenBack } from "@/src/utils/offline";
 import { OfflineNote } from "@/src/components/OfflineNote";
 import { SearchField } from "@/src/components/SearchField";
 import { otherNames } from "@/src/data/townNames";
@@ -182,6 +183,8 @@ export default function EventsTab() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useAgainWhenBack(() => void load());
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

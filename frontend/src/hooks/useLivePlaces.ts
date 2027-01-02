@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Place } from "@/src/data/places";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
 import { api } from "@/src/utils/api";
-import { EVENTS, isOld, onChange } from "@/src/utils/offline";
+import { EVENTS, isOld, useAgainWhenBack } from "@/src/utils/offline";
 import { lastDay } from "@/src/utils/eventDates";
 import { toPlaces } from "@/src/utils/toPlace";
 
@@ -65,20 +65,12 @@ export function usePlaces() {
   useEffect(() => {
     listeners.add(setState);
     void load();
-    // The connection comes back while the list is on the screen.
-    const again = setInterval(() => { if (isOld(EVENTS)) void load(); }, 60_000);
-    // Another screen has just read them: this one holds its own copy.
-    let old = isOld(EVENTS);
-    const stop = onChange(() => {
-      if (old && !isOld(EVENTS)) void load(true);
-      old = isOld(EVENTS);
-    });
     return () => {
       listeners.delete(setState);
-      clearInterval(again);
-      stop();
     };
   }, []);
+
+  useAgainWhenBack(() => void load(true));
 
   const refresh = useCallback(() => load(true), []);
 

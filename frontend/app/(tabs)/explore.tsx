@@ -23,6 +23,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { PlaceHits } from "@/src/components/PlaceHits";
 import { SearchField } from "@/src/components/SearchField";
+import { useAgainWhenBack } from "@/src/utils/offline";
 import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
@@ -78,6 +79,7 @@ export default function Explore() {
   // "What's on there", from one of our places.
   const { q, at: askedAt } = useLocalSearchParams<{ q?: string; at?: string }>();
   const [query, setQuery] = useState(q ?? "");
+  const sentHere = useRef(Boolean(q));
   const [canton, setCanton] = useState<Canton | null>(null);
   const [cantonOpen, setCantonOpen] = useState(false);
   // Which of the six activity groups to show; none chosen means all of them.
@@ -142,6 +144,7 @@ export default function Explore() {
   useEffect(() => {
     load();
   }, [load]);
+  useAgainWhenBack(() => void load());
 
   // Everything the server was not asked for: canton, group, search and view.
   // The rest has already been applied to the whole calendar rather than to a
@@ -227,7 +230,8 @@ export default function Explore() {
   useEffect(() => {
     storage.getItem<string>(MODE_KEY, "").then((saved) => {
       // The trails have no search, and whoever came back to them missed it.
-      if (saved === "places") setMode(saved);
+      // Sent here to see what is on: then it is the events.
+      if (saved === "places" && !sentHere.current) setMode(saved);
     });
   }, []);
   const chooseMode = useCallback((next: Mode) => {
@@ -236,6 +240,7 @@ export default function Explore() {
   }, []);
 
   useEffect(() => {
+    sentHere.current = Boolean(q);
     if (!q) return;
     // Among the events, and out of whatever was chosen here before.
     setQuery(q);
