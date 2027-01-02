@@ -208,7 +208,7 @@ function score(
     // A title alone, without hour or word, is nobody's plan for the afternoon.
     - (p.time || p.short.de || p.short.fr ? 0 : 3) - (wrongCrowd ? 4 : 0)
     // Dearer than they said they like to pay. An unknown price is neither.
-    - (most !== null && (p.priceAdult ?? 0) > most ? 3 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
+    - (most !== null && (p.priceAdult ?? 0) > most ? 1.5 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
 }
 
 /** Nine before nineteen, and what states no time after those that do. */
