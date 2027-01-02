@@ -37,6 +37,7 @@ from icalendar import Calendar
 
 import content_filter
 import eltereforum
+import prabbeli
 from agenda_pages import agenda_links, read_agenda_page, split_place, worth_reading
 from categorise import categorise
 from age_hints import read_age
@@ -1697,6 +1698,37 @@ def _meeting_doc(source: Dict[str, Any], meeting: "eltereforum.Meeting",
 
 
 IMPORTERS["eltereforum"] = _import_eltereforum
+
+
+async def _import_prabbeli(source: Dict[str, Any], db) -> Tuple[int, int, int]:
+    """The few evenings of the culture house in Wiltz, each with its own page."""
+    found = prabbeli.shows(await _fetch_text(prabbeli.PAGE), datetime.now(ZoneInfo("Europe/Luxembourg")).date())
+    known_ids = await _known_external_ids(source, db)
+    inserted = skipped = blocked = 0
+    for show in found:
+        if show.url in known_ids:
+            skipped += 1
+            continue
+        try:
+            text = prabbeli.show_text(await _fetch_text(show.url), show.title)
+        except Exception as exc:
+            logger.info("No page for %s: %s", show.url, describe_exception(exc))
+            text = ""
+        doc = _build_event_doc(
+            source=source, external_id=show.url, title=show.title, description=text or show.title, start_date=show.day, end_date=None,
+            time_str=show.time, town="Wiltz", lat=49.961403, lng=5.934567, kind=show.kind,
+            venue=Venue("Prabbeli", "8, Gruberbeerig, L-9538 Wiltz"))
+        if doc is None:
+            blocked += 1
+            continue
+        # The house itself, from OpenStreetMap: way/609579150.
+        doc.update(geocode_precision="address", geocode_source="openstreetmap")
+        await db.events.insert_one(doc)
+        inserted += 1
+    return inserted, skipped, blocked
+
+
+IMPORTERS["prabbeli"] = _import_prabbeli
 
 
 # ---------------------------------------------------------------------------

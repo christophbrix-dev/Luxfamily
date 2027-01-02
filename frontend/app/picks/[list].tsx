@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PICK_LABELS } from "@/src/components/PickTiles";
 import { PickCard } from "@/src/components/PickCard";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { homeCantons } from "@/src/utils/cantons";
@@ -36,7 +37,7 @@ export default function Picks() {
   const now = useNow();
   const byDay = usePickHours();
   const rows = useMemo(() => picksFor(list, todayIso(now), coords, distanceKm, home,
-    (id) => ["shut", "over"].includes(dayState(byDay[id]?.days, todayIso(now), now)?.kind ?? "")), [list, coords, home, byDay, now]);
+    (id) => ["shut", "over"].includes(dayState(byDay?.[id]?.days, todayIso(now), now)?.kind ?? "")), [list, coords, home, byDay, now]);
   // Hours are looked up each time, never written down here. If that fails the
   // list is what it was before: places, and the advice to check.
   const [hours, setHours] = useState<Record<string, string>>({});
@@ -49,6 +50,7 @@ export default function Picks() {
       .catch(() => {});
     return () => { here = false; };
   }, [wanted]);
+  const [askedNear, setAskedNear] = useState(false);
   const note = NOTES[list];
   // An old or mistyped link: the start page, not the rain list under a wrong name.
   if (!isPickList(params.list)) return <Redirect href="/(tabs)/home" />;
@@ -72,14 +74,15 @@ export default function Picks() {
         {note ? <Text style={styles.note}>{t(note, lang)}</Text> : null}
         <Text style={styles.note}>{t("checkOpen", lang)}</Text>
         {!coords && status !== "denied" ? (
-          <TouchableOpacity style={styles.near} onPress={() => void request()} testID="picks-near-me">
+          <TouchableOpacity style={styles.near} onPress={() => { setAskedNear(true); void request(); }} testID="picks-near-me">
             <Ionicons name="locate" size={18} color={palette.primaryDark} />
             <Text style={styles.nearTxt}>{t("enableLocation", lang)}</Text>
           </TouchableOpacity>
         ) : null}
-        {/* Sorted from their canton, it would be wrong to say it cannot be sorted. */}
-        {home.length && status === "denied" ? null : <LocationNote />}
-        {rows.map((p) => <PickCard key={p.id} pick={p} hours={p.closed ? "" : hours[p.osm ?? ""]} days={byDay[p.id]} showAccess={list === "wheelchair"} showBaby={list === "baby"} />)}
+        {/* Sorted from their canton it needs no excuse, unless they pressed the button. */}
+        {home.length && !askedNear ? null : <LocationNote />}
+        <OfflineNote />
+        {rows.map((p) => <PickCard key={p.id} pick={p} hours={p.closed ? "" : hours[p.osm ?? ""]} days={byDay?.[p.id]} loading={byDay === null} showAccess={list === "wheelchair"} showBaby={list === "baby"} />)}
       </ScrollView>
     </SafeAreaView>
   );

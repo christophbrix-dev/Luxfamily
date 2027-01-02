@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 
 import { BABY, isPickList, listOrder, PICK_LISTS, PICKS, picksFor, shutSoon, WHAT } from "../src/data/picks.ts";
 import { pageFor } from "../src/data/pickPages.ts";
+import { SAME_PLACE } from "../src/data/samePlaces.ts";
 import { homeCantons } from "../src/utils/cantons.ts";
 import { distanceKm } from "../src/utils/viewport.ts";
 
@@ -81,9 +82,13 @@ check("on the day it reopens it is open",
 check("French for a French family", pageFor("all-in", "fr", "x"), "https://www.visitluxembourg.com/fr/attraction/all-in-family-fun-center-heiderscheid");
 check("German for Lëtzebuergesch, French for Portuguese", [pageFor("migo", "lb", "x"), pageFor("aquasud", "pt", "x").includes("/fr/")], ["https://www.migo.lu/de", true]);
 check("where none is known, the usual one", [pageFor("yoyo", "fr", "https://www.yoyo.lu/"), pageFor("op-soltgen", "fr", undefined)], ["https://www.yoyo.lu/", undefined]);
-none("a price says when it was read", PICKS.filter((p) => p.price && !(/^20\d\d-\d\d-\d\d$/.test(p.price.read) && (p.price.child || p.price.adult))));
+none("a price says when it was read", PICKS.filter((p) => p.price && !(/^20\d\d-\d\d-\d\d$/.test(p.price.read) && p.price.child.length)));
 const read = readFileSync("../backend/pick_hours.py", "utf8");
 none("hours are read for places that are on the list", [...read.matchAll(/^    "([a-z-]+)": /gm)].map((m) => ({ id: m[1] })).filter(({ id }) => !by(id)));
+
+// --- the same house on the map -------------------------------------------------
+none("the map's entries lead to ours", Object.values(SAME_PLACE).filter((id) => !by(id)).map((id) => ({ id })));
+none("and agree with the entry named in the list", PICKS.filter((p) => p.osm && SAME_PLACE[p.osm] !== p.id));
 
 // --- the weather ----------------------------------------------------------
 check("rain puts rain first", listOrder(61)[0], "rain");

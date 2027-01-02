@@ -20,8 +20,11 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import defaultdict
+from difflib import SequenceMatcher
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
+
+from town_names import canonical_town
 
 LANGUAGES = ("de", "fr", "en", "lb")
 # Which language's entry stands for the others. German first, because it is
@@ -76,6 +79,34 @@ def _sold_twin(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return _SOLD_PATH.sub("", path_a) == _SOLD_PATH.sub("", path_b)
 
 
+# A name many villages have. "Réidener Schwämm" there is once.
+_ANY_HALL = re.compile(r"centre (?:culturel|polyvalent)|salle|hall|[ée]glise|kierch|kiirch|[ée]cole|schoul|mairie|gemeng|commune|place|sal\b", re.IGNORECASE)
+
+
+def _town(row: Dict[str, Any]) -> str:
+    return canonical_town(row.get("town"))
+
+
+def _hour(row: Dict[str, Any]) -> str:
+    return str(row.get("time") or "")[:5]
+
+
+def _told_by_two_communes(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """The carnival at the pool of Redange, in the calendars of two communes around
+    it, each with the event in its own name. Same words, same house, same hour."""
+    house = _text(a.get("venue"))
+    return bool(a.get("source_id") != b.get("source_id") and _hour(a) and _hour(a) == _hour(b) and len(house) >= 10
+                and not _ANY_HALL.search(house) and house == _text(b.get("venue")) and _text(a.get("title")) == _text(b.get("title")))
+
+
+def _misspelt(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    """"Yasmine Hamdan" and "Hamdam", the same evening in the same town."""
+    one, two = _text(a.get("title")), _text(b.get("title"))
+    return bool(_hour(a) and a.get("time") == b.get("time") and _town(a) == _town(b) and min(len(one), len(two)) >= 10
+                and re.sub(r"\D", "", one) == re.sub(r"\D", "", two) and SequenceMatcher(None, one, two).ratio() >= 0.92
+                and len(one.split()) == len(two.split()))
+
+
 def _one_place(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     if a.get("town") and a.get("town") == b.get("town"):
         return True
@@ -85,6 +116,8 @@ def _one_place(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 
 def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     """Both rows start on the same day; the caller has seen to that."""
+    if _told_by_two_communes(a, b) or _misspelt(a, b):
+        return True
     if a.get("time") and b.get("time") and a["time"] != b["time"]:
         return False
     # Two calendars announce the same evening. The hour and the house have to be
@@ -100,7 +133,7 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
         return _text(a.get("title")) == _text(b.get("title"))
     if _sold_twin(a, b):
         return True
-    if not _same_origin(a, b) or a.get("town") != b.get("town"):
+    if not _same_origin(a, b) or _town(a) != _town(b):
         return False
     if _text(a.get("title")) != _text(b.get("title")):
         return False
@@ -169,6 +202,8 @@ def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
 def _quality(row: Dict[str, Any]) -> Tuple[Any, ...]:
     """Smaller is better. Ends in the id, so the choice never flickers."""
     return (bool(row.get("page_gone_since")), not _SOLD_PATH.search(_page(row)[1]), _PREFERRED[_page(row)[2]], not row.get("image"), not row.get("time"),
+            # Two ends for one thing: the earlier one leaves nobody standing there.
+            str(row.get("time") or ""),
             -len(_text(row.get("description"))), str(row.get("id")))
 
 

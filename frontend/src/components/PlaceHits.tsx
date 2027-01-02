@@ -5,14 +5,15 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { PickCard } from "@/src/components/PickCard";
 import { PlaceRow } from "@/src/components/PlaceRow";
 import { useApp } from "@/src/contexts/AppContext";
-import { townIn } from "@/src/data/lbTowns";
-import { PICKS, WHAT } from "@/src/data/picks";
+import { asRow } from "@/src/data/picks";
+import { picksNamed } from "@/src/i18n/picksNamed";
+import { distanceKm } from "@/src/utils/viewport";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { usePickHours } from "@/src/hooks/usePickHours";
 import { t } from "@/src/i18n/strings";
 import type { Palette } from "@/src/theme";
 import { api, type ApiPlace, type PlacesMeta } from "@/src/utils/api";
-import { homePoints } from "@/src/utils/cantons";
+import { homeCantons, homePoints } from "@/src/utils/cantons";
 import { todayIso } from "@/src/utils/eventDates";
 import { plain } from "@/src/utils/eventLists";
 
@@ -27,12 +28,15 @@ export function PlaceHits({ query, first }: { query: string; first: boolean }) {
   const [rows, setRows] = useState<ApiPlace[]>([]);
   const [meta, setMeta] = useState<PlacesMeta | null>(null);
   const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const homes = useMemo(() => homeCantons(userProfile.preferredCantons), [userProfile.preferredCantons]);
   const wanted = query.trim();
   const near = useMemo(() => homePoints(userProfile.preferredCantons)[0], [userProfile.preferredCantons]);
 
   useEffect(() => {
     setRows([]);
     setOpen(false);
+    setAll(false);
     if (wanted.length < 3) return;
     let here = true;
     // Not with every letter: this one goes to the server.
@@ -43,11 +47,7 @@ export function PlaceHits({ query, first }: { query: string; first: boolean }) {
     return () => { here = false; clearTimeout(timer); };
   }, [wanted, near]);
 
-  const words = plain(wanted).split(" ").filter(Boolean);
-  const picks = wanted.length < 3 ? [] : PICKS.filter((p) => {
-    const hay = plain([p.name, p.town, townIn("lb", p.town), WHAT[p.what][lang]].join(" "));
-    return words.every((word) => hay.includes(word));
-  });
+  const picks = picksNamed(wanted, lang);
   // MIGO is on both lists, and ours says more.
   const others = rows.filter((row) => !picks.some((p) => plain(p.name) === plain(row.name)));
   const count = picks.length + others.length;
@@ -60,8 +60,13 @@ export function PlaceHits({ query, first }: { query: string; first: boolean }) {
       </TouchableOpacity>
       {shown ? (
         <>
-          {picks.slice(0, FEW).map((p) => <PickCard key={p.id} pick={{ ...p, closed: p.reopens !== undefined && todayIso() < p.reopens }} days={byDay[p.id]} />)}
-          {others.slice(0, Math.max(FEW, FEW * 2 - picks.length)).map((p) => <PlaceRow key={p.id} place={p} meta={meta} />)}
+          {picks.slice(0, all ? undefined : FEW).map((p) => <PickCard key={p.id} pick={asRow(p, todayIso(), null, distanceKm, homes)} days={byDay?.[p.id]} loading={byDay === null} />)}
+          {others.slice(0, all ? undefined : Math.max(FEW, FEW * 2 - picks.length)).map((p) => <PlaceRow key={p.id} place={p} meta={meta} />)}
+          {!all && count > Math.min(picks.length, FEW) + Math.min(others.length, Math.max(FEW, FEW * 2 - picks.length)) ? (
+            <TouchableOpacity onPress={() => setAll(true)} style={styles.head} accessibilityRole="button" testID="explore-place-hits-all">
+              <Text style={styles.more}>{t("showMore", lang)}</Text>
+            </TouchableOpacity>
+          ) : null}
         </>
       ) : null}
     </View>
@@ -71,5 +76,6 @@ export function PlaceHits({ query, first }: { query: string; first: boolean }) {
 const makeStyles = (palette: Palette) => StyleSheet.create({
   wrap: { paddingHorizontal: 20, paddingTop: 12, gap: 10 },
   head: { minHeight: 44, justifyContent: "center" },
+  more: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
   title: { fontSize: 15, fontWeight: "700", color: palette.textPrimary },
 });

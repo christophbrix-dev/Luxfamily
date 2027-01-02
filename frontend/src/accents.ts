@@ -25,7 +25,7 @@ export type Accent = {
 
 export const ACCENTS: readonly Accent[] = [
   { id: "meadow",  hue: 138, labelKey: "accentMeadow"  },
-  { id: "grass",   hue: 145, labelKey: "accentGrass"   },
+  // "grass" (145) stood here as well, and nobody could tell it from the one above.
   { id: "emerald", hue: 160, labelKey: "accentEmerald" },
   { id: "teal",    hue: 185, labelKey: "accentTeal"    },
   { id: "blue",    hue: 214, labelKey: "accentBlue"    },

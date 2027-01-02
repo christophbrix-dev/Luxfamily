@@ -300,6 +300,10 @@ class EventResponse(EventBase):
     village: str = ""
     # Only with a booking, says the text.
     must_sign_up: bool = False
+    # The button "Anmelden" on the event's own page, and where it leads.
+    sign_up_url: str = ""
+    # The shortest way the text names, in kilometres.
+    walk_km: Optional[float] = None
     created_at: str
     updated_at: str
     created_by: Optional[str] = None
@@ -364,6 +368,8 @@ class EventSummary(BaseModel):
     village: str = ""
     # Only with a booking, says the text.
     must_sign_up: bool = False
+    sign_up_url: str = ""
+    walk_km: Optional[float] = None
     price_source: str = "unknown"
     # "event" when the page stated an age, "source" when only the feed's
     # default applied, "unknown" when nobody said. The app shows a note for
@@ -402,7 +408,7 @@ SUMMARY_PROJECTION: Dict[str, Any] = {"_id": 0, **{f: 1 for f in EventSummary.mo
 
 # What it takes to tell two entries apart and to measure a distance.
 MATCH_PROJECTION: Dict[str, Any] = {
-    "_id": 0, "lat": 1, "lng": 1, "status": 1, **{f: 1 for f in DUPLICATE_FIELDS}
+    "_id": 0, "category": 1, "lat": 1, "lng": 1, "status": 1, **{f: 1 for f in DUPLICATE_FIELDS}
 }
 
 
@@ -486,6 +492,18 @@ TokenResponse.model_rebuild()
 TEXT_FIELDS = ("title", "short", "description")
 
 
+_KM = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d)?)\s?(?:(?:[-–/,+&]|und|et|a|an|and|oder|ou)\s?\d{1,2}(?:[.,]\d)?\s?)*km\b", re.IGNORECASE)
+
+
+def _shortest_walk(doc: Dict[str, Any]) -> Optional[float]:
+    """Of a walk with "6 und 12 km" the six. Only for what is outdoors on foot."""
+    if "Nature" not in (doc.get("category") or []):
+        return None
+    said = " ".join(str(v) for field in ("title", "description") for v in (doc.get(field) or {}).values())
+    found = [float(km.replace(",", ".")) for km in _KM.findall(said)]
+    return min((km for km in found if km >= 1), default=None)
+
+
 def _languages(doc: Dict[str, Any]) -> Dict[str, Any]:
     """What the description is written in, and what is spoken there. Written in
     several by an editor, everybody reads their own and nothing is said."""
@@ -498,7 +516,7 @@ def _languages(doc: Dict[str, Any]) -> Dict[str, Any]:
     titles, prose = doc.get("title") or {}, doc.get("description") or {}
     spoken = next((said for field in ("de", "fr", "en") if (said := spoken_there(titles.get(field), prose.get(field)))), [])
     return {"text_lang": found[0] if len(found) == 1 else None, "text_langs": found if len(found) > 1 else [],
-            "spoken": spoken, "field_langs": apart, "must_sign_up": any(must_sign_up(text) for text in texts)}
+            "spoken": spoken, "field_langs": apart, "must_sign_up": any(must_sign_up(text) for text in texts), "walk_km": _shortest_walk(doc)}
 
 
 def _in_their_language(doc: Dict[str, Any], pages: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
@@ -530,6 +548,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         type=doc.get("type", "Event"),
         canton=doc["canton"],
         town=doc["town"],
+        sign_up_url=doc.get("sign_up_url") or "",
         village=doc.get("village") or "",
         venue=doc.get("venue") or "",
         venue_address=doc.get("venue_address") or "",
@@ -588,7 +607,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
 # ---- Source models ----
 class SourceBase(BaseModel):
     name: str
-    kind: Literal["ical", "data_public_lu", "html_scraper", "json_ld", "sitemap", "agenda", "eltereforum", "kids_in_lux", "visit_luxembourg"]
+    kind: Literal["ical", "data_public_lu", "html_scraper", "json_ld", "sitemap", "agenda", "eltereforum", "prabbeli", "kids_in_lux", "visit_luxembourg"]
     url: str
     active: bool = True
     canton_default: str = "Luxembourg"
@@ -608,7 +627,7 @@ class SourceCreate(SourceBase):
 
 class SourceUpdate(BaseModel):
     name: Optional[str] = None
-    kind: Optional[Literal["ical", "data_public_lu", "html_scraper", "json_ld", "sitemap", "agenda", "eltereforum", "kids_in_lux", "visit_luxembourg"]] = None
+    kind: Optional[Literal["ical", "data_public_lu", "html_scraper", "json_ld", "sitemap", "agenda", "eltereforum", "prabbeli", "kids_in_lux", "visit_luxembourg"]] = None
     url: Optional[str] = None
     active: Optional[bool] = None
     canton_default: Optional[str] = None
@@ -2054,6 +2073,22 @@ def _accents_aside(text: str) -> str:
     return "".join(_ALIKE.get(c, re.escape(c)) for c in unicodedata.normalize("NFC", text).lower())
 
 
+def _plain(text: str) -> str:
+    spread = unicodedata.normalize("NFD", text.lower())
+    return "".join(c for c in spread if not unicodedata.combining(c))
+
+
+def _kinds_named(q: str) -> List[str]:
+    """"piscine" and "aire de jeux" ask for a kind of place and not for its name:
+    the pool of Hosingen is called AquaNat'Our, and was not found."""
+    asked = _plain(q).strip()
+    if len(asked) < 4:
+        return []
+    return [kind for kind, entry in OSM_CATEGORIES.items()
+            if any(asked in _plain(str(text)) or _plain(str(text)) == asked.rstrip("s")
+                   for key, text in entry.items() if key.startswith("label_"))]
+
+
 @app.get("/api/pick-hours")
 async def pick_hours():
     """The hours of the coming days for the hand-picked places, each with the
@@ -2109,7 +2144,10 @@ async def list_places(
     if q and q.strip():
         needle = {"$regex": _accents_aside(q.strip()), "$options": "i"}
         # Under $and: a position brings an $or of its own.
-        query["$and"] = [{"$or": [{field: needle} for field in ("name", "village", "near_street", "commune")]}]
+        by_name: List[Dict[str, Any]] = [{field: needle} for field in ("name", "village", "near_street", "commune")]
+        if kinds := _kinds_named(q):
+            by_name.append({"kind": {"$in": kinds}})
+        query["$and"] = [{"$or": by_name}]
 
     projection: Dict[str, Any] = {"_id": 0, "tags_raw": 0}
     if not geometry:

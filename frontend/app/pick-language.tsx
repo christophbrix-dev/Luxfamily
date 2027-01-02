@@ -37,6 +37,13 @@ const LANGS: Option[] = [
   { code: "en", native: "English",         english: "English",      flag: "🇬🇧", hello: "Hello!"       },
 ];
 
+/** The phone's own language where the app speaks it; Lëtzebuergesch, which no phone offers, for all others. */
+function phoneLang(): Lang {
+  const own = Intl.DateTimeFormat().resolvedOptions().locale.slice(0, 2).toLowerCase();
+  const web = typeof navigator !== "undefined" && navigator.language ? navigator.language.slice(0, 2).toLowerCase() : own;
+  return LANGS.find((l) => l.code === web)?.code ?? "lb";
+}
+
 export default function PickLanguage() {
   const { palette, shadow, gradient, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
@@ -48,7 +55,7 @@ export default function PickLanguage() {
   // Luxembourgish, as originally intended. This said "de" with a note that it
   // was temporary until the dictionary carried lb entries; that condition was
   // met when the translation reached 316 of 316, and the note outlived it.
-  const [selected, setSelected] = useState<Lang>("lb");
+  const [selected, setSelected] = useState<Lang>(phoneLang);
 
   const onConfirm = () => {
     setLang(selected);
@@ -89,6 +96,8 @@ export default function PickLanguage() {
                 onPress={() => setSelected(opt.code)}
                 activeOpacity={0.85}
                 style={[styles.row, isActive && styles.rowActive]}
+                accessibilityRole="radio"
+                aria-checked={isActive}
                 testID={`lang-pick-${opt.code}`}
               >
                 <Text style={styles.flag}>{opt.flag}</Text>

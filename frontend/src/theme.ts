@@ -62,7 +62,7 @@ const LIGHT_NEUTRALS: Neutrals = {
   borderSoft:    "#F1F5F9",
   amber:         "#F59E0B",
   amberSoft:     "#FEF3C7",
-  red:           "#EF4444",
+  red:           "#DC2626",
   shadow:        "rgba(15, 23, 42, 0.08)",
   shadowStrong:  "rgba(15, 23, 42, 0.16)",
 };

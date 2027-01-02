@@ -74,6 +74,8 @@ export type Place = {
   fieldLangs?: Partial<Record<string, "lb" | "de" | "fr" | "en">>;
   village?: string;
   mustSignUp?: boolean;
+  signUpUrl?: string;
+  walkKm?: number | null;
   spoken?: ("lb" | "de" | "fr" | "en" | "pt")[];
   textLang?: "lb" | "de" | "fr" | "en" | null;
   ageMin: number;

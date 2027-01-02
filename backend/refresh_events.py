@@ -252,7 +252,7 @@ def due(doc: Dict[str, Any], now: datetime) -> bool:
 
 
 FIELDS = {f: 1 for f in ("id", "title", "start_date", "end_date", "time", "status", "external_id",
-                         "source_name", "checked_at", "page_gone_since", "age_source", "price_source", "age_min", "age_max", "price_adult", "price_child", "price_free", "price_label", "seats_read")}
+                         "source_name", "checked_at", "page_gone_since", "age_source", "price_source", "age_min", "age_max", "price_adult", "price_child", "price_free", "price_label", "seats_read", "sign_up_url")}
 
 
 def _current(today: str) -> Dict[str, Any]:

@@ -10,7 +10,7 @@ import { cardPrice } from "@/src/utils/eventFacts";
 import { soldOut } from "@/src/utils/eventLists";
 import { whereIn } from "@/src/i18n/where";
 import { agesInWords } from "@/src/i18n/childAge";
-import { onlyFor } from "@/src/utils/homePicks";
+import { notFor, onlyFor } from "@/src/utils/homePicks";
 import { writtenFor } from "@/src/utils/textLang";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { fromHome } from "@/src/utils/cantons";
@@ -102,7 +102,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
         {languages ? (
           <Text style={[styles.languages, languages.welcome && styles.welcome]} testID={`card-language-${item.id}`}>{languages.line}</Text>
         ) : null}
-        {one.length ? <Text style={styles.onlyFor} testID={`card-only-${item.id}`}>{t("onlyForAge", lang).replace("{ages}", agesInWords(one, lang))}</Text> : null}
+        {one.length ? <Text style={styles.onlyFor} testID={`card-only-${item.id}`}>{t("fitsOnly", lang).replace("{ages}", agesInWords(one, lang)).replace("{others}", agesInWords(notFor(item, family), lang))}</Text> : null}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
@@ -126,10 +126,10 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
               <Text style={styles.metaText}>{price}</Text>
             </View>
           ) : null}
-          {item.mustSignUp ? (
+          {item.mustSignUp || item.signUpUrl ? (
             <View style={styles.metaItem} testID={`card-signup-${item.id}`}>
               <Ionicons name="create-outline" size={12} color={palette.textSecondary} />
-              <Text style={styles.metaText}>{t("mustSignUp", lang)}</Text>
+              <Text style={styles.metaText}>{t(item.mustSignUp ? "mustSignUp" : "signUpOnline", lang)}</Text>
             </View>
           ) : null}
           {item.rating != null ? (

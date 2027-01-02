@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
@@ -15,7 +16,7 @@ import { agenda, monthSpan, nextWeekendSpan, tomorrowSpan, weekendSpan, weekSpan
 import { forReader, kidsAges } from "@/src/utils/homePicks";
 import { useNow } from "@/src/hooks/useNow";
 import { optionLabel } from "@/src/i18n/optionLabels";
-import { isOver, todayIso } from "@/src/utils/eventDates";
+import { isGone, todayIso } from "@/src/utils/eventDates";
 import { type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
@@ -40,7 +41,7 @@ export default function Calendar() {
     : months[Number(chip.slice(-1))];
   const { from, to } = span;
   const { days, running } = useMemo(() => agenda(
-    (places ?? []).filter((p) => !p.startDate || !isOver({ start_date: p.startDate, end_date: p.endDate, time: p.time }, now))
+    (places ?? []).filter((p) => !p.startDate || !isGone({ start_date: p.startDate, end_date: p.endDate, time: p.time }, now))
       .filter((p) => !small || !kidsOnly || forReader(p, ages)),
     { from, to }, today), [places, from, to, today, now, small, kidsOnly, ages]);
 
@@ -126,6 +127,7 @@ export default function Calendar() {
         {/* The chosen chip may lie outside the screen: "1 idea" looked like all there is. */}
         <Text style={styles.spanTxt} testID="cal-span">{from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`}</Text>
 
+        <OfflineNote />
         {loading ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
         ) : !places && error ? (

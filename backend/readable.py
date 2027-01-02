@@ -77,7 +77,7 @@ def whole_words(text: str, limit: int) -> str:
 
 
 # Their calendars hand out the beginning of the text only, in the middle of a word.
-_CUT_SHORT = re.compile(r"^(casino luxembourg|dudelange|château de vianden)", re.IGNORECASE)
+_CUT_SHORT = re.compile(r"^(casino luxembourg|geo-expo|dudelange|château de vianden)", re.IGNORECASE)
 # The page hides the address from programs, and "per E-Mail an ." is what is left.
 # The space before the full stop gives it away: "Bitte melden Sie sich per E-Mail an." is whole.
 _BY_MAIL = r"(?:per|par|via)\s+(?:e-?mail|courriel)"
@@ -125,6 +125,10 @@ def readable(doc: Dict[str, Any]) -> Dict[str, Any]:
     for lang, text in (out.get("short") or {}).items() if isinstance(raw, dict) else ():
         if text and len(raw.get(lang) or "") == 120 and not re.search(r"[.!?…]$", text):
             out["short"][lang] = whole_words(text, len(text) - 1)
+    # Their preview texts end where the letters ran out: "machen Lehm zum".
+    for lang, text in (out.get("short") or {}).items() if isinstance(raw, dict) else ():
+        if text and len(text) >= 80 and re.search(r"[^\W\d_]$", text) and not re.search(r"[\w.]@[\w.]+$|\.\w{2,4}$", text):
+            out["short"][lang] = text + " …"
     for lang, text in (out.get("description") or {}).items() if isinstance(out.get("description"), dict) else ():
         if text:
             out["description"][lang] = _mended(text, str(out.get("source_name") or ""))

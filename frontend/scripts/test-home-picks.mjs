@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 
 import { interestsFor, PERSONAS } from "../src/data/onboarding.ts";
 import { cantonAffinity, homePoints } from "../src/utils/cantons.ts";
-import { isOver, lastDay, tooLateToday, whenLabel } from "../src/utils/eventDates.ts";
-import { agesText, ageSpan, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, nextWeekend, notRuledOut, notWithSmall, onlyFor, openFrom, weekend } from "../src/utils/homePicks.ts";
+import { begunAt, isGone, isOver, lastDay, tooLateToday, whenLabel } from "../src/utils/eventDates.ts";
+import { agesText, ageSpan, forReader, HOME_CHIPS, homePicks, isForKids, kidsAges, nextWeekend, notRuledOut, notWithSmall, notFor, onlyFor, openFrom, weekend } from "../src/utils/homePicks.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -131,8 +131,12 @@ check("a family that a play is about", isForKids(event("X", TODAY, { short: same
 // --- what is over, and tomorrow -----------------------------------------------
 const evening = new Date(2026, 11, 22, 18, 10);
 const late = (time, end_date, start_date = TODAY) => tooLateToday({ start_date, end_date, time }, evening);
-check("too late to set out for", ["09:00", "16:10", "16:11", "20:00", "", "09:00 - 11:00", "15:00 - 19:00", "17:00 - 03:00"].map((s) => late(s)),
+check("too late to set out for", ["09:00", "16:10", "16:11", "20:00", "", "09:00 - 11:00", "15:00 - 19:30", "17:00 - 03:00"].map((s) => late(s)),
   [true, true, false, false, false, true, false, false]);
+check("fifty minutes are left, or a workshop has begun", ["15:00 - 19:00", "17:30 - 20:00", "18:30 - 20:30"].map((s) => late(s)), [true, true, false]);
+const only = (time, over = {}) => ({ start_date: TODAY, time, ...over });
+check("gone from the lists of today", [isGone(only("09:00"), evening), isGone(only("20:00"), evening), isGone(only("10:00 - 18:30", { end_date: "2026-12-24" }), evening), isGone({ start_date: "2026-12-23", time: "09:00" }, evening)], [true, false, false, false]);
+check("its own page says that it has begun", [begunAt(only("16:30 - 22:00"), evening), begunAt(only("20:00"), evening), begunAt(only("09:00 - 11:00"), evening), begunAt(only(""), evening)], ["16:30", null, null, null]);
 check("an exhibition that only says when it opens, and hours with a remark",
   [late("10:00", "2027-01-20"), late("10:00 - 18:00 (closed Mondays)")], [false, false]);
 const party = { start_date: "2026-12-31", end_date: "2027-01-01", time: "21:00 - 03:00" };
@@ -195,6 +199,10 @@ check("what suits both comes before it", forAges([event("Kannerwierkstat", TODAY
   kidsAges("family", ["3", "6"]), 1), ["Kannertheater"]);
 check("six to eight kilometres are no walk at three", homePicks([event("Wandern (6-8 km)", TODAY, { category: ["Nature"] }), event("Spadséiergang, 3 km", TODAY, { category: ["Nature"] })],
   "Nature", TODAY, photo, 4, kidsAges("family", ["3", "6"])).map((p) => p.title.de), ["Spadséiergang, 3 km"]);
+
+check("twelve kilometres that only the long text names", homePicks([event("Wanterfeeling", TODAY, { category: ["Nature"], walkKm: 6 }), event("Naturspaziergang", TODAY, { category: ["Nature"], walkKm: 3 })],
+  "Nature", TODAY, photo, 4, kidsAges("family", ["3", "6"])).map((p) => p.title.de), ["Naturspaziergang"]);
+check("and who it is not for", [notFor({ ageStated: true, ageMin: 6, ageMax: 12 }, ["3", "6"]), notFor({ ageStated: true, ageMin: 0, ageMax: 12 }, ["3", "6"])], [["3"], []]);
 
 // --- when --------------------------------------------------------------------
 const words = { today: "Haut", tomorrow: "Muer", until: "Leeft bis", weekdays: ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"] };

@@ -14,9 +14,18 @@ export function plain(text: string): string {
     .replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/[’'`]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+const SMALL = new Set(["de", "du", "des", "la", "le", "les", "d", "l", "der", "die", "das", "den", "dem", "fur", "the", "of", "for", "pour", "fir", "vun", "am", "im", "et", "und", "and", "an", "o", "os", "as", "do", "da", "e"]);
+
+/** The words that count. A "marché de noël" is a Weihnachtsdorf here, and no market is in its name. */
+function wanted(question: string): string[] {
+  const all = plain(question).replace(/marche de noel|weihnachts?markt|chrescht(?:s|es)?maart|christmas market|mercado de natal/g, "noel").split(" ").filter(Boolean);
+  const long = all.filter((word) => !SMALL.has(word));
+  return long.length ? long : all;
+}
+
 /** Every word of the question, in any order and in whatever language it was announced. */
 export function found(event: Listed, question: string, more: readonly string[] = []): boolean {
-  const words = plain(question).split(" ").filter(Boolean);
+  const words = wanted(question);
   if (!words.length) return true;
   const hay = plain([...Object.values(event.title), ...Object.values(event.short ?? {}), event.town, event.canton, ...more]
     .filter(Boolean).join(" "));
@@ -98,6 +107,7 @@ const SAME: readonly (readonly string[])[] = [
   ["bebe", "bebes", "baby", "babys", "bebee", "krabbel", "nourrisson"],
   ["carnaval", "karneval", "fasching", "fuesent", "fuesbal", "fuesparty", "fasbal"],
   ["paques", "ostern", "ouschter", "easter", "pascoa", "osterei"],
+  ["cinema", "kino", "film", "cine"],
   ["concert", "konzert", "concerto"], ["theatre", "theater", "teatro"],
   ["marche", "marche de", "markt", "maart", "market", "mercado", "brocante", "floumoart"],
   ["randonnee", "wanderung", "wandern", "trëppel", "hike", "caminhada", "promenade", "balade", "spaziergang"],
@@ -118,6 +128,7 @@ export function meanings(word: string): readonly string[] {
 function says(hay: string, name: string): boolean {
   if (name === "ferme") return false;                      // "fermé le lundi" looks the same without its accent
   if (name.length >= 7 || name === "markt" || name === "maart") return hay.includes(name);
+  if (name === "kino" || name === "cine" || name === "film") return new RegExp(`(^|[^\\p{L}])${name}`, "u").test(hay);
   if (name === "spill") return /(^|[^\p{L}])spill/u.test(hay);   // Spillnomëtteg; "Beispill" is none
   return hay.split(/[^\p{L}\d]+/u).some((word) => (name.length === 6 ? word.startsWith(name) : word === name));
 }

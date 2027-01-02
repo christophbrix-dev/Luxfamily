@@ -50,6 +50,10 @@ type Props = {
   /** How many the choice leads to; left out while it is being asked. */
   count?: number;
   hasLocation?: boolean;
+  /** The town distances are measured from where there is no position. */
+  measuredFrom?: string | null;
+  /** The categories something is filed under; null while unknown. */
+  present?: ReadonlySet<string> | null;
   onRequestLocation?: () => void;
 };
 
@@ -60,6 +64,8 @@ export function FilterSheet({
   onClose,
   count,
   hasLocation = false,
+  measuredFrom = null,
+  present = null,
   onRequestLocation,
 }: Props) {
   const { lang, userProfile } = useApp();
@@ -157,6 +163,9 @@ export function FilterSheet({
             ))}
           </Section>
 
+          {filters.distance !== "Anywhere" && hasLocation && measuredFrom ? (
+            <Text style={styles.noticeTxt} testID="filter-measured-from">{t("withinOf", lang).replace("{town}", measuredFrom)}</Text>
+          ) : null}
           {radiusIdle ? (
             <View style={styles.notice} testID="filter-distance-notice">
               <Text style={styles.noticeTxt}>{t("distanceNoLocation", lang)}</Text>
@@ -172,7 +181,7 @@ export function FilterSheet({
           ) : null}
 
           <Section label={t("category", lang)}>
-            {CATEGORIES.map((c) => {
+            {CATEGORIES.filter((c) => !present || present.has(c) || filters.category.includes(c)).map((c) => {
               const active = filters.category.includes(c);
               return (
                 <Chip
@@ -200,7 +209,7 @@ export function FilterSheet({
           activeOpacity={0.9}
           testID="filter-show-results-btn"
         >
-          <Text style={styles.ctaTxt}>{count === undefined ? t("showResults", lang) : t("showCount", lang).replace("{n}", String(count))}</Text>
+          <Text style={styles.ctaTxt}>{count === undefined ? t("showResults", lang) : count === 1 ? t("showOne", lang) : t("showCount", lang).replace("{n}", String(count))}</Text>
         </TouchableOpacity>
       </View>
     </Modal>

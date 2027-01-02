@@ -8,6 +8,12 @@ import { useApp } from "@/src/contexts/AppContext";
 import { townIn } from "@/src/data/lbTowns";
 import type { Lang } from "@/src/data/places";
 import { shutForSeason } from "@/src/data/seasons";
+import { PICKS } from "@/src/data/picks";
+import { SAME_PLACE } from "@/src/data/samePlaces";
+import { useNow } from "@/src/hooks/useNow";
+import { usePickHours } from "@/src/hooks/usePickHours";
+import { stateInWords } from "@/src/i18n/today";
+import { dayState } from "@/src/utils/dayHours";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { shortDay } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
@@ -54,8 +60,13 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
   const name = placeTitle(p, kind?.label_de, kind && label(kind, lang), (town) => townIn(lang, town));
   /** Not twice: "Spillplaz, Winseler" says what it is. */
   const own = kind ? label(kind, lang) : "";
+  // The same house on our own lists: what is said there counts here as well.
+  const pick = PICKS.find((one) => one.id === SAME_PLACE[p.id]);
+  const byDay = usePickHours();
+  const now = useNow();
+  const day = pick ? dayState(byDay?.[pick.id]?.days, todayIso(now), now) : null;
   const season = seasonText(p.id, lang);
-  const state = season ? null : openLabel(p.kind, p.opening_hours, lang);
+  const state = season || day ? null : openLabel(p.kind, p.opening_hours, lang);
   const commune = p.commune ? townIn(lang, p.commune) : "";
   const village = p.village && p.village !== p.commune ? `${townIn(lang, p.village)}${commune ? ` (${commune})` : ""}` : commune;
   const address = [p.near_street, village].filter(Boolean).join(", ");
@@ -82,6 +93,8 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
             {/* Only when we are sure. Where hours are stored but do not settle it — a
                 season, a holiday, "by appointment" — the row says to check. */}
             {season ? <Text style={styles.season} testID={`place-season-${p.id}`}>{season}</Text>
+              : day ? <Text style={[styles.openState, day.kind === "open" ? styles.openNow : styles.closedNow]}>{stateInWords(day, lang)}</Text>
+              : pick?.bookAhead ? <Text style={styles.season}>{t("bookAhead", lang)}</Text>
               : state ? <Text style={[styles.openState, openState(p.kind, p.opening_hours) === "open" ? styles.openNow : styles.closedNow]}>{state}</Text>
               : p.opening_hours ? <Text style={styles.check}>{t("checkOpen", lang)}</Text> : null}
             {p.wheelchair ? <Ionicons name="accessibility-outline" size={14} color={palette.textSecondary} accessibilityLabel={t("wheelchair", lang)} /> : null}
