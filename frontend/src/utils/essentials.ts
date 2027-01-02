@@ -39,6 +39,7 @@ const ONLY_WITH = new RegExp([
   "(?<!\\p{L})(?:sur (?:inscription|réservation)|op (?:umeldung|reservatioun))(?!\\p{L})",
   "um (?:vorherige )?anmeldung wird gebeten|anmeldepflichtig", "inscriptions?[^.]{0,80}? doivent être",
 ].join("|"), "iu");
+const FOR_SOME = /(?<!\p{L})(?:gruppen?|groupes?|groups?|schulklassen?|klassen?|classes|scolaires|visites?|führung(?:en)?|tours?)(?!\p{L})/iu;
 const OFFERED = new RegExp([
   `${SIGN_UP}\\s*(?:/|:|sinn méiglech|möglich|possible|iwwer |via |per |par |bis |jusqu|unter |ënner |um )`,
   "ze reservéieren", "reservéiert är plaz", "bitte (?:\\p{L}+ ){0,3}anmelden", "please register", "merci de (?:bien vouloir )?vous inscrire", "mell[dt]? (?:dech|iech) un(?!\\p{L})",
@@ -51,9 +52,18 @@ const LINK = new RegExp(`${SIGN_UP}\\s*:?\\s*(https://[^\\s<>"]+)`, "iu");
  * Eintritt", it is only said that there is something to ask the organiser.
  */
 function registrationIn(text: string, link: string | null): Essentials["registration"] {
-  let yes = ONLY_WITH.test(text), no = false, unclear = false;
+  const only = ONLY_WITH.exec(text);
+  const forSome = (from: number, to: number) => FOR_SOME.test(text.slice(Math.max(0, from), to));
+  let yes = false, no = false, unclear = false;
+  // Only the groups, or the guided tour beside what one walks into: worth a
+  // question, and no "must". backend/sign_up.py goes by the same rules.
+  if (only) {
+    if (forSome(only.index - 30, only.index + only[0].length + 30)) unclear = true;
+    else yes = true;
+  }
   for (const m of text.matchAll(NEED)) {
     if (HAS_NOT.test(`${m[1] ?? ""} ${m[2] ?? ""}`)) no = true;
+    else if (forSome(m.index ?? 0, (m.index ?? 0) + m[0].length + 30)) unclear = true;
     else yes = true;
   }
   for (const sentence of text.split(/(?<=[.!?])\s/)) {
@@ -62,6 +72,8 @@ function registrationIn(text: string, link: string | null): Essentials["registra
     if (HAS_NOT.test(sentence.slice(m.index + m[0].length))) unclear = true;
     else no = true;
   }
+  // The whole may still need it, whatever is said of a part.
+  if (yes && !no) return "required";
   if ((yes && no) || unclear) return "offered";
   if (no) return "none";
   return yes ? "required" : link || OFFERED.test(text) ? "offered" : null;

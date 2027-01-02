@@ -60,14 +60,16 @@ class TestWhatChanges:
 
     def test_the_last_seat_went(self):
         (new,) = look([event(time="16:30 - 23:00")], page(name="ABBA Gold (AUSGEBUCHT)"))
-        assert new == {"title": {"de": "ABBA Gold (ausgebucht)"}}
+        assert new == {"title": {"de": "ABBA Gold (ausgebucht)"}, "seats_read": True}
         assert look([event(time="16:30 - 23:00", title={"de": "ABBA Gold (ausgebucht)"})], page(name="ABBA Gold (AUSGEBUCHT)")) == [{}]
 
     def test_each_language_keeps_its_words_and_seats_come_back(self):
         stored = {"de": "ABBA Gold", "fr": "ABBA en or"}
         (full,) = look([event(time="16:30 - 23:00", title=stored)], page(name="ABBA Gold - sold out"))
         assert full["title"] == {"de": "ABBA Gold (ausgebucht)", "fr": "ABBA en or (complet)"}
-        assert look([event(time="16:30 - 23:00", title=full["title"])], page()) == [{"title": stored}]
+        assert look([event(time="16:30 - 23:00", title=full["title"], seats_read=True)], page()) == [{"title": stored, "seats_read": False}]
+        # The calendar said it and the page does not: it stays.
+        assert look([event(time="16:30 - 23:00", title=full["title"])], page()) == [{}]
         # Renamed: that is for a person to look at.
         assert look([event(time="16:30 - 23:00", title=stored)], page(name="Etwas anderes (ausgebucht)")) == [{}]
 

@@ -46,7 +46,10 @@ class Stated(NamedTuple):
 _MONTHS = re.compile(r"monat|mois|m[éi]int|month", re.IGNORECASE)
 _MONEY = re.compile(r"\d\s*(?:€|eur)|€\s*\d", re.IGNORECASE)
 _A_CHILD_PAYS = re.compile(
-    r"^[^\d€]*(?:kind|enfant|kanner|child)|(?:für|pour|fir|for)\s+(?:les\s+|die\s+|d['’])?(?:kinder|enfants|kanner|children)", re.IGNORECASE)
+    r"^[^\d€]*(?:kind|enfant|kanner|child)|(?:für|pour|fir|for)\s+(?:les\s+|die\s+|d['’])?(?:kinder|enfants|kanner|children)"
+    # "6 € pro Kind", but not "pro Kind-Erwachsenen-Paar".
+    r"|(?:\b(?:pro|par|per)\s+|/\s*)(?:kind|enfant|child|kand)(?![\w-])", re.IGNORECASE)
+_FREE_WORD = re.compile(r"\s*(?:gratuit|gratis|kostenlos|free\b|fr[äe]i\b)\w*", re.IGNORECASE)
 
 
 def _age_of(words: str) -> AgeHint:
@@ -59,6 +62,8 @@ def _age_of(words: str) -> AgeHint:
 
 def _fee_of(words: str) -> PriceHint:
     """One amount, and not the children's: it is stored as what a grown-up pays."""
+    if _FREE_WORD.match(words) and not _MONEY.search(words):
+        return read_tariff("gratis")
     return _NO_PRICE if len(_MONEY.findall(words)) != 1 or _A_CHILD_PAYS.search(words) else read_tariff(words)
 
 

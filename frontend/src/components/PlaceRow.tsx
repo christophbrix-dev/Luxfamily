@@ -41,7 +41,7 @@ const GROUP_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 function seasonText(id: string, lang: Lang): string {
   const shut = shutForSeason(id, todayIso());
   if (!shut) return "";
-  return shut.kind === "ended" ? t("seasonEnded", lang) : `${t("reopens", lang)} ${shortDay(shut.on)}`;
+  return shut.kind === "ended" ? t(shut.silent ? "seasonUnknown" : "seasonEnded", lang) : `${t("reopens", lang)} ${shortDay(shut.on)}`;
 }
 
 export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: PlacesMeta | null; far?: string | null }) {

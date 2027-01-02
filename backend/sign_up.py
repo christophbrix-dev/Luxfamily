@@ -25,7 +25,6 @@ _ONLY_WITH = re.compile(
 _WITHOUT = re.compile(rf"(?<!\w)(?:ohne|ouni|sans|keine|keng|no|without)\s+(?:\w+\s+)?(?<![\w-]){_SIGN_UP}(?!\w)", re.I)
 # Said of a part only: the groups, the guided tour beside an exhibition one walks into.
 _FOR_SOME = re.compile(r"(?<!\w)(?:gruppen?|groupes?|groups?|gruppe|schulklassen?|klassen?|classes|scolaires|visites?|führung(?:en)?|tours?)(?!\w)", re.I)
-_WALK_IN = re.compile(r"entr[ée]e? (?:libre|gratuite|fr[äa]i)|eintritt (?:ist )?frei|freier eintritt|free (?:entry|admission)", re.I)
 
 
 def must_sign_up(text: Optional[str]) -> bool:
@@ -38,5 +37,5 @@ def must_sign_up(text: Optional[str]) -> bool:
             return False
         needed |= not _FOR_SOME.search(f"{m.group(1)} {m.group(2)} {plain[m.end():m.end() + 30]}")
     for m in _ONLY_WITH.finditer(plain):
-        needed |= not _WALK_IN.search(plain) and not _FOR_SOME.search(plain[max(0, m.start() - 30):m.end() + 30])
+        needed |= not _FOR_SOME.search(plain[max(0, m.start() - 30):m.end() + 30])
     return needed

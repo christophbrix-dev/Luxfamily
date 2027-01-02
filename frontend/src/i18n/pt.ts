@@ -378,4 +378,5 @@ export const PT: Record<string, string> = {
   savedOne: "Favorito",
   sending: "A enviar …",
   fewHours: "Aberto ao público só algumas horas por semana.",
+  seasonUnknown: "Fechado. A data de reabertura ainda não é conhecida.",
 };

@@ -96,6 +96,11 @@ def migo_days(html: str, today: date) -> Optional[Dict[str, str]]:
     if len(usual) < 3:
         return None
     week = [today + timedelta(days=n) for n in range(7)]
+    # A day of this week is named in a way we do not read: then something is
+    # different, and the usual hours are no answer for any of them.
+    named = {f"{y}-{m}-{d}" for d, m, y in re.findall(r"(\d{2})\.(\d{2})\.(20\d{2})", text)}
+    if any(day.isoformat() in named and day.isoformat() not in special for day in week):
+        return {day.isoformat(): special[day.isoformat()] for day in week if day.isoformat() in special}
     return {day.isoformat(): special.get(day.isoformat(), usual.get(day.weekday(), "")) for day in week
             if day.isoformat() in special or not is_public_holiday(day)}
 
@@ -106,13 +111,18 @@ def is_public_holiday(day: date) -> bool:
     return (day - easter(day.year)).days in (1, 39, 50)
 
 
+def _cut(hours: str, end: str) -> str:
+    """Every span that goes on after `end`, or past midnight, stops there; the others stay."""
+    spans = [span.split("-") for span in hours.split(",") if span]
+    return ",".join(f"{a}-{end if b > end or b <= a else b}" for a, b in spans if a < end)
+
+
 def read_days(pick: str, html: str, today: date) -> Optional[Dict[str, str]]:
     days = migo_days(html, today) if pick == "migo" else days_on_page(html, today)
     end = CHILDREN_UNTIL_ON_WEEKDAYS.get(pick)
     if not days or not end:
         return days
-    return {day: f"{hours[:5]}-{end}" if hours and date.fromisoformat(day).weekday() < 5 and hours[:5] < end else hours
-            for day, hours in days.items()}
+    return {day: _cut(hours, end) if date.fromisoformat(day).weekday() < 5 else hours for day, hours in days.items()}
 
 
 async def read_pick_hours(db, now: Optional[datetime] = None) -> Dict[str, int]:

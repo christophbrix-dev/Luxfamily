@@ -26,6 +26,8 @@ Samedi &amp; Dimanche 10h00 - 18h00 En collaboration"""
 def test_the_bowling_is_open_longer_than_the_play_area():
     days = pick_hours.read_days("all-in", "<li>Monday 04.01.2027 : 16:00 - 01:00</li><li>Saturday 09.01.2027 : 10:00 - 01:00</li>", date(2027, 1, 4))
     assert (days["2027-01-04"], days["2027-01-09"]) == ("16:00-20:00", "10:00-01:00")
+    early = pick_hours.read_days("all-in", "<li>Thursday 31.12.2026 : 10:00 - 17:00</li><li>Monday 04.01.2027 : 10:00 - 12:00, 14:00 - 23:00</li>", date(2026, 12, 31))
+    assert (early["2026-12-31"], early["2027-01-04"]) == ("10:00-17:00", "10:00-12:00,14:00-20:00")
 
 
 def test_migo():
@@ -34,6 +36,9 @@ def test_migo():
     assert pick_hours.migo_days(MIGO, date(2026, 12, 31))["2026-12-31"] == "10:00-14:00"
     # Whit Monday: nobody says, so nothing is said.
     assert "2027-05-17" not in pick_hours.migo_days(MIGO, date(2027, 5, 15))
+    # Another way of writing it: the usual hours are no answer then.
+    odd = pick_hours.migo_days(MIGO.replace("17.12.2026", "05.01.2027 – Fermé"), date(2027, 1, 2))
+    assert odd == {"2027-01-02": "10:00-18:00", "2027-01-03": "10:00-18:00"}
     assert pick_hours.migo_days("<p>neue Seite</p>", date(2027, 1, 2)) is None
 
 
@@ -107,3 +112,12 @@ class TestPlaces:
                 return (await c.post("/api/reports", json={"event_id": what, "reason": "hours"})).status_code
         assert run(send("osm:node/1")) == 201
         assert run(app_module.db.reports.find_one({}))["event"]["title"] == "Spielplatz, Wiltz"
+
+
+def test_the_old_village_goes_when_only_the_commune_is_known(monkeypatch):
+    import mongomock
+    db = mongomock.MongoClient().x
+    db.events.insert_many([{"_id": n, "village": "Marnach", "village_of": "1,1", "geocode_precision": p} for n, p in enumerate(("locality", "address"))])
+    monkeypatch.setattr(villages, "village_at", lambda *_: None)
+    assert villages.name_villages(db) == (0, 0)
+    assert [e["village"] for e in db.events.find().sort("_id", 1)] == ["", "Marnach"]

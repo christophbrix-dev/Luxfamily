@@ -134,8 +134,11 @@ def difference(doc: Dict[str, Any], facts: Facts, today: str, alone: bool) -> Di
         if not (alone and facts.declared and facts.start_date >= today):
             return new
         new["start_date"] = facts.start_date
-    if alone and facts.name and (title := seats_in_title(doc.get("title") or {}, facts.name)):
-        new["title"] = title
+    title = seats_in_title(doc.get("title") or {}, facts.name) if alone and facts.name else None
+    # Taken away only where it came from here. A house may write "sold out" into
+    # its calendar and leave the name in the page's data as it was.
+    if title and (says_sold_out(facts.name) or doc.get("seats_read")):
+        new.update(title=title, seats_read=says_sold_out(facts.name))
     if facts.time and facts.time != (doc.get("time") or ""):
         new["time"] = facts.time
     if facts.declared and facts.end_date and facts.end_date != doc.get("end_date"):
@@ -249,7 +252,7 @@ def due(doc: Dict[str, Any], now: datetime) -> bool:
 
 
 FIELDS = {f: 1 for f in ("id", "title", "start_date", "end_date", "time", "status", "external_id",
-                         "source_name", "checked_at", "page_gone_since", "age_source", "price_source", "age_min", "age_max", "price_adult", "price_child", "price_free", "price_label")}
+                         "source_name", "checked_at", "page_gone_since", "age_source", "price_source", "age_min", "age_max", "price_adult", "price_child", "price_free", "price_label", "seats_read")}
 
 
 def _current(today: str) -> Dict[str, Any]:

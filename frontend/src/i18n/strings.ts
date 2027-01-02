@@ -931,6 +931,7 @@ export const STRINGS: Dict = {
   savedOne: { en: "Saved", de: "Favorit", fr: "Favori" },
   sending: { en: "Sending …", de: "Wird gesendet …", fr: "Envoi en cours …" },
   fewHours: { en: "Open to everybody for a few hours a week only.", de: "Nur wenige Stunden in der Woche für alle offen.", fr: "Ouvert au public quelques heures par semaine seulement." },
+  seasonUnknown: { en: "Closed. When it opens again has not been announced yet.", de: "Geschlossen. Wann wieder geöffnet wird, ist noch nicht bekannt.", fr: "Fermé. La date de réouverture n'est pas encore connue." },
 };
 
 // Luxembourgish (lb) overlay — only the most-visible user-facing strings are
@@ -1304,6 +1305,7 @@ const LB_OVERRIDES: Record<string, string> = {
   savedOne: "Favorit",
   sending: "Gëtt geschéckt …",
   fewHours: "Nëmmen e puer Stonnen an der Woch fir jiddereen op.",
+  seasonUnknown: "Zou. Wéini erëm op ass, ass nach net bekannt.",
 };
 
 export function t(key: keyof typeof STRINGS, lang: Lang): string {

@@ -96,4 +96,9 @@ check("nor is a film or a book", [spoken("", "Film sous-titré en français"), s
 check("capitals are not a row", [spoken("VILLE DE LUXEMBOURG"), spoken("CONCERT DE EN PLEIN AIR")], [[], []]);
 
 if (failures) process.exit(1);
+for (const [text, expected] of [["Keine Voranmeldung nötig.", "none"], ["Voranmeldung erforderlich.", "required"], ["Réservation obligatoire pour les groupes.", "offered"],
+  ["Anmeldung für Gruppen erforderlich.", "offered"], ["Eintritt frei. Visite guidée sur réservation.", "offered"], ["Anmeldung erforderlich. Gruppen bitte anrufen.", "required"]]) {
+  check(`signing up: ${text}`, essentials("", text).registration, expected);
+}
+
 console.log("  test-essentials: all checks passed");

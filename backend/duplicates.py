@@ -133,6 +133,8 @@ def says_sold_out(title: Any) -> bool:
 
 
 def without_sold_out(title: str) -> str:
+    if not says_sold_out(title):
+        return title
     return re.sub(r"\s{2,}", " ", _SOLD_OUT.sub(" ", title or "")).strip(" -–|:·!") or title
 
 

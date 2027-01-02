@@ -71,6 +71,10 @@ def _waiting(db, limit: int):
 def name_villages(db, limit: int = PER_RUN, write: bool = True) -> Tuple[int, int]:
     """(named, asked). Stops at the first question nobody answers."""
     named = asked = 0
+    if write:
+        # Now known by its commune only, or moved to a meeting point: the old village is no longer it.
+        db.events.update_many({"village": {"$nin": ["", None]}, "geocode_precision": {"$nin": list(EXACT)}},
+                              {"$set": {"village": "", "near_street": ""}, "$unset": {"village_of": ""}})
     with httpx.Client(headers={"User-Agent": USER_AGENT}) as client:
         for collection, doc, commune in _waiting(db, limit):
             if asked >= limit:

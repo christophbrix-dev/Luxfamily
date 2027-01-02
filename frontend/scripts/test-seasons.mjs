@@ -18,7 +18,7 @@ function check(name, actual, expected) {
 const FAMILY_OF_MAN = "osm:node/727709054", KAUL = "osm:way/28589712", SENSES = "osm:node/8063667940";
 check("the museum whose season is over", shutForSeason(FAMILY_OF_MAN, "2027-01-02"), { kind: "ended" });
 check("on its last day it was open", shutForSeason(FAMILY_OF_MAN, "2026-12-31"), null);
-check("a pool without a roof, in January and until somebody has asked again", [shutForSeason(KAUL, "2027-01-02"), shutForSeason(KAUL, "2027-06-01")], [{ kind: "ended" }, null]);
+check("a pool without a roof, in January and until somebody has asked again", [shutForSeason(KAUL, "2027-01-02"), shutForSeason(KAUL, "2027-06-01")], [{ kind: "ended", silent: true }, null]);
 check("until the day it reopens", [shutForSeason(SENSES, "2027-01-15")?.kind, shutForSeason(SENSES, "2027-01-16")], ["reopens", null]);
 check("the same day as on the calmer list", shutForSeason(SENSES, "2027-01-02")?.on, PICKS.find((p) => p.id === "sennesraich").reopens);
 check("all others", shutForSeason("osm:way/1", "2027-01-02"), null);
