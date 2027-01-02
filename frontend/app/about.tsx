@@ -2,22 +2,18 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Application from "expo-application";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { t } from "@/src/i18n/strings";
-import { radii, type Palette, shadowFor } from "@/src/theme";
+import { type Palette, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 
-// Privacy, terms and contact pointed at familyluxembourg.lu, which does not
-// exist. A dead privacy link is worse than none: it says there is a policy.
-// They come back when there is a page behind them — required before release.
-const ROWS: { icon: keyof typeof Ionicons.glyphMap; key: "followInstagram" | "followFacebook"; url: string }[] = [
-  { icon: "logo-instagram", key: "followInstagram", url: "https://instagram.com/familyluxembourg" },
-  { icon: "logo-facebook", key: "followFacebook", url: "https://facebook.com/familyluxembourg" },
-];
-
+// Privacy, terms and contact pointed at a site that does not exist, and the
+// Instagram and Facebook links at pages that belong to somebody else. They come
+// back when there is something of our own behind them; privacy and contact are
+// required before release.
 export default function About() {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
@@ -45,23 +41,6 @@ export default function About() {
           <View style={styles.versionPill}>
             <Text style={styles.versionTxt}>v{version} ({build})</Text>
           </View>
-        </View>
-
-        <View style={styles.card}>
-          {ROWS.map((row, idx) => (
-            <TouchableOpacity
-              key={row.key}
-              onPress={() => Linking.openURL(row.url)}
-              style={[styles.row, idx < ROWS.length - 1 && styles.rowDivider]}
-              testID={`about-${row.key}`}
-            >
-              <View style={styles.rowIcon}>
-                <Ionicons name={row.icon} size={18} color={palette.primary} />
-              </View>
-              <Text style={styles.rowTxt}>{t(row.key, lang)}</Text>
-              <Ionicons name="open-outline" size={16} color={palette.textMuted} />
-            </TouchableOpacity>
-          ))}
         </View>
 
         <Text style={styles.note}>{t("aboutPreview", lang)}</Text>
@@ -110,18 +89,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     backgroundColor: palette.surfaceMuted,
   },
   versionTxt: { fontSize: 11, fontWeight: "700", color: palette.textSecondary, letterSpacing: 0.5 },
-  card: { backgroundColor: palette.surface, borderRadius: radii.lg, overflow: "hidden", ...shadow.soft },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
-  rowDivider: { borderBottomWidth: 1, borderBottomColor: palette.borderSoft },
-  rowIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: palette.primaryLight,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  rowTxt: { flex: 1, fontSize: 14, fontWeight: "600", color: palette.textPrimary },
   note: { fontSize: 13, color: palette.textSecondary, lineHeight: 19 },
   footer: { textAlign: "center", color: palette.textMuted, fontSize: 11, lineHeight: 18, marginTop: 12 },
 });

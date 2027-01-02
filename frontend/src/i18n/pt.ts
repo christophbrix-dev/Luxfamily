@@ -308,8 +308,6 @@ export const PT: Record<string, string> = {
   aboutTagline: "Locais, eventos e ateliês para famílias no Luxemburgo.",
   aboutPreview: "Versão preliminar. A política de privacidade e os termos de utilização estarão aqui antes do lançamento da app.",
   aboutSources: "Os eventos vêm dos sites das comunas e dos organizadores. Locais: © contribuidores do OpenStreetMap (ODbL).",
-  followInstagram: "Seguir no Instagram",
-  followFacebook: "Seguir no Facebook",
   madeInLuxembourg: "Feito com carinho no Luxemburgo.",
   bizIntroTitle: "Divulgue o seu espaço ou os seus eventos",
   bizIntro: "Fale-nos do seu espaço e nós acrescentamo-lo ao Wat Elo?. Depois de aprovado, também podemos importar os seus próximos eventos a partir do seu site.",

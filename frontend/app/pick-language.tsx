@@ -68,9 +68,7 @@ export default function PickLanguage() {
       >
         {short ? null : <Text style={styles.wave}>👋</Text>}
         <Text style={styles.brand}>Wat Elo?</Text>
-        <Text style={styles.tagline}>
-          Family Luxembourg
-        </Text>
+        {short ? null : <Text style={styles.tagline}>{t("aboutTagline", selected)}</Text>}
       </LinearGradient>
 
       <View style={styles.card}>
@@ -146,14 +144,7 @@ const makeStyles = (
       color: "#FFFFFF",
       letterSpacing: -1,
     },
-    tagline: {
-      fontSize: 14,
-      color: "rgba(255,255,255,0.85)",
-      marginTop: 4,
-      letterSpacing: 1.5,
-      textTransform: "uppercase",
-      fontWeight: "600",
-    },
+    tagline: { color: "rgba(255,255,255,0.9)", fontSize: 15, lineHeight: 21, marginTop: 6, textAlign: "center", paddingHorizontal: 32, maxWidth: 360 },
     card: {
       marginTop: -20,
       marginHorizontal: 20,
