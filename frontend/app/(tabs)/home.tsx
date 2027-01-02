@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
 import { Chip } from "@/src/components/Chip";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
 import { PickTiles } from "@/src/components/PickTiles";
@@ -13,9 +14,9 @@ import { WeatherWidget } from "@/src/components/WeatherWidget";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
-import { isOver, todayIso, tooLateToday } from "@/src/utils/eventDates";
+import { isGone, todayIso, tooLateToday } from "@/src/utils/eventDates";
 import { useNow } from "@/src/hooks/useNow";
-import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom } from "@/src/utils/homePicks";
+import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom, tooDear } from "@/src/utils/homePicks";
 import { agesInWords, asked } from "@/src/i18n/childAge";
 import { BUDGET_LIMITS, likes } from "@/src/utils/personalization";
 import { cantonAffinity } from "@/src/utils/cantons";
@@ -47,8 +48,8 @@ function kidsLine(kids: NonNullable<KidsAges>, lang: Lang): string {
   return lang === "lb" && /^[09]/.test(ages) ? line.replace(" vu ", " vun ") : line;
 }
 
-const dated = (p: { startDate?: string; endDate?: string | null; time?: string }) =>
-  ({ start_date: p.startDate ?? "", end_date: p.endDate, time: p.time });
+const dated = (p: { startDate?: string; endDate?: string | null; time?: string; category?: readonly string[] }) =>
+  ({ start_date: p.startDate ?? "", end_date: p.endDate, time: p.time, category: p.category });
 
 export default function Home() {
   const { palette, shadow } = useAppPalette();
@@ -65,12 +66,19 @@ export default function Home() {
   );
 
   const now = useNow();
-  const featured = useMemo(
-    () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(now), hasOwnPhoto, 4, ages,
+  const limit = BUDGET_LIMITS[userProfile.budget] ?? null;
+  // Which chip was opened up: the next one starts within the budget again.
+  const [dearToo, setDearToo] = useState<HomeChip | null>(null);
+  const most = dearToo === chip ? null : limit;
+  const suggest = useCallback((upTo: number | null, count: number) =>
+    homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(now), hasOwnPhoto, count, ages,
       (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(dated(p), now),
-      BUDGET_LIMITS[userProfile.budget] ?? null, (p) => likes(p.category, userProfile.interests)),
-    [chip, places, ages, userProfile.preferredCantons, userProfile.budget, userProfile.interests, now],
-  );
+      upTo, (p) => likes(p.category, userProfile.interests)),
+    [chip, places, ages, userProfile.preferredCantons, userProfile.interests, now]);
+  const featured = useMemo(() => suggest(most, 4), [suggest, most]);
+  // What costs more is not shown, and that is said: the best day out of the
+  // weekend was missing for five euros, without a word.
+  const dearer = useMemo(() => (most === null ? 0 : suggest(null, 50).filter((p) => tooDear(p, most)).length), [suggest, most]);
   // What the suggestions go by, in words: whoever sees it can correct it.
   const audience = !ages ? null
     : ages.length ? (asked(userProfile.childAgeGroups)
@@ -87,7 +95,7 @@ export default function Home() {
   const nearYou = useMemo(() => {
     if (!hasLocation) return [];
     return (places ?? [])
-      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages) && !isOver(dated(p), now))
+      .filter((p) => p.distanceKm !== undefined && notRuledOut(p, ages) && !isGone(dated(p), now))
       .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
       .slice(0, 3);
   }, [places, hasLocation, ages, now]);
@@ -156,6 +164,7 @@ export default function Home() {
           <LoadFailed onRetry={refresh} />
         ) : null}
 
+        <OfflineNote />
         <View style={styles.feed}>
           {featured.map((item) => (
             <AppCard
@@ -177,6 +186,11 @@ export default function Home() {
             >
               <Text style={styles.moreIdeasTxt}>{chip === "Nature" ? `${PICK_SIGNS.sun} ${t("pickSun", lang)}` : `${PICK_SIGNS.rain} ${t("moreIdeas", lang)}`}</Text>
               <Ionicons name="chevron-forward" size={18} color={palette.primaryDark} />
+            </TouchableOpacity>
+          ) : null}
+          {places && dearer > 0 ? (
+            <TouchableOpacity style={styles.allEvents} onPress={() => setDearToo(chip)} accessibilityRole="button" testID="home-over-budget">
+              <Text style={styles.allEventsTxt}>{dearer === 1 ? t("overBudgetOne", lang) : t("overBudget", lang).replace("{n}", String(dearer))}</Text>
             </TouchableOpacity>
           ) : null}
           {places ? (
@@ -265,7 +279,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 3,
-    borderColor: "#fff",
+    borderColor: palette.surface,
   },
   avatarTxt: { color: palette.primaryDark, fontWeight: "800", fontSize: 16 },
   chipRowOuter: { marginTop: 18, marginBottom: 8, maxHeight: 56 },

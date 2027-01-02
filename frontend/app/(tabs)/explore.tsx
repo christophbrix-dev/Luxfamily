@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { openMaps } from "@/src/utils/openMaps";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,10 +23,13 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { PlaceHits } from "@/src/components/PlaceHits";
 import { SearchField } from "@/src/components/SearchField";
+import { useAgainWhenBack } from "@/src/utils/offline";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
-import { ageSpan, asPickable, notWithSmall } from "@/src/utils/homePicks";
-import { ageKnown, asked, found, placeGroupFor, soldOut, suitsAges } from "@/src/utils/eventLists";
+import { ageSpan, asPickable, forReader, kidsAges, notWithSmall } from "@/src/utils/homePicks";
+import { PICKS } from "@/src/data/picks";
+import { ageKnown, asked, found, placeGroupFor, plain, soldOut, suitsAges } from "@/src/utils/eventLists";
 import { placeTitle } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
@@ -37,7 +40,7 @@ import { whereIn } from "@/src/i18n/where";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { foldPlaces, trailKm } from "@/src/utils/placeLists";
 import { communeAsked, isAbroad, otherNames } from "@/src/data/townNames";
-import { fromHome, homePoints } from "@/src/utils/cantons";
+import { fromHome, homeCantons, homePoints } from "@/src/utils/cantons";
 import {
   EVENT_GROUPS, type EventGroup, PLACE_GROUPS, TRAILS, inGroups, lookOf, lookOfPlace, trailOf,
 } from "@/src/data/eventGroups";
@@ -48,15 +51,17 @@ import { type Palette, onAccent, radii, shadowFor } from "@/src/theme";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useNow } from "@/src/hooks/useNow";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
-import { byWhen, isOver, todayIso } from "@/src/utils/eventDates";
+import { byWhen, isGone, todayIso } from "@/src/utils/eventDates";
 import { api, type ApiEventSummary, type ApiPlace, type PlaceLabels, type PlacesMeta } from "@/src/utils/api";
-import { dateWindow, radiusWindow } from "@/src/utils/eventQuery";
+import { dateWindow } from "@/src/utils/eventQuery";
 import { uncertaintyMetres } from "@/src/utils/placePrecision";
 import { eventWhen } from "@/src/utils/eventWhen";
 import { eventHref } from "@/src/utils/toPlace";
 import {
   FOLLOW_FROM_ZOOM, CANTON_ZOOM, TOWN_ZOOM, untouched, distanceKm, followsView, homeZoom, nearLuxembourg, shouldFrame, withinView,
 } from "@/src/utils/viewport";
+
+const NO_AGES: string[] = [];
 
 /** How many rows a list grows by. */
 const PAGE = 30;
@@ -71,7 +76,10 @@ export default function Explore() {
   const { coords, request: requestLocation } = useUserLocation();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  // "What's on there", from one of our places.
+  const { q, at: askedAt } = useLocalSearchParams<{ q?: string; at?: string }>();
+  const [query, setQuery] = useState(q ?? "");
+  const sentHere = useRef(Boolean(q));
   const [canton, setCanton] = useState<Canton | null>(null);
   const [cantonOpen, setCantonOpen] = useState(false);
   // Which of the six activity groups to show; none chosen means all of them.
@@ -81,10 +89,16 @@ export default function Explore() {
   const groupLabel = (g: EventGroup) => g.categories.map((c) => optionLabel(c, lang)).join(", ");
   // The position, but only while a radius uses it: the calendar must not be
   // loaded a second time because the reader's town became known.
-  const radiusFrom = filters.distance !== "Anywhere" ? coords : null;
+  const homeCanton = useMemo(() => homePoints(userProfile.preferredCantons)[0], [userProfile.preferredCantons]);
+  const homes = useMemo(() => homeCantons(userProfile.preferredCantons), [userProfile.preferredCantons]);
+  // Measured here, from the position or from their canton, as on the events tab.
+  // Sent to the server it did nothing for whoever had shared no position.
+  const radiusKm = Number(/^\d+/.exec(filters.distance)?.[0] ?? 0);
+  const canMeasure = coords !== null || homes.length > 0;
+  const radiusOn = radiusKm > 0 && canMeasure;
   // A canton, a search or a radius says itself where to look, so the list is
   // not cut down to the map view on top of it.
-  const narrowed = canton !== null || query.trim() !== "" || radiusFrom !== null;
+  const narrowed = canton !== null || query.trim() !== "" || radiusOn;
 
   const [events, setEvents] = useState<ApiEventSummary[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -109,7 +123,7 @@ export default function Explore() {
   const viewRef = useRef<MapView | null>(null);
 
   // Not the ages: they are sieved here, and ticking one must not load it all again.
-  const { category, date, distance } = filters;
+  const { category, date } = filters;
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
     setLoadError(false);
@@ -118,7 +132,6 @@ export default function Explore() {
       const rows = await api.publicEvents({
         category,
         ...dateWindow(date),
-        ...radiusWindow(distance, radiusFrom),
       });
       if (seq === loadSeq.current) setEvents(rows);
     } catch {
@@ -126,11 +139,12 @@ export default function Explore() {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [category, date, distance, radiusFrom]);
+  }, [category, date]);
 
   useEffect(() => {
     load();
   }, [load]);
+  useAgainWhenBack(() => void load());
 
   // Everything the server was not asked for: canton, group, search and view.
   // The rest has already been applied to the whole calendar rather than to a
@@ -141,12 +155,18 @@ export default function Explore() {
   // beside a choice is the number of events that choice leads to.
   // As text, so that ten more minutes without an ending redraw nothing.
   const now = useNow();
-  const overIds = (events ?? []).filter((e) => isOver(e, now)).map((e) => e.id).join(" ");
+  const overIds = (events ?? []).filter((e) => isGone(e, now)).map((e) => e.id).join(" ");
   const over = useMemo(() => new Set(overIds.split(" ")), [overIds]);
+  const own = userProfile.persona === "family" ? userProfile.childAgeGroups : NO_AGES;
+  const ownChildren = own.length > 0 && own.length === filters.age.length && own.every((age) => filters.age.includes(age));
+  const ownAges = useMemo(() => kidsAges(userProfile.persona, userProfile.childAgeGroups), [userProfile.persona, userProfile.childAgeGroups]);
   const select = useCallback((by: { canton: boolean; groups: boolean }): ApiEventSummary[] => {
     return (events ?? []).filter((e) => {
       if (over.has(e.id)) return false;
       if (by.canton && canton && e.canton !== canton) return false;
+      if (radiusOn && (coords ? distanceKm(coords, e) : fromHome(e, userProfile.preferredCantons, 0)?.km ?? Infinity) > radiusKm) return false;
+      // "My children" is who they are, not only a number: what is made for them.
+      if (ownChildren && !forReader(asPickable(e), ownAges)) return false;
       if (by.groups && !inGroups(e.category, groups)) return false;
       // What the map is showing. Zooming to Esch-sur-Alzette used to leave
       // Vianden at the top of the list — sixty kilometres away and nowhere on
@@ -158,11 +178,12 @@ export default function Explore() {
       // everything in the canton that was not beside it. And not when counting
       // the cantons, because choosing one leaves the view.
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
-      if (filters.age.length && notWithSmall(asPickable(e), Math.max(...filters.age.map((g) => ageSpan(g)[1])))) return false;
+      if (!ownChildren && filters.age.length && notWithSmall(asPickable(e), Math.max(...filters.age.map((g) => ageSpan(g)[1])))) return false;
       return suitsAges(e, filters.age) && found(e, query,
-        [...e.category.map((c) => optionLabel(c, lang)), ...asked(otherNames(e.town), query), ...asked(otherNames(e.canton), query), e.village ?? "", townIn("lb", e.village ?? "")]);
+        // "Theatre & cinema" made every play an answer to "cinema".
+        [...e.category.filter((c) => c !== "Theatre" || !/kino|cin[eé]|film/i.test(query)).map((c) => optionLabel(c, lang)), ...asked(otherNames(e.town), query), ...asked(otherNames(e.canton), query), e.village ?? "", townIn("lb", e.village ?? "")]);
     });
-  }, [events, narrowed, canton, groups, query, lang, view, filters.age, over]);
+  }, [events, narrowed, canton, groups, query, lang, view, filters.age, over, ownChildren, ownAges, radiusOn, radiusKm, coords, userProfile.preferredCantons]);
 
   const filtered = useMemo(() => {
     const rows = select({ canton: true, groups: true });
@@ -174,19 +195,24 @@ export default function Explore() {
   const [shown, setShown] = useState(PAGE);
   // A new question starts at the top again.
   useEffect(() => setShown(PAGE), [filters, query, canton, groups]);
+  // Categories nothing is filed under answer "0" and nothing else. Known from the
+  // list as it is without a category.
+  const everything = useRef<Set<string> | null>(null);
+  if (events && category.length === 0 && date === "Anytime") everything.current = new Set(events.flatMap((e) => e.category));
+  const present = everything.current;
   const perCanton = useMemo(() => select({ canton: false, groups: true }), [select]);
   const perGroup = useMemo(() => select({ canton: true, groups: false }), [select]);
   /** Before the events are here a count is unknown, not zero. */
   const count = (rows: ApiEventSummary[]) => (events === null ? "" : rows.length);
 
   const activeFilterCount =
-    filters.age.length +
+    (ownChildren ? 1 : filters.age.length) +
     filters.category.length +
     (filters.date !== "Anytime" ? 1 : 0) +
     // Counted only when it is actually in effect. Counting a radius the app
     // cannot apply would put a number on the badge for a filter that narrows
     // nothing — which is precisely what the date chip used to do.
-    (filters.distance !== "Anywhere" && coords ? 1 : 0) +
+    (radiusOn ? 1 : 0) +
     (canton ? 1 : 0) +
     groups.length;
 
@@ -204,13 +230,25 @@ export default function Explore() {
   useEffect(() => {
     storage.getItem<string>(MODE_KEY, "").then((saved) => {
       // The trails have no search, and whoever came back to them missed it.
-      if (saved === "places") setMode(saved);
+      // Sent here to see what is on: then it is the events.
+      if (saved === "places" && !sentHere.current) setMode(saved);
     });
   }, []);
   const chooseMode = useCallback((next: Mode) => {
     setMode(next);
     void storage.setItem(MODE_KEY, next);
   }, []);
+
+  useEffect(() => {
+    sentHere.current = Boolean(q);
+    if (!q) return;
+    // Among the events, and out of whatever was chosen here before.
+    setQuery(q);
+    setMode("events");
+    setFilters(DEFAULT_FILTERS);
+    setCanton(null);
+    setGroups([]);
+  }, [q, askedAt]);
 
   // Which trails to draw. At least one kind stays on: with both off the map
   // would be empty and nothing on the screen would say why.
@@ -427,24 +465,6 @@ export default function Explore() {
     mapRef.current?.flyToCountry();
   }, []);
 
-  // A chosen canton is framed by its own markers, above; only one with nothing
-  // to draw is flown to by name. Leaving a canton, a search or a radius shows
-  // the country again, or the list would stay cut down to wherever it had led.
-  const nothingDrawn = mode !== "events" || !filtered.some((e) => e.lat && e.lng);
-  const lastCanton = useRef<Canton | null>(null);
-  const wasNarrowed = useRef(false);
-  const goingHome = useRef(false);
-  useEffect(() => {
-    if (!mapReady) return;
-    if (canton && canton !== lastCanton.current && nothingDrawn) {
-      mapRef.current?.flyToCanton(canton);
-    }
-    if (wasNarrowed.current && !narrowed && !goingHome.current) showCountry();
-    lastCanton.current = canton;
-    wasNarrowed.current = narrowed;
-    goingHome.current = false;
-  }, [canton, query, narrowed, mapReady, nothingDrawn, showCountry]);
-
   // ---------------------------------------------------------------------
   // The map opens on the reader's own town.
   //
@@ -472,6 +492,29 @@ export default function Explore() {
     mapRef.current?.focus(here.lat, here.lng,
       Math.min(closest, mode === "events" && known ? homeZoom(here, homeEvents, reachAtTown) : TOWN_ZOOM));
   }, [showCountry, mode, homeEvents]);
+  // A chosen canton is framed by its own markers, above; only one with nothing
+  // to draw is flown to by name. Leaving a canton, a search or a radius shows
+  // the country again, or the list would stay cut down to wherever it had led.
+  const nothingDrawn = mode !== "events" || !filtered.some((e) => e.lat && e.lng);
+  const lastCanton = useRef<Canton | null>(null);
+  const wasNarrowed = useRef(false);
+  const goingHome = useRef(false);
+  useEffect(() => {
+    if (!mapReady) return;
+    if (canton && canton !== lastCanton.current && nothingDrawn) {
+      mapRef.current?.flyToCanton(canton);
+    }
+    // Back to their own corner, not to the whole country: from there "places"
+    // was empty, and a tap on "closer" led to Ettelbruck.
+    if (wasNarrowed.current && !narrowed && !goingHome.current) {
+      if (homeCanton) goHome(homeCanton, CANTON_ZOOM);
+      else showCountry();
+    }
+    lastCanton.current = canton;
+    wasNarrowed.current = narrowed;
+    goingHome.current = false;
+  }, [canton, query, narrowed, mapReady, nothingDrawn, showCountry, homeCanton, goHome]);
+
   // "Near me" pressed while the calendar was still loading: look again once it
   // is here, or Clervaux would open on "0 results" after all.
   useEffect(() => {
@@ -519,7 +562,6 @@ export default function Explore() {
   // Without a position, on the canton they said they live in. Two families from
   // Wiltz zoomed into the middle of the country and landed in Helperknapp. Of
   // several it is the first; the map can only be in one place.
-  const homeCanton = useMemo(() => homePoints(userProfile.preferredCantons)[0], [userProfile.preferredCantons]);
   useEffect(() => {
     const shown = cantonShown.current;
     if (!mapReady || !settled || coords || !homeCanton || (shown?.lat === homeCanton.lat && shown.lng === homeCanton.lng)) return;
@@ -546,9 +588,16 @@ export default function Explore() {
     if (!(wentTo.current && distanceKm(wentTo.current, coords) < 2)) leaveFor(coords);
   }, [answers, coords, leaveFor]);
 
+  const farFrom = (e: ApiEventSummary): string => {
+    const far = e.geocode_precision === "canton" ? null : fromHome(e, userProfile.preferredCantons);
+    return far ? kmFromTown(far, lang) : "";
+  };
+
+  /** The length the tourist office gives for the trail on our own list, where it is one of those. */
+  const knownKm = (p: ApiPlace) => PICKS.find((one) => one.walk && plain(one.name) === plain(p.name))?.walk?.km;
   const farOf = (p: ApiPlace): string => {
     if (mode === "routes") {
-      const km = trailKm(p.path_parts);
+      const km = knownKm(p) ?? trailKm(p.path_parts);
       // Whole kilometres of what is drawn; of the long ones only a part is ours.
       // "≈ 1 km" under a place is how far it is, and under a trail it was how long.
       const long = km === null ? "" : km < 10 ? km.toFixed(1).replace(".", lang === "en" ? "." : ",") : km.toFixed(0);
@@ -654,6 +703,12 @@ export default function Explore() {
     mapRef.current?.setAccent(palette.primary, palette.primarySoft);
   }, [effective, mapReady, palette.primary, palette.primarySoft]);
 
+  // "767 results" stood there for some seconds while the map was on its way to Wiltz.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), 5000);
+    return () => clearTimeout(timer);
+  }, []);
   const scrollRef = useRef<ScrollView | null>(null);
   const tooFar = view !== null && view.zoom < PLACES_FROM_ZOOM;
   // The request reaches a little past the edge of the map; the list does not.
@@ -702,7 +757,7 @@ export default function Explore() {
       ) : null}
       {activeFilterCount > 0 || narrowed ? (
         <TouchableOpacity onPress={resetAll} style={styles.emptyBtn} testID="explore-reset">
-          <Text style={styles.emptyBtnTxt}>{t("resetFilters", lang)}</Text>
+          <Text style={styles.emptyBtnTxt}>{t(activeFilterCount > 0 ? "resetFilters" : "clearSearch", lang)}</Text>
         </TouchableOpacity>
       ) : null}
       {!narrowed && followsView(view) ? (
@@ -789,6 +844,15 @@ export default function Explore() {
           </View>
         ) : null}
 
+        {mode === "routes" ? (
+          <View style={styles.trailHelp}>
+            <TouchableOpacity onPress={() => router.push({ pathname: "/picks/[list]", params: { list: "sun" } })} style={styles.emptyBtn} accessibilityRole="link" testID="explore-family-trails">
+              <Text style={styles.emptyBtnTxt}>{t("familyTrails", lang)}</Text>
+            </TouchableOpacity>
+            <Text style={styles.trailNote}>{t("trailsSimplified", lang)}</Text>
+          </View>
+        ) : null}
+
         {/* Doubles as the legend: colour and dash are the ones on the map. */}
         {mode === "routes" ? (
           <View style={styles.cantonRow}>
@@ -812,7 +876,7 @@ export default function Explore() {
                 <Ionicons
                   name={trails[key] ? "checkmark-circle" : "ellipse-outline"}
                   size={20}
-                  color={trails[key] ? palette.primary : palette.border}
+                  color={trails[key] ? palette.primary : palette.textMuted}
                 />
               </TouchableOpacity>
             ))}
@@ -853,6 +917,7 @@ export default function Explore() {
           </TouchableOpacity>
         </View> : null}
 
+        {mode === "events" ? <OfflineNote /> : null}
         {nothing && narrowed ? emptyAnswer : null}
         {mode === "events" ? <PlaceHits query={query} first={nothing} /> : null}
 
@@ -912,7 +977,7 @@ export default function Explore() {
         {/* Result list underneath */}
         {mode === "events" ? <>
         {loadError ? <LoadFailed onRetry={load} /> : <Text style={styles.sectionTitle}>
-          {loading
+          {loading || (homeCanton && !narrowed && !followsView(view) && !waited)
               ? t("loading", lang)
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
@@ -945,9 +1010,9 @@ export default function Explore() {
                 <Text style={styles.resultTitle} numberOfLines={2}>
                   {pickLang(e.title, lang) ?? e.title.en}
                 </Text>
-                <Text style={styles.resultSub} numberOfLines={1}>
+                <Text style={styles.resultSub} numberOfLines={2}>
                   {[
-                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), whereIn({ ...e, town: e.town || e.canton }, lang),
+                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), whereIn({ ...e, town: e.town || e.canton }, lang), farFrom(e),
                     filters.age.length && !ageKnown(e) ? t("ageNotStated", lang) : null,
                   ].filter(Boolean).join(" · ")}
                 </Text>
@@ -975,7 +1040,9 @@ export default function Explore() {
         onChange={onFilters}
         onClose={() => setOpen(false)}
         count={loading || events === null ? undefined : filtered.length}
-        hasLocation={coords !== null}
+        hasLocation={canMeasure}
+        measuredFrom={coords ? null : homes.map((h) => townIn(lang, h.canton)).join(" / ")}
+        present={present}
         onRequestLocation={requestLocation}
       />
 
@@ -1011,7 +1078,7 @@ export default function Explore() {
                 <Ionicons
                   name={canton === c ? "checkmark-circle" : "ellipse-outline"}
                   size={20}
-                  color={canton === c ? palette.primary : palette.border}
+                  color={canton === c ? palette.primary : palette.textMuted}
                 />
               </TouchableOpacity>
             ))}
@@ -1043,7 +1110,7 @@ export default function Explore() {
               <Ionicons
                 name={groups.length === 0 ? "checkmark-circle" : "ellipse-outline"}
                 size={22}
-                color={groups.length === 0 ? palette.primary : palette.border}
+                color={groups.length === 0 ? palette.primary : palette.textMuted}
               />
             </TouchableOpacity>
             {EVENT_GROUPS.map((g) => {
@@ -1069,7 +1136,7 @@ export default function Explore() {
                   <Ionicons
                     name={on ? "checkmark-circle" : "ellipse-outline"}
                     size={22}
-                    color={on ? palette.primary : palette.border}
+                    color={on ? palette.primary : palette.textMuted}
                   />
                 </TouchableOpacity>
               );
@@ -1123,7 +1190,7 @@ export default function Explore() {
                   <Ionicons
                     name={placeGroup === id ? "checkmark-circle" : "ellipse-outline"}
                     size={22}
-                    color={placeGroup === id ? palette.primary : palette.border}
+                    color={placeGroup === id ? palette.primary : palette.textMuted}
                   />
                 </TouchableOpacity>
               );
@@ -1164,7 +1231,7 @@ export default function Explore() {
                     {pickLang(e.title, lang) ?? e.title.en}
                   </Text>
                   <Text style={styles.spotRowMeta}>
-                    {[eventWhen(e, lang), e.town].filter(Boolean).join(" · ")}
+                    {[eventWhen(e, lang), whereIn(e, lang)].filter(Boolean).join(" · ")}
                   </Text>
                   {!spotIsArea && isGuess(e) ? (
                     <Text style={styles.spotRowMeta}>{t("approxLocation", lang)}</Text>
@@ -1387,6 +1454,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center", justifyContent: "center", backgroundColor: palette.primary,
   },
   sheetDoneTxt: { fontSize: 15, fontWeight: "700", color: onAccent(mode) },
+  trailHelp: { paddingHorizontal: 20, paddingBottom: 10, gap: 8, alignItems: "flex-start" },
+  trailNote: { fontSize: 13, lineHeight: 18, color: palette.textSecondary },
   nearRow: { flexDirection: "row", paddingHorizontal: 20, paddingTop: 10 },
   nearMe: {
     flexDirection: "row", alignItems: "center", gap: 6,
@@ -1456,6 +1525,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: palette.borderSoft,
+    gap: 12,
   },
   emptyTxt: { marginTop: 10, color: palette.textMuted, fontSize: 13 },
 });

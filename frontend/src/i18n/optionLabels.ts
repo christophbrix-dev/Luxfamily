@@ -23,7 +23,7 @@ const OPTION_LABELS: Record<string, Record<Lang, string>> = {
   Festivals:       { en: "Festivals",    de: "Feste",             fr: "Fêtes",             lb: "Fester", pt: "Festas" },
   Indoor:          { en: "Indoor",       de: "Drinnen",           fr: "Intérieur",         lb: "Dobannen", pt: "No interior" },
   Outdoor:         { en: "Outdoor",      de: "Draußen",           fr: "Extérieur",         lb: "Dobaussen", pt: "Ao ar livre" },
-  All:             { en: "All",          de: "Alle",              fr: "Tous",              lb: "All", pt: "Todos" },
+  All:             { en: "All",          de: "Alle",              fr: "Tout",              lb: "All", pt: "Todos" },
   Today:           { en: "Today",        de: "Heute",             fr: "Aujourd'hui",       lb: "Haut", pt: "Hoje" },
   Tomorrow:        { en: "Tomorrow",     de: "Morgen",            fr: "Demain",            lb: "Muer", pt: "Amanhã" },
   cancelled:       { en: "Cancelled",    de: "Abgesagt",          fr: "Annulé",            lb: "Ofgesot", pt: "Cancelado" },

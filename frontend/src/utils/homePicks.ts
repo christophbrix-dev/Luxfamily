@@ -23,6 +23,8 @@ export type Pickable = {
   ageMin: number;
   ageMax: number;
   priceAdult?: number | null;
+  /** The shortest way its text names, from the server: the list has no long texts. */
+  walkKm?: number | null;
 };
 
 /**
@@ -93,6 +95,12 @@ export function onlyFor(p: { ageStated?: boolean; ageMin: number; ageMax: number
   const fits = answers.filter((age) => p.ageMin <= Number(age) && p.ageMax >= Number(age));
   return fits.length < answers.length ? fits : [];
 }
+
+/** And the others, who would sit beside it. */
+export const notFor = (p: { ageStated?: boolean; ageMin: number; ageMax: number }, answers: readonly string[]): string[] => {
+  const fits = onlyFor(p, answers);
+  return fits.length ? answers.filter((age) => !fits.includes(age)) : [];
+};
 
 /** More than they said they want to pay. An unknown price is no answer either way. */
 export const tooDear = (p: { priceAdult?: number | null }, most: number | null): boolean =>
@@ -174,12 +182,12 @@ export function notWithSmall(p: Pickable, oldest: number): boolean {
 
 type ApiRow = {
   title: Pickable["title"]; short: Pickable["short"]; category: string[]; time?: string;
-  age_min: number; age_max: number; age_source?: string;
+  age_min: number; age_max: number; age_source?: string; walk_km?: number | null;
 };
 /** An event as the server sends it, for the questions asked here. */
 export const asPickable = (e: ApiRow): Pickable => ({
   title: e.title, short: e.short, category: e.category, time: e.time,
-  ageStated: e.age_source === "event", ageMin: e.age_min, ageMax: e.age_max,
+  walkKm: e.walk_km, ageStated: e.age_source === "event", ageMin: e.age_min, ageMax: e.age_max,
 });
 
 // Twins have a meeting of their own, and "Youth Corner" is from twelve on.
@@ -189,6 +197,7 @@ const notForThese = (p: Pickable, ages: KidsAges): boolean => FOR_SOME.test(word
   || (!p.ageStated && Boolean(ages?.length) && (ages ?? []).every(([, to]) => to < 11) && FOR_TEENS.test(`${p.title.de} ${p.title.fr}`));
 /** "Wandern (6-8 km)" is no walk for somebody of three. */
 const tooFarOnFoot = (p: Pickable, ages: KidsAges): boolean => {
+  if (p.walkKm && p.walkKm > 5 && ages?.some(([from]) => from < 7)) return true;
   const most = Math.max(0, ...[...words(p).matchAll(/(\d{1,2})(?:[.,]\d)?\s?km\b/gi)].map((m) => Number(m[1])));
   return most >= 10 || (most > 5 && Boolean(ages?.some(([from]) => from < 7)));
 };
@@ -204,7 +213,7 @@ const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) =>
 export function forReader(p: Pickable, ages: KidsAges): boolean {
   if (!notRuledOut(p, ages)) return false;
   if (!withChildren(ages)) return true;
-  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p)) || notForThese(p, ages)) return false;
+  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p)) || notForThese(p, ages) || (!p.ageStated && p.category.includes("Nature") && tooFarOnFoot(p, ages))) return false;
   if (p.ageStated) return p.ageMin < TEEN;
   return isForKids(p) && !tooLate(p, ages);
 }

@@ -38,7 +38,7 @@ const ONBOARDED_KEY = "lux.onboarded";
  */
 const PERSONAL_KEYS = [
   SAVED_KEY, USER_KEY, THEME_KEY, ACCENT_KEY, PROFILE_KEY, ONBOARDED_KEY,
-  "lux.map.mode", "lux.location.asked",
+  "lux.map.mode", "lux.location.asked", "lux.last.events", "lux.last.hours",
   // No longer written, still on phones that had them.
   "lux.map.layers", "lux.bookings", "lux.prefs",
 ];

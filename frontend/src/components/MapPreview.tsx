@@ -1,69 +1,41 @@
-import React, { useMemo } from "react";
-import { Platform, StyleSheet, View } from "react-native";
-import { WebView } from "react-native-webview";
+import React, { useRef } from "react";
+import { StyleSheet, View } from "react-native";
 
+import LeafletMap, { type LeafletMapHandle } from "@/src/components/LeafletMap";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { type Palette, radii } from "@/src/theme";
+import { radii } from "@/src/theme";
 
 type Props = {
   lat: number;
   lng: number;
-  label?: string;
   height?: number;
   /** Only the commune is known: show the area, and no pin claiming a door. */
   approximate?: boolean;
 };
 
-// OpenStreetMap embed via iframe — no API key needed. Works on iOS, Android & Web.
-export function MapPreview({ lat, lng, label = "Place", height = 180, approximate = false }: Props) {
-  const { palette } = useAppPalette();
-  const styles = useMemo(() => makeStyles(palette), [palette]);
-  const reach = approximate ? 5 : 1;
-  const bbox = [lng - 0.005 * reach, lat - 0.003 * reach, lng + 0.005 * reach, lat + 0.003 * reach].join(",");
-  const marker = approximate ? "" : `&marker=${lat},${lng}`;
-  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik${marker}`;
-  const html = `
-    <html><head><meta name="viewport" content="initial-scale=1, maximum-scale=1, user-scalable=no" /><style>
-      html,body,iframe{margin:0;padding:0;border:0;width:100%;height:100%;}
-    </style></head><body>
-      <iframe src="${src}" allowfullscreen></iframe>
-    </body></html>`;
-
-  if (Platform.OS === "web") {
-    const IFrame: any = "iframe";
-    return (
-      <View style={[styles.wrap, { height }]} testID="map-preview">
-        <IFrame
-          title={label}
-          src={src}
-          style={{ border: 0, width: "100%", height: "100%" }}
-          allowFullScreen
-        />
-      </View>
-    );
-  }
-
+/**
+ * The same map as on "Explore", to look at. It was a frame from openstreetmap.org,
+ * with a German line across half of a small phone and white in dark mode.
+ */
+export function MapPreview({ lat, lng, height = 180, approximate = false }: Props) {
+  const { palette, effective } = useAppPalette();
+  const map = useRef<LeafletMapHandle | null>(null);
+  const draw = () => {
+    map.current?.setStill();
+    map.current?.setTheme(effective);
+    map.current?.setAccent(palette.primary, palette.primarySoft);
+    if (!approximate) map.current?.setPlaces([{ id: "here", lat, lng, name: "", colour: palette.primary, sign: "📍" }]);
+    map.current?.focus(lat, lng, approximate ? 13 : 16);
+  };
   return (
-    <View style={[styles.wrap, { height }]} testID="map-preview">
-      <WebView
-        originWhitelist={["*"]}
-        source={{ html }}
-        style={styles.web}
-        javaScriptEnabled
-        domStorageEnabled
-        scrollEnabled={false}
-      />
+    // Not to be dragged: a finger that scrolls the page would hang in it.
+    <View style={[styles.wrap, { height, backgroundColor: palette.surfaceMuted }]} pointerEvents="none" testID="map-preview">
+      <LeafletMap ref={map} style={styles.map} onReady={draw} />
     </View>
   );
 }
 
-const makeStyles = (palette: Palette) =>
-  StyleSheet.create({
-    wrap: {
-      width: "100%",
-      borderRadius: radii.lg,
-      overflow: "hidden",
-      backgroundColor: palette.surfaceMuted,
-    },
-    web: { flex: 1, backgroundColor: "transparent" },
-  });
+const styles = StyleSheet.create({
+  wrap: { width: "100%", borderRadius: radii.lg, overflow: "hidden" },
+  map: { flex: 1 },
+});

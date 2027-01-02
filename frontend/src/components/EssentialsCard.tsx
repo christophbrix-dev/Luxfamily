@@ -24,10 +24,15 @@ function youngLine(p: YoungPrice, lang: Lang): string {
 
 const says = (e: Essentials) => Boolean(e.registration || e.phone || e.young.length || e.spoken.length);
 
-export function EssentialsCard({ title, text, lang }: { title: string; text: string; lang: Lang }) {
+export function EssentialsCard({ title, text, lang, signUpUrl = "" }: { title: string; text: string; lang: Lang; /** The button on their own page. */ signUpUrl?: string }) {
   const { palette } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette), [palette]);
-  const facts = useMemo(() => essentials(title, text), [title, text]);
+  const facts = useMemo(() => {
+    const read = essentials(title, text);
+    // A button to sign up is a stronger word than a text that says nothing.
+    if (!signUpUrl || read.registration === "none") return read;
+    return { ...read, registration: read.registration ?? "offered", link: read.link ?? signUpUrl };
+  }, [title, text, signUpUrl]);
   if (!says(facts)) return null;
   const { registration, link, phone, young, spoken } = facts;
   const open = (url: string) => void Linking.openURL(url).catch(() => {});

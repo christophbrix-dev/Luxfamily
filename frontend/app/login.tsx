@@ -32,7 +32,7 @@ export default function Login() {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const router = useRouter();
-  const { lang, setLang, hasOnboarded, signInGuest, signInWithGoogle } = useApp();
+  const { lang, hasOnboarded, signInGuest, signInWithGoogle } = useApp();
   // Straight after deleting, "your favourites stay" would be the wrong thing to read.
   const { deleted } = useLocalSearchParams<{ deleted?: string }>();
   const [busy, setBusy] = useState(false);
@@ -88,16 +88,17 @@ export default function Login() {
               {/* Codes, not names: five names do not fit beside each other, and
                   the one left outside was the one just chosen. */}
               <View style={styles.langRow}>
-                {LANGS.map((l) => (
+                {/* Asked one screen before. What was chosen stays here as the way back to it. */}
+                {LANGS.filter((l) => l.code === lang).map((l) => (
                   <TouchableOpacity
                     key={l.code}
-                    onPress={() => setLang(l.code)}
+                    onPress={() => router.replace("/pick-language")}
                     style={[
                       styles.langChip,
                       lang === l.code && styles.langChipActive,
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={l.label}
+                    accessibilityLabel={`${t("language", lang)}: ${l.label}`}
                     testID={`lang-${l.code}`}
                   >
                     <Text style={styles.langFlag}>{l.flag}</Text>

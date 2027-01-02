@@ -67,6 +67,8 @@ def _index() -> Dict[str, str]:
 _ALIASES = {
     "lux": "Luxembourg",
     "luxbg": "Luxembourg",
+    # Merged in 2012; its calendar still files half of it under the old name.
+    "bascharage": "Käerjeng",
 }
 
 # Short forms that name more than one commune, and the canton that settles it.

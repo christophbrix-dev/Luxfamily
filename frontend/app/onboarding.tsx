@@ -254,7 +254,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                       <Ionicons
                         name={p.icon as keyof typeof Ionicons.glyphMap}
                         size={22}
-                        color={active ? "#fff" : palette.primaryDark}
+                        color={active ? onAccent(effective) : palette.primaryDark}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -316,6 +316,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
             <Text style={styles.subtitle}>
               {pickLang(ONBOARDING_COPY.interestsSub, lang)}{chosen(interests.length, lang)}
             </Text>
+            {editing ? null : <Text style={styles.subtitle}>{t("preChosen", lang)}</Text>}
             <View style={styles.chipsWrap}>
               {[...INTEREST_TAGS].sort((a, b) => Number(!fits(a)) - Number(!fits(b))).map((t) => {
                 const active = interests.includes(t.id);
@@ -331,7 +332,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                     <Ionicons
                       name={t.icon as keyof typeof Ionicons.glyphMap}
                       size={14}
-                      color={active ? "#fff" : palette.textSecondary}
+                      color={active ? onAccent(effective) : palette.textSecondary}
                       style={{ marginRight: 6 }}
                     />
                     <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>
@@ -368,7 +369,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                     <Ionicons
                       name="location-outline"
                       size={14}
-                      color={active ? "#fff" : palette.textSecondary}
+                      color={active ? onAccent(effective) : palette.textSecondary}
                       style={{ marginRight: 6 }}
                     />
                     <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>
@@ -401,7 +402,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
                       <Ionicons
                         name={b.icon as keyof typeof Ionicons.glyphMap}
                         size={20}
-                        color={active ? "#fff" : palette.primaryDark}
+                        color={active ? onAccent(effective) : palette.primaryDark}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -478,8 +479,8 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           </Text>
           {editing ? null : <Ionicons name="arrow-forward" size={18} color="#fff" />}
         </TouchableOpacity>
-        {!editing && !canProceed ? (
-          <Text style={styles.why} testID="onb-why">{t(step === "interests" ? "pickOneInterest" : step === "ages" ? "pickOneAge" : "pickOneFirst", lang)}</Text>
+        {(editing ? !canSave : !canProceed) ? (
+          <Text style={styles.why} testID="onb-why">{t(editing && selectedPersona?.askChildAges && childAges.length === 0 && step !== "ages" ? "agesMissing" : step === "interests" ? "pickOneInterest" : step === "ages" ? "pickOneAge" : "pickOneFirst", lang)}</Text>
         ) : null}
         {/* One wrong age was changed through five more questions: the big button led on. */}
         {editing && step !== "done" && step !== "budget" ? (

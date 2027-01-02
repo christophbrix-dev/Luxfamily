@@ -19,8 +19,10 @@ export function ReportCard({ eventId, lang, place = false }: { eventId: string; 
   const [note, setNote] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
 
+  // "Something else" without a word tells nobody anything.
+  const speechless = reason === "other" && note.trim().length < 3;
   const send = async () => {
-    if (!reason || state === "sending") return;
+    if (!reason || state === "sending" || speechless) return;
     setState("sending");
     try {
       await api.report({ event_id: eventId, reason, note: note.trim(), lang });
@@ -66,7 +68,7 @@ export function ReportCard({ eventId, lang, place = false }: { eventId: string; 
       </View>
       {reason ? (
         <>
-          <Text style={styles.label}>{t("reportNote", lang)}</Text>
+          <Text style={styles.label}>{t(reason === "other" ? "reportSay" : "reportNote", lang)}</Text>
           <TextInput
             style={styles.input}
             value={note}
@@ -76,12 +78,12 @@ export function ReportCard({ eventId, lang, place = false }: { eventId: string; 
             accessibilityLabel={t("reportNote", lang)}
             testID="report-note"
           />
-          <Text style={styles.small}>{t("reportPrivate", lang)}</Text>
+          <Text style={styles.small}>{t(place ? "reportPrivatePlace" : "reportPrivate", lang)}</Text>
           {state === "failed" ? <Text style={styles.failed} accessibilityLiveRegion="polite" testID="report-failed">{t("reportFailed", lang)}</Text> : null}
           <TouchableOpacity
-            style={[styles.send, state === "sending" && { opacity: 0.6 }]}
+            style={[styles.send, (state === "sending" || speechless) && { opacity: 0.5 }]}
             onPress={() => void send()}
-            disabled={state === "sending"}
+            disabled={state === "sending" || speechless}
             accessibilityRole="button"
             testID="report-send"
           >

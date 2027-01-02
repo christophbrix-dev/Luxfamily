@@ -1,6 +1,7 @@
 /** One hand-picked place: what it is, whether it is open today, what it costs. */
 import React, { useMemo, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { PlaceActions } from "@/src/components/PlaceActions";
@@ -10,6 +11,8 @@ import { pageFor } from "@/src/data/pickPages";
 import { BABY, huntingTime, type PickRow, shutSoon, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useNow } from "@/src/hooks/useNow";
+import { stateInWords } from "@/src/i18n/today";
+import { isHoliday, isOpenAt } from "@/src/utils/openingHours";
 import { shortDay, weekdayName } from "@/src/i18n/dates";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { t } from "@/src/i18n/strings";
@@ -21,12 +24,14 @@ import { openMaps } from "@/src/utils/openMaps";
 import { readableHours } from "@/src/utils/placeWords";
 
 /** `hours`: what OpenStreetMap has for every week. `days`: what the tourist office has for each day. */
-export function PickCard({ pick, hours, days, showAccess = false, showBaby = false }: {
-  pick: PickRow; hours?: string; days?: PickHours; showAccess?: boolean; showBaby?: boolean;
+export function PickCard({ pick, hours, days, loading = false, showAccess = false, showBaby = false }: {
+  pick: PickRow; hours?: string; days?: PickHours; /** The hours are on their way. */ loading?: boolean; showAccess?: boolean; showBaby?: boolean;
 }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
-  const { lang } = useApp();
+  const { lang, saved, toggleSave } = useApp();
+  const router = useRouter();
+  const kept = saved.includes(`pick:${pick.id}`);
   const { access } = pick;
   const url = pageFor(pick.id, lang, pick.url);
   const [more, setMore] = useState(false);
@@ -34,6 +39,8 @@ export function PickCard({ pick, hours, days, showAccess = false, showBaby = fal
   const today = todayIso(now), tomorrow = todayIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   const state = pick.closed ? null : dayState(days?.days, today, now);
   const next = days?.days[tomorrow];
+  // From the hours of every week: not on holidays, when nobody keeps to them.
+  const weekly = hours && !isHoliday(now) ? isOpenAt(hours, now) : "unknown";
   const soon = shutSoon(pick, today);
   // Written down for the very day, it beats what is usual on that weekday.
   const shutLines = pick.closed || state ? [] : [
@@ -69,9 +76,7 @@ export function PickCard({ pick, hours, days, showAccess = false, showBaby = fal
           {state ? (
             <View testID={`pick-today-${pick.id}`}>
               <Text style={[styles.today, state.kind === "open" && styles.open]}>
-                {state.kind === "open" ? t("openUntil", lang).replace("{time}", state.until)
-                  : state.kind === "later" ? t("opensAt", lang).replace("{time}", state.from)
-                  : t(state.kind === "over" ? "overToday" : "shutToday", lang)}
+                {stateInWords(state, lang)}
               </Text>
               {next !== undefined ? (
                 <Text style={styles.meta}>{next ? t("tomorrowHours", lang).replace("{time}", spansInWords(next)) : t("shutTomorrow", lang)}</Text>
@@ -81,20 +86,25 @@ export function PickCard({ pick, hours, days, showAccess = false, showBaby = fal
               </Text>
             </View>
           ) : null}
+          {hours && !state && weekly !== "unknown" ? (
+            <Text style={[styles.today, weekly === "open" && styles.open]}>{t(weekly === "open" ? "openNow" : "closedNow", lang)}</Text>
+          ) : null}
           {hours && !state ? (
             <Text style={styles.meta} testID={`pick-hours-${pick.id}`}>
               🕒 {readableHours(hours, lang)}{"\n"}{t("hoursFromOsm", lang)}
             </Text>
           ) : null}
           {!state && !hours && !pick.closed && !shutLines.length && !pick.setDates && !pick.callFirst && !pick.bookAhead && pick.lists.includes("rain") ? (
-            <Text style={styles.meta}>{t("hoursUnknown", lang)}</Text>
+            <Text style={styles.meta}>{t(loading ? "loadingHours" : "hoursUnknown", lang)}</Text>
           ) : null}
           {pick.price ? (
             <Text style={styles.meta} testID={`pick-price-${pick.id}`}>
               💶 {t("priceRead", lang).replace("{price}", [
-                pick.price.child ? `${t("childrenOnly", lang)} ${pick.price.child} €` : null,
-                pick.price.adult ? `${t("adultsWith", lang)} ${pick.price.adult} €` : null,
-              ].filter(Boolean).join(", ")).replace("{day}", shortDay(pick.price.read))}
+                `${t("childrenOnly", lang)} ${pick.price.child.map(([ages, cost]) => `${ages ? `${ages}: ` : ""}${cost === "0" ? t("freeOfCharge", lang) : `${cost} €`}`).join(", ")}`,
+                pick.price.adult ? `${t("adultsPay", lang)} ${pick.price.adult} €` : null,
+                pick.price.along ? `${t("adultsWith", lang)} ${pick.price.along} €` : null,
+                pick.price.hours ? `${pick.price.hours} h` : null,
+              ].filter(Boolean).join(" · ")).replace("{day}", shortDay(pick.price.read))}
             </Text>
           ) : null}
           {pick.closed && pick.reopens ? (
@@ -110,6 +120,27 @@ export function PickCard({ pick, hours, days, showAccess = false, showBaby = fal
           {pick.bookAhead ? <Text style={styles.warn}>{t("bookAhead", lang)}</Text> : null}
           {pick.setDates ? <Text style={styles.warn}>{t("setDates", lang)}</Text> : null}
           {pick.callFirst ? <Text style={styles.warn}>{t("callFirst", lang)}</Text> : null}
+        </View>
+        <View style={styles.corner}>
+          <TouchableOpacity
+            style={styles.icon}
+            onPress={() => toggleSave(`pick:${pick.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t(kept ? "unsave" : "save", lang)}: ${pick.name}`}
+            testID={`pick-save-${pick.id}`}
+          >
+            <Ionicons name={kept ? "heart" : "heart-outline"} size={22} color={kept ? palette.red : palette.textSecondary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.icon}
+            onPress={() => setMore((on) => !on)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("moreFor", lang)}: ${pick.name}`}
+            aria-expanded={more}
+            testID={`pick-more-${pick.id}`}
+          >
+            <Ionicons name={more ? "chevron-up" : "ellipsis-horizontal"} size={22} color={palette.textSecondary} />
+          </TouchableOpacity>
         </View>
       </View>
       <View style={styles.actions}>
@@ -156,16 +187,17 @@ export function PickCard({ pick, hours, days, showAccess = false, showBaby = fal
             <Text style={styles.btnTxt}>♿ {t("accessSource", lang)}</Text>
           </TouchableOpacity>
         ) : null}
-        <TouchableOpacity
-          style={styles.btn}
-          onPress={() => setMore((on) => !on)}
-          accessibilityRole="button"
-          accessibilityLabel={`${t("moreFor", lang)}: ${pick.name}`}
-          aria-expanded={more}
-          testID={`pick-more-${pick.id}`}
-        >
-          <Ionicons name={more ? "chevron-up" : "ellipsis-horizontal"} size={20} color={palette.textPrimary} />
-        </TouchableOpacity>
+        {pick.events ? (
+          <TouchableOpacity
+            style={styles.btn}
+            onPress={() => router.push({ pathname: "/(tabs)/explore", params: { q: pick.events, at: String(Date.now()) } })}
+            accessibilityRole="link"
+            accessibilityLabel={`${t("eventsThere", lang)}: ${pick.name}`}
+            testID={`pick-events-${pick.id}`}
+          >
+            <Text style={styles.btnTxt}>{t("eventsThere", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
       {more ? <PlaceActions id={`pick:${pick.id}`} name={pick.name} where={townIn(lang, pick.town)} url={url} /> : null}
     </View>
@@ -190,6 +222,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     btnTxt: { fontSize: 14, fontWeight: "700", color: palette.textPrimary },
     btnMain: { backgroundColor: palette.primary, borderColor: palette.primary },
     btnMainTxt: { fontSize: 14, fontWeight: "700", color: onAccent(mode) },
+    corner: { marginTop: -8, marginRight: -8 },
+    icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     today: { fontSize: 16, fontWeight: "800", color: palette.textPrimary, marginTop: 6 },
     open: { color: palette.primaryDark },
     source: { fontSize: 12, lineHeight: 17, color: palette.textSecondary, marginTop: 2 },

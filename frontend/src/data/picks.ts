@@ -113,7 +113,9 @@ export type HandPick = {
   /** Required on the baby list, and only there: what is said, and where. */
   baby?: { says: readonly (keyof typeof BABY)[]; sources: readonly string[] };
   /** In euros, as their own page or the tourist office has it on that day. */
-  price?: { child?: string; adult?: string; read: string };
+  price?: { child: readonly (readonly [ages: string, price: string])[]; adult?: string; /** Who goes along without playing. */ along?: string; hours?: number; read: string };
+  /** What to look for to find what is on there. */
+  events?: string;
   /** A way to walk: its length and how hard, as the tourist office has it. */
   walk?: { km: number; hard?: "easy" | "medium" };
   /** Nobody says whether a family can simply turn up. */
@@ -127,11 +129,11 @@ export const PICKS: readonly HandPick[] = [
   // Indoor play
   { id: "migo", what: "indoorGolf", name: "MIGO", town: "Eschweiler", sign: "⛳", lists: ["rain", "baby"],
     shut: [1, 5], shutOn: ["01-01"],
-    lat: 49.99622, lng: 5.9485, url: "https://www.migo.lu/", price: { child: "7–10,50", adult: "5,50", read: "2027-01-02" },
+    lat: 49.99622, lng: 5.9485, url: "https://www.migo.lu/", price: { child: [["0–1", "0"], ["2–4", "7"], ["5+", "10,50"]], along: "5,50", read: "2027-01-02" },
     baby: { says: ["fromZero", "smallest", "freeUnderTwo"],
       sources: ["https://www.migo.lu/fr/spillpark/informations-generales-spillpark", "https://www.migo.lu/fr/tarifs"] } },
   { id: "fuussekaul", what: "indoorPlay", name: "Fuussekaul", town: "Heiderscheid", sign: "🛝", lists: ["rain", "baby"],
-    price: { child: "7,50", read: "2027-01-02" }, lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground",
+    price: { child: [["", "7,50"]], read: "2027-01-02" }, lat: 49.87879, lng: 5.99306, url: "https://www.fuussekaul.lu/en/for-kids/indoor-playground",
     baby: { says: ["smallest"], sources: ["https://www.fuussekaul.lu/en/for-kids/indoor-playground"] } },
   { id: "all-in", what: "bowling", name: "All In Family Fun Center", town: "Heiderscheid", sign: "🎳", lists: ["rain", "baby"],
     shut: [1], shutOn: ["12-25", "01-01"],
@@ -148,15 +150,14 @@ export const PICKS: readonly HandPick[] = [
     lat: 49.5561274, lng: 5.8625045, url: `${VISIT}fun-city`,
     baby: { says: ["smallest"], sources: [`${VISIT}fun-city`] } },
   { id: "beaufort", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Beaufort", sign: "🛝", lists: ["rain"],
-    price: { child: "4,50–8,50", read: "2027-01-02" }, lat: 49.83819, lng: 6.29486, url: `${VISIT}indoor-playground-and-bowling-center` },
+    price: { child: [["1–3", "4,50"], ["4+", "8,50"]], read: "2027-01-02" }, lat: 49.83819, lng: 6.29486, url: `${VISIT}indoor-playground-and-bowling-center` },
   { id: "lultzhausen", what: "indoorPlay", name: "Indoor-Spillplaz Jugendherberg", town: "Lultzhausen", sign: "🛝", lists: ["rain"],
     village: { lat: 49.90887, lng: 5.89026 }, address: "Auberge de jeunesse, Lultzhausen",
     url: "https://www.visitluxembourg.com/lu/place/indoorspielplatz-in-der-jugendherberge-lultzhausen" },
 
   // Pools with something for small children
-  // For children up to five nothing is stated, so the price of the others is not either.
   { id: "aquanatour", what: "pool", name: "AquaNat'Our", town: "Hosingen", sign: "🏊", lists: ["rain"],
-    lat: 49.992832, lng: 6.097084, url: `${VISIT}pool-complex-aquanatour` },
+    lat: 49.992832, lng: 6.097084, url: `${VISIT}pool-complex-aquanatour`, price: { child: [["6–16", "8,20"]], adult: "12,20", hours: 4, read: "2027-01-02" } },
   // A school's pool: a few hours in the evening are for everybody.
   { id: "wiltz-pool", what: "pool", name: "Schwämm Wolz", town: "Wiltz", sign: "🏊", lists: ["rain"],
     village: { lat: 49.9663, lng: 5.9333 }, address: "Piscine, Wiltz", fewHours: true, url: `${VISIT}swimming-pool-wiltz` },
@@ -217,13 +218,13 @@ export const PICKS: readonly HandPick[] = [
   { id: "deierepark", what: "animalPark", name: "Escher Déierepark", town: "Esch-sur-Alzette", sign: "🐐", lists: ["sun"],
     lat: 49.48241, lng: 5.98546 },
   { id: "robbesscheier", what: "horses", name: "Robbesscheier", town: "Munshausen", sign: "🐴", lists: ["sun"],
-    lat: 50.03277, lng: 6.03818, url: "https://www.robbesscheier.lu/", callFirst: true },
+    lat: 50.03277, lng: 6.03818, url: "https://www.robbesscheier.lu/", events: "Robbesscheier", callFirst: true },
   // The north. From here two families had one place in the sun and then 39 km
   // to drive. The playgrounds from OpenStreetMap, the trails from visit-eislek.lu,
   // read on 2 January 2027. Nobody there says whether a pushchair gets through.
   { id: "kaul", what: "playground", name: "SpillPark Kaul", town: "Wiltz", sign: "🛝", lists: ["sun"],
     lat: 49.970254, lng: 5.934218 },
-  { id: "op-der-lou", what: "playground", name: "Spillplaatz op der Lou", town: "Winseler", sign: "🛝", lists: ["sun"],
+  { id: "op-der-lou", what: "playground", name: "Spillplaatz op der Lou", town: "Noertrange", sign: "🛝", lists: ["sun"],
     lat: 49.979579, lng: 5.911075 },
   { id: "waassersenneswee", what: "trail", name: "Waassersënneswee", town: "Lultzhausen", sign: "💧", lists: ["sun"],
     lat: 49.88104, lng: 5.906847, url: `${EISLEK}tour/wassersenneswee`, walk: { km: 2.7, hard: "easy" } },
@@ -260,7 +261,7 @@ export const PICKS: readonly HandPick[] = [
   // families. Of the ten only those whose calendar had a group for babies in it
   // for January 2027. Their page names the town and no street.
   { id: "eltereforum-marnach", what: "parents", name: "Eltereforum Marnach", town: "Marnach", sign: "👶", lists: ["baby"],
-    village: { lat: 50.05392, lng: 6.06636 }, address: "Eltereforum, Marnach", url: "https://eltereforum.lu/en/notre-agenda",
+    village: { lat: 50.05392, lng: 6.06636 }, address: "Eltereforum, Marnach", events: "Marnach", url: "https://eltereforum.lu/en/notre-agenda",
     setDates: true, baby: { says: ["group"], sources: ["https://eltereforum.lu/en/notre-agenda"] } },
   { id: "eltereforum-ettelbruck", what: "parents", name: "Eltereforum Ettelbruck", town: "Ettelbruck", sign: "👶", lists: ["baby"],
     village: { lat: 49.84663, lng: 6.09948 }, address: "Eltereforum, Ettelbruck", url: "https://eltereforum.lu/en/notre-agenda",
@@ -306,6 +307,24 @@ export function isPickList(value: unknown): value is PickList {
   return PICK_LISTS.includes(value as PickList);
 }
 
+const point = (p: HandPick): Point | undefined => (p.lat !== undefined && p.lng !== undefined ? { lat: p.lat, lng: p.lng } : p.village);
+
+/** An entry with how far it is, for the favourites and the search as well. */
+export function asRow(
+  p: HandPick, today: string, here: Point | null, distance: (a: Point, b: Point) => number, home: readonly (Point & { canton: string })[] = [],
+): PickRow {
+  const at = point(p);
+  const from: readonly Point[] = here ? [here] : home;
+  const km = at ? Math.min(...from.map((f) => distance(f, at))) : Infinity;
+  const nearest = !here && at && home.find((h) => distance(h, at) === km);
+  return {
+    ...p,
+    closed: p.reopens !== undefined && today < p.reopens,
+    distanceKm: here && Number.isFinite(km) ? km : undefined,
+    fromHome: nearest ? { km, canton: nearest.canton } : undefined,
+  };
+}
+
 /**
  * One list, in the order a family can use it: where one can go right now, then
  * with a booking, then what is shut today, then for the season; nearest first, then those whose distance we do not know.
@@ -323,23 +342,13 @@ export function picksFor(
   // suggestion: PLOMM led the list and takes bookings only.
   const rank = (p: PickRow) => (p.closed ? 3 : noMore(p.id) || shutThen(p, today) ? 2 : p.bookAhead || p.fewHours ? 1 : 0);
   const from: readonly Point[] = here ? [here] : home;
-  const point = (p: HandPick) => (p.lat !== undefined && p.lng !== undefined ? { lat: p.lat, lng: p.lng } : p.village);
   const away = (p: HandPick) => {
     const at = point(p);
     return at ? Math.min(...from.map((f) => distance(f, at))) : Infinity;
   };
   return PICKS
     .filter((p) => p.lists.includes(list))
-    .map((p) => {
-      const km = away(p), at = point(p);
-      const nearest = !here && at && home.find((h) => distance(h, at) === km);
-      return {
-        ...p,
-        closed: p.reopens !== undefined && today < p.reopens,
-        distanceKm: here && Number.isFinite(km) ? km : undefined,
-        fromHome: nearest ? { km, canton: nearest.canton } : undefined,
-      };
-    })
+    .map((p) => asRow(p, today, here, distance, home))
     .sort((a, b) => rank(a) - rank(b)
       || (from.length ? away(a) - away(b) || 0 : 0));
 }

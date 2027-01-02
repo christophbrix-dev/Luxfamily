@@ -3,6 +3,7 @@
 // requests to the FastAPI service.
 
 import { ApiError, describeHttpError, readBody } from "@/src/utils/apiError";
+import { EVENTS, HOURS, orLastKnown } from "@/src/utils/offline";
 import { buildEventQuery, type EventQuery } from "@/src/utils/eventQuery";
 import { storage } from "@/src/utils/storage";
 
@@ -106,6 +107,10 @@ export type ApiEvent = {
   village?: string;
   /** Only with a booking, says the text. */
   must_sign_up?: boolean;
+  /** The button "Anmelden" on the event's own page. */
+  sign_up_url?: string;
+  /** The shortest way the text names, in kilometres. */
+  walk_km?: number | null;
   /** Said by the organiser to be spoken there. */
   spoken?: ("lb" | "de" | "fr" | "en" | "pt")[];
   geocode_precision?: string;
@@ -157,7 +162,7 @@ export type ApiEventSummary = Pick<
   | "id" | "title" | "short" | "type" | "status" | "canton" | "town" | "category"
   | "age_min" | "age_max" | "start_date" | "end_date" | "time"
   | "price_adult" | "price_child" | "price_free" | "price_source"
-  | "text_lang" | "text_langs" | "field_langs" | "village" | "must_sign_up" | "spoken" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
+  | "text_lang" | "text_langs" | "field_langs" | "village" | "must_sign_up" | "sign_up_url" | "walk_km" | "spoken" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
   | "featured" | "published" | "rating" | "view_count"
   | "accessibility_wheelchair" | "sensory_friendly" | "free_parking"
 > & { source_name?: string | null };
@@ -380,11 +385,17 @@ export const api = {
   // events and not one of them in the future: an empty calendar, a "near you"
   // row of things that already happened, and no sign anything was wrong.
   // Every screen here asks "what is on", which is what this flag means.
-  publicEvents: (query?: EventQuery) => fetchAllEvents(query),
+  // The plain list is kept for when there is no connection: three weeks of it, or
+  // it would not fit into what a browser lets an app store.
+  publicEvents: (query?: EventQuery) => (buildEventQuery(query) ? fetchAllEvents(query)
+    : orLastKnown(EVENTS, () => fetchAllEvents(), (rows) => {
+      const until = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10);
+      return rows.filter((e) => e.start_date <= until);
+    })),
   event: (id: string) => apiFetch<ApiEvent>(`/api/events/${id}`),
 
   /** The hours of the coming days for the hand-picked places. */
-  pickHours: () => apiFetch<PickHours[]>("/api/pick-hours"),
+  pickHours: () => orLastKnown(HOURS, () => apiFetch<PickHours[]>("/api/pick-hours")),
 
   /** The OSM taxonomy: group and category names in every language. */
   placesMeta: () => apiFetch<PlacesMeta>("/api/places/meta"),

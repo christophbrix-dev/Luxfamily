@@ -32,3 +32,10 @@ export const monthAbbr = (month: number, lang: Lang): string => {
   const name = MONTHS[lang][month], three = name.slice(0, 3);
   return (MONTHS[lang].filter((other) => other.startsWith(three)).length > 1 ? name.slice(0, 4) : three).toUpperCase();
 };
+
+/** "5 janv.", "5 Jan", "5 jan." */
+export function dayAndMonth(iso: string, lang: Lang): string {
+  const month = Number(iso.slice(5, 7)) - 1, name = MONTHS[lang][month];
+  const fr = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  return `${Number(iso.slice(8, 10))} ${lang === "fr" ? fr[month] : lang === "pt" ? `${name.slice(0, 3).toLowerCase()}.` : name.slice(0, 3)}`;
+}

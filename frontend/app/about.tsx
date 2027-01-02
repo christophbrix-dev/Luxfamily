@@ -25,7 +25,7 @@ export default function About() {
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <View style={styles.topbar}>
-        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.iconBtn} testID="about-back">
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t("back", lang)} testID="about-back">
           <Ionicons name="chevron-back" size={20} color={palette.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.h1}>{t("about", lang)}</Text>

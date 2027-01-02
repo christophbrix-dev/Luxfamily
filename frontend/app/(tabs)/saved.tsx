@@ -7,10 +7,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppCard } from "@/src/components/AppCard";
 import { PickCard } from "@/src/components/PickCard";
 import { PlaceRow } from "@/src/components/PlaceRow";
-import { PICKS } from "@/src/data/picks";
+import { asRow, PICKS } from "@/src/data/picks";
+import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
+import { homeCantons } from "@/src/utils/cantons";
 import { usePickHours } from "@/src/hooks/usePickHours";
 import { api, type ApiPlace, type PlacesMeta } from "@/src/utils/api";
 import { todayIso } from "@/src/utils/eventDates";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
@@ -23,7 +26,9 @@ export default function Saved() {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
-  const { lang, saved } = useApp();
+  const { lang, saved, userProfile } = useApp();
+  const { coords } = useUserLocation();
+  const homes = useMemo(() => homeCantons(userProfile.preferredCantons), [userProfile.preferredCantons]);
   const { places, loading, error, refresh } = usePlaces();
   // There were three tabs here. Only events can be saved, so two of them were
   // always empty — and one of those was the tab the screen opened on: a saved
@@ -54,6 +59,7 @@ export default function Saved() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.h1}>{t("saved", lang)}</Text>
 
+        <OfflineNote />
         <View style={styles.list}>
           {loading ? (
             <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
@@ -82,7 +88,7 @@ export default function Saved() {
         {anyPlace ? (
           <View style={styles.list} testID="saved-places">
             <Text style={styles.h2} accessibilityRole="header">{t("savedPlaces", lang)}</Text>
-            {picks.map((p) => <PickCard key={p.id} pick={{ ...p, closed: p.reopens !== undefined && todayIso() < p.reopens }} days={byDay[p.id]} />)}
+            {picks.map((p) => <PickCard key={p.id} pick={asRow(p, todayIso(), coords, distanceKm, homes)} days={byDay?.[p.id]} loading={byDay === null} />)}
             {spots.map((p) => <PlaceRow key={p.id} place={p} meta={meta} />)}
           </View>
         ) : null}

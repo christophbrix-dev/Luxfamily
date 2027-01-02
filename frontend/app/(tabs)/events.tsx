@@ -22,8 +22,13 @@ import { languageLine } from "@/src/i18n/languageLine";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
 import { ageLabel } from "@/src/utils/toPlace";
-import { foldSeries, soldOut } from "@/src/utils/eventLists";
+import { asked, foldSeries, found, soldOut } from "@/src/utils/eventLists";
 import { timeText } from "@/src/utils/eventWhen";
+import { useAgainWhenBack } from "@/src/utils/offline";
+import { OfflineNote } from "@/src/components/OfflineNote";
+import { SearchField } from "@/src/components/SearchField";
+import { otherNames } from "@/src/data/townNames";
+import { kmFromTown } from "@/src/i18n/fromTown";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { agesInWords } from "@/src/i18n/childAge";
@@ -32,9 +37,9 @@ import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
 import { nextWeekendSpan, tomorrowSpan, weekendSpan } from "@/src/utils/agenda";
 import { fromHome, homeCantons } from "@/src/utils/cantons";
-import { asPickable, forReader, isForKids, kidsAges, onlyFor } from "@/src/utils/homePicks";
+import { asPickable, forReader, isForKids, kidsAges, notFor, onlyFor } from "@/src/utils/homePicks";
 import { distanceKm } from "@/src/utils/viewport";
-import { boxDate, byWhen, dateNote, isOver, isWithin, relevantFrom, todayIso } from "@/src/utils/eventDates";
+import { boxDate, byWhen, dateNote, isGone, isWithin, relevantFrom, todayIso } from "@/src/utils/eventDates";
 import { optionLabel, WEEKDAYS } from "@/src/i18n/optionLabels";
 import { pickLang } from "@/src/i18n/pickLang";
 import { activeFill, radii, type Palette, shadowFor } from "@/src/theme";
@@ -54,6 +59,12 @@ type EventGroup = { label: string; items: ApiEventSummary[]; kind?: "venue" | "d
  */
 const WHENS = ["Anytime", "Today", "Tomorrow", "This weekend", "Next weekend"] as const;
 type When = (typeof WHENS)[number];
+
+/** The days a chip stands for; null is any time. */
+function spanOf(when: When, today: string): { from: string; to: string } | null {
+  return when === "Today" ? { from: today, to: today } : when === "Tomorrow" ? tomorrowSpan(today)
+      : when === "This weekend" ? weekendSpan(today) : when === "Next weekend" ? nextWeekendSpan(today) : null;
+}
 
 function isVenue(event: ApiEventSummary): boolean {
   return (event.source_name ?? "").startsWith("Curated");
@@ -144,6 +155,7 @@ export default function EventsTab() {
   const [when, setWhen] = useState<When>("Anytime");
   const [kids, setKids] = useState(false);
   const [free, setFree] = useState(false);
+  const [query, setQuery] = useState("");
   // Never prompts on mount; the prompt only follows a press on a radius chip, and
   // only where no canton is known to measure from.
   const { coords, request: requestLocation } = useUserLocation();
@@ -172,6 +184,8 @@ export default function EventsTab() {
     load();
   }, [load]);
 
+  useAgainWhenBack(() => void load());
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await load();
@@ -188,15 +202,15 @@ export default function EventsTab() {
   const radiusApplies = km > 0 && (coords !== null || homes.length > 0);
   const filtered = useMemo(() => {
     const today = todayIso(now);
-    const span = when === "Today" ? { from: today, to: today } : when === "Tomorrow" ? tomorrowSpan(today)
-      : when === "This weekend" ? weekendSpan(today) : when === "Next weekend" ? nextWeekendSpan(today) : null;
+    const span = spanOf(when, today);
     const ages = kidsAges(userProfile.persona, userProfile.childAgeGroups);
-    return (events ?? []).filter((e) => !isOver(e, now)
+    return (events ?? []).filter((e) => !isGone(e, now)
+      && found(e, query, [e.village ?? "", townIn("lb", e.village ?? ""), ...asked(otherNames(e.town), query)])
       && (!span || isWithin(e, span.from, span.to))
       && (!free || e.price_free)
       && (!kids || (ages?.length ? forReader(asPickable(e), ages) : isForKids(asPickable(e))))
       && (!radiusApplies || (coords ? distanceKm(coords, e) : fromHome(e, cantons, 0)?.km ?? Infinity) <= km));
-  }, [events, now, when, kids, free, userProfile.persona, userProfile.childAgeGroups, radiusApplies, coords, cantons, km]);
+  }, [events, now, when, kids, free, query, userProfile.persona, userProfile.childAgeGroups, radiusApplies, coords, cantons, km]);
 
   const { forYou, others, isPersonalized } = useMemo(() => {
     if (!personalizationOn) {
@@ -213,8 +227,8 @@ export default function EventsTab() {
     [series, lang],
   );
   const radiusIdle = km > 0 && !radiusApplies;
-  const activeFilterCount = [radiusApplies, when !== "Anytime", kids, free].filter(Boolean).length;
-  const clear = () => { setDistance("Anywhere"); setWhen("Anytime"); setKids(false); setFree(false); };
+  const activeFilterCount = [radiusApplies, when !== "Anytime", kids, free, query.trim()].filter(Boolean).length;
+  const clear = () => { setDistance("Anywhere"); setWhen("Anytime"); setKids(false); setFree(false); setQuery(""); };
   const hasProfile = !!userProfile.persona && userProfile.persona !== "skipped";
 
   return (
@@ -235,8 +249,10 @@ export default function EventsTab() {
       {/* Shown whenever the list has loaded, not only when it has rows. A
           radius can empty the list, and hiding the chips at that moment would
           leave no way to widen it again. */}
+      <OfflineNote />
       {events !== null && !error ? (
         <View>
+        <View style={styles.searchRow}><SearchField value={query} onChange={setQuery} placeholder={t("searchEvents", lang)} testID="events-search" inRow /></View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow} style={styles.chipsOuter}>
           {WHENS.map((w) => (
             <FilterChip key={w} label={w === "Anytime" ? t("all", lang) : optionLabel(w, lang)} icon="calendar-outline" active={when === w} onPress={() => setWhen(w)} testID={`events-when-${w}`} />
@@ -351,6 +367,7 @@ export default function EventsTab() {
                     key={`fy-${ev.id}`}
                     event={ev}
                     lang={lang}
+                    from={spanOf(when, todayIso(now))?.from}
                     onPress={() => router.push(`/event/${ev.id}`)}
                   />
                 ))}
@@ -377,6 +394,7 @@ export default function EventsTab() {
                     onLater={() => setOpened((now) => new Set(now).add(ev.id))}
                     event={ev}
                     lang={lang}
+                    from={spanOf(when, todayIso(now))?.from}
                     onPress={() => router.push(`/event/${ev.id}`)}
                   />
                 ))}
@@ -394,6 +412,7 @@ function EventRow({
   lang,
   onPress,
   later = 0,
+  from,
   onLater,
 }: {
   event: ApiEventSummary;
@@ -401,6 +420,8 @@ function EventRow({
   onPress: () => void;
   /** How many more days the same thing is on. */
   later?: number;
+  /** The first day of the chosen time: an exhibition seen "tomorrow" is not on today. */
+  from?: string;
   onLater?: () => void;
 }) {
   const { palette, shadow, effective } = useAppPalette();
@@ -410,13 +431,16 @@ function EventRow({
   const languages = languageLine({ text: writtenFor(event, lang), texts: event.text_langs, spoken: event.spoken }, lang);
   const { width } = useWindowDimensions();
   const { userProfile } = useApp();
-  const one = onlyFor({ ageStated: event.age_source === "event", ageMin: event.age_min, ageMax: event.age_max }, userProfile.persona === "family" ? userProfile.childAgeGroups : []);
+  const children = userProfile.persona === "family" ? userProfile.childAgeGroups : [];
+  const said = { ageStated: event.age_source === "event", ageMin: event.age_min, ageMax: event.age_max };
+  const one = onlyFor(said, children);
+  const far = event.geocode_precision === "canton" ? null : fromHome(event, userProfile.preferredCantons);
   const ageStated = ageLabel(event.age_min, event.age_max, event.age_source === "event");
   const today = todayIso();
   // The box answers "when can I go", so a running event shows today rather
   // than the day it began — "31 AUG" on something open this afternoon reads
   // as a bug. The note under the title carries the real span.
-  const date = new Date(boxDate(event, today));
+  const date = new Date(boxDate(event, from && from > today ? from : today));
   const note = dateNote(event, today);
   const day = date.getDate();
   const monthShort = monthAbbr(date.getMonth(), lang);
@@ -468,8 +492,8 @@ function EventRow({
           </View>
           <View style={styles.metaRow}>
             <Ionicons name="location-outline" size={11} color={palette.textSecondary} />
-            <Text style={styles.metaTxt} numberOfLines={1}>
-              {whereIn(event, lang)}{event.canton !== event.town ? ` · ${townIn(lang, event.canton)}` : ""}
+            <Text style={styles.metaTxt} numberOfLines={2}>
+              {[whereIn(event, lang), far ? kmFromTown(far, lang) : ""].filter(Boolean).join(" · ")}
             </Text>
           </View>
           <View style={styles.metaRow}>
@@ -490,11 +514,11 @@ function EventRow({
               <Text style={styles.metaTxt} numberOfLines={1}>{[ageStated, price].filter(Boolean).join(" · ")}</Text>
             </View>
           ) : null}
-          {one.length ? <Text style={[styles.metaTxt, { fontWeight: "700", color: palette.textPrimary, marginTop: 2 }]}>{t("onlyForAge", lang).replace("{ages}", agesInWords(one, lang))}</Text> : null}
-          {event.must_sign_up ? (
+          {one.length ? <Text style={[styles.metaTxt, { fontWeight: "700", color: palette.textPrimary, marginTop: 2 }]}>{t("fitsOnly", lang).replace("{ages}", agesInWords(one, lang)).replace("{others}", agesInWords(notFor(said, children), lang))}</Text> : null}
+          {event.must_sign_up || event.sign_up_url ? (
             <View style={styles.metaRow}>
               <Ionicons name="create-outline" size={11} color={palette.textSecondary} />
-              <Text style={styles.metaTxt}>{t("mustSignUp", lang)}</Text>
+              <Text style={styles.metaTxt}>{t(event.must_sign_up ? "mustSignUp" : "signUpOnline", lang)}</Text>
             </View>
           ) : null}
           {/* Only for an entry that began before today — see dateNote.
@@ -645,6 +669,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   laterTxt: { fontSize: 13, fontWeight: "700", color: palette.primaryDark },
   metaRow: { flexDirection: "row", gap: 4, alignItems: "center", marginTop: 2 },
   metaTxt: { fontSize: 12, color: palette.textSecondary },
+  searchRow: { flexDirection: "row", paddingHorizontal: 20, paddingBottom: 10 },
   // flexShrink: 0 because a flex child may be squeezed below its height on the web.
   chipsOuter: { flexGrow: 0, flexShrink: 0 },
   radiusNote: { paddingHorizontal: 20, paddingBottom: 10, fontSize: 12, color: palette.textSecondary },
@@ -674,7 +699,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 40,
     borderRadius: 999,
     backgroundColor: palette.surfaceMuted,
     borderWidth: 1,

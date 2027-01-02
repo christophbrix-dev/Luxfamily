@@ -9,6 +9,7 @@
 // caller holding a complete document keeps working.
 import type { ApiEventSummary } from "@/src/utils/api";
 import type { UserProfile } from "@/src/contexts/AppContext";
+import { soldOut } from "@/src/utils/eventLists";
 import { cantonAffinity } from "@/src/utils/cantons";
 import { ageSpan, asPickable, forReader, kidsAges, tooDear } from "@/src/utils/homePicks";
 
@@ -160,7 +161,7 @@ export function rankForProfile(
   // Whether it matches is decided before what speaks against it.
   const ages = kidsAges(profile.persona, profile.childAgeGroups);
   const most = BUDGET_LIMITS[profile.budget] ?? null;
-  const suitable = (ev: ApiEventSummary) => forReader(asPickable(ev), ages) && !tooDear({ priceAdult: ev.price_adult }, most);
+  const suitable = (ev: ApiEventSummary) => forReader(asPickable(ev), ages) && !tooDear({ priceAdult: ev.price_adult }, most) && !soldOut(ev.title);
   const withHits: { ev: ApiEventSummary; score: number }[] = events
     .filter(suitable)
     .map((ev) => ({ ev, score: eventMatchScore(ev, profile) }))

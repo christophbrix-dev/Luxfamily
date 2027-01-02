@@ -793,6 +793,9 @@ export const LEAFLET_HTML = `<!doctype html>
           setEvents(data.events || [], data.fit === true);
         } else if (data.type === "setPlaces") {
           setPlaces(data.places || []);
+        } else if (data.type === "setStill") {
+          // To look at only: buttons that do nothing are worse than none.
+          map.zoomControl?.remove();
         } else if (data.type === "showPlace") {
           showPlace(data.id);
         } else if (data.type === "focus") {

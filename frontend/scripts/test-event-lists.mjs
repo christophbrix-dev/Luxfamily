@@ -82,5 +82,11 @@ check("parts of a commune, and cantons", ["Esch", "Réiden", "Bascharage", "Noer
 check("across the border", ["Bastogne", "Arlon", "St. Vith", "Prüm", "Wiltz", "Trierer Str"].map(isAbroad), [true, true, true, true, false, false]);
 check("only in Lëtzebuergesch, and only what is known", [townIn("fr", "Clervaux"), townIn("lb", "Redange"), townIn("lb", "Kirchberg")], ["Clervaux", "Réiden", "Kirchberg"]);
 
+{
+  const ev = (title) => ({ title: { de: title }, start_date: "2027-01-02", age_min: 0, age_max: 99 });
+  check("a Christmas market is a Weihnachtsdorf here", ["marché de noël", "Weihnachtsmarkt", "Chrëschtmaart"].map((q) => found(ev("Chrëschtduerf – Weihnachtsdorf"), q)), [true, true, true]);
+  check("small words do not stand in the way", found(ev("Fête du village"), "la fête de village"), true);
+  check("cinema is cinema", [found(ev("Kinosnomëtteg"), "cinéma"), found(ev("Subjectif Lune"), "kino"), found(ev("Kammerata"), "kino")], [true, false, false]);
+}
 if (failures) process.exit(1);
 console.log("  test-event-lists: all checks passed");

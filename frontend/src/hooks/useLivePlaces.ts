@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Place } from "@/src/data/places";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
 import { api } from "@/src/utils/api";
+import { EVENTS, isOld, useAgainWhenBack } from "@/src/utils/offline";
 import { lastDay } from "@/src/utils/eventDates";
 import { toPlaces } from "@/src/utils/toPlace";
 
@@ -28,7 +29,8 @@ function publish(next: State) {
 }
 
 async function load(force = false): Promise<void> {
-  if (!force && cache.places) return;
+  // An old answer is asked for again, by every screen that shows it.
+  if (!force && cache.places && !isOld(EVENTS)) return;
   // Several screens mounting at once must not trigger several requests.
   if (inFlight) return inFlight;
 
@@ -67,6 +69,8 @@ export function usePlaces() {
       listeners.delete(setState);
     };
   }, []);
+
+  useAgainWhenBack(() => void load(true));
 
   const refresh = useCallback(() => load(true), []);
 

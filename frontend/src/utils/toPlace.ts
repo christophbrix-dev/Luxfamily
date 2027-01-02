@@ -81,6 +81,8 @@ export function toPlace(ev: ApiEventSummary): Place {
     fieldLangs: ev.field_langs,
     village: ev.village,
     mustSignUp: ev.must_sign_up,
+    signUpUrl: ev.sign_up_url,
+    walkKm: ev.walk_km,
     spoken: ev.spoken,
     ageMin: ev.age_min,
     ageMax: ev.age_max,

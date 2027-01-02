@@ -25,7 +25,7 @@ check("all others", shutForSeason("osm:way/1", "2027-01-02"), null);
 check("a museum in January is not promised to be open", [openState("museum", "We-Su 12:00-18:00", new Date("2027-01-16T14:00:00")),
   openState("museum", "We-Su 12:00-18:00", new Date("2027-07-10T14:00:00"))], ["unknown", "open"]);
 check("but shut is shut", openState("museum", "We-Su 12:00-18:00", new Date("2027-01-18T14:00:00")), "closed");
-check("the row shows it instead of the hours", /season \? null : openLabel/.test(readFileSync("src/components/PlaceRow.tsx", "utf8")), true);
+check("the row shows it instead of the hours", /const state = season \|\| day \? null : openLabel/.test(readFileSync("src/components/PlaceRow.tsx", "utf8")), true);
 
 console.log(failures === 0 ? "  test-seasons: all checks passed" : `  test-seasons: ${failures} failure(s)`);
 process.exit(failures === 0 ? 0 : 1);

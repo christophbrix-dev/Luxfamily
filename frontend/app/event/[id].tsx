@@ -36,7 +36,9 @@ import { euro } from "@/src/i18n/priceText";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { addressForMaps, announcedBy, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
-import { isOver, todayIso } from "@/src/utils/eventDates";
+import { agesInWords } from "@/src/i18n/childAge";
+import { notFor, onlyFor } from "@/src/utils/homePicks";
+import { begunAt, isOver, todayIso } from "@/src/utils/eventDates";
 import { ageLabel } from "@/src/utils/toPlace";
 import { openMaps } from "@/src/utils/openMaps";
 import { isPrecise } from "@/src/utils/placePrecision";
@@ -118,6 +120,10 @@ export default function EventDetail() {
   const today = todayIso(now);
   const over = isOver(ev, now);
   const onToday = !over && ev.start_date <= today && (ev.end_date || ev.start_date) >= today;
+  const begun = begunAt(ev, now);
+  const family = userProfile.persona === "family" ? userProfile.childAgeGroups : [];
+  const said = { ageStated: ev.age_source === "event", ageMin: ev.age_min, ageMax: ev.age_max };
+  const one = onlyFor(said, family);
   const age = ageLabel(ev.age_min, ev.age_max, ev.age_source === "event");
   const access = pickLang(ev.accessibility, lang);
   const tips = pickLang(ev.preparation_tips, lang);
@@ -219,6 +225,12 @@ export default function EventDetail() {
               <Text style={styles.calledOffTxt}>{t("eventOver", lang)}</Text>
             </View>
           ) : null}
+          {begun ? (
+            <Text style={styles.begun} testID="event-begun">{t("startedAt", lang).replace("{time}", begun)}</Text>
+          ) : null}
+          {one.length ? (
+            <Text style={styles.begun} testID="event-only">{t("fitsOnly", lang).replace("{ages}", agesInWords(one, lang)).replace("{others}", agesInWords(notFor(said, family), lang))}</Text>
+          ) : null}
           {weather && onToday ? (
             <View style={styles.weatherPill}>
               <Ionicons name="partly-sunny-outline" size={14} color={effective === "dark" ? "#FDE68A" : "#92400E"} />
@@ -256,7 +268,7 @@ export default function EventDetail() {
             <Text style={styles.locTxt} testID="event-shared">{t(shared === "copied" ? "copied" : "shareFailed", lang)}</Text>
           ) : null}
 
-          {over ? null : <EssentialsCard title={ev.title.de || ev.title.en} text={text} lang={lang} />}
+          {over ? null : <EssentialsCard title={ev.title.de || ev.title.en} text={text} lang={lang} signUpUrl={ev.sign_up_url} />}
 
           <View style={styles.statsGrid}>
             <Stat
@@ -362,6 +374,7 @@ export default function EventDetail() {
       <Modal visible={poster} transparent animationType="fade" onRequestClose={() => setPoster(false)}>
         <Pressable style={styles.posterBack} onPress={() => setPoster(false)} accessibilityRole="button" accessibilityLabel={t("back", lang)} testID="event-poster-close">
           <Image source={{ uri: ev.image }} style={styles.poster} contentFit="contain" />
+          <View style={[styles.posterX, { top: insets.top + 12 }]}><Ionicons name="close" size={24} color={ON_WHITE} /></View>
         </Pressable>
       </Modal>
 
@@ -413,6 +426,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   StyleSheet.create({
   wrap: { flex: 1, backgroundColor: palette.background },
   center: { flex: 1, backgroundColor: palette.background, justifyContent: "center", alignItems: "center", padding: 24 },
+  begun: { marginTop: 8, fontSize: 15, fontWeight: "700", color: palette.textPrimary },
+  posterX: { position: "absolute", right: 16, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
   posterBack: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", padding: 12 },
   poster: { flex: 1, width: "100%" },
   errTxt: { color: palette.textSecondary, marginBottom: 12 },

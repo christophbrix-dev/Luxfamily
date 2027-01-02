@@ -184,33 +184,13 @@ for (const file of ["src/components/FilterSheet.tsx", "app/(tabs)/explore.tsx", 
   check("and narrows, counts and explains by that alone",
     /!radiusApplies \|\| \(coords \?/.test(src) && /\[radiusApplies, when/.test(src) && /const radiusIdle = km > 0 && !radiusApplies;/.test(src), true);
 }
-for (const [screen, file] of [
-  ["Explore", "app/(tabs)/explore.tsx"],
-]) {
-  const src = readFileSync(file, "utf8");
-
-  check(`${screen} hands the position to radiusWindow`,
-    /radiusWindow\(\s*(filters\.)?distance\s*,\s*coords\s*\)/.test(src)
-      // Explore passes it under a name that is null while no radius is set.
-      || (/const radiusFrom = filters\.distance !== "Anywhere" \? coords : null;/.test(src)
-        && /radiusWindow\((?:filters\.)?distance, radiusFrom\)/.test(src)), true);
-
-  // A badge counting a radius that narrows nothing is the date-chip bug again.
-  check(`${screen} counts a radius only when a position exists`,
-    /distance !== "Anywhere" && coords/.test(src)
-      || /needsLocation\(distance, coords\)/.test(src), true);
-
-  // Either the screen says it itself, or it hands the sheet what the sheet
-  // needs to say it. Accepting neither is the point; accepting "it compiles"
-  // would not be.
-  check(`${screen} tells the user when the radius is idle`,
-    src.includes("distanceNoLocation")
-      || /hasLocation=\{[^}]*\}[\s\S]{0,120}onRequestLocation=/.test(src), true);
-
-  // Nothing may prompt for a location on mount: on iOS a dismissed prompt
-  // cannot be raised again from the app.
-  check(`${screen} does not ask for a position on its own`,
-    /useEffect\([^)]*requestLocation/.test(src), false);
+{
+  const src = readFileSync("app/(tabs)/explore.tsx", "utf8");
+  check("Explore measures the same way", /const canMeasure = coords !== null \|\| homes\.length > 0;/.test(src)
+    && /const radiusOn = radiusKm > 0 && canMeasure;/.test(src) && /hasLocation=\{canMeasure\}/.test(src), true);
+  check("and counts a radius only when it narrows", /\(radiusOn \? 1 : 0\)/.test(src) && /if \(radiusOn && /.test(src), true);
+  // On iOS a dismissed prompt cannot be raised again from the app.
+  check("Explore does not ask for a position on its own", /useEffect\([^)]*requestLocation/.test(src), false);
 }
 
 // The sheet must not treat a missing position as "filter applied".

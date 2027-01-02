@@ -90,6 +90,8 @@ export type LeafletMapHandle = {
   setAccent: (accent: string, soft: string) => void;
   /** Open the popup of a place that is on the map, and bring it into view. */
   showPlace: (id: string) => void;
+  /** A map to look at, without its buttons. */
+  setStill: () => void;
 };
 
 type Props = {
@@ -153,6 +155,7 @@ const LeafletMap = forwardRef<LeafletMapHandle, Props>(function LeafletMap(
     setTheme: (theme) => send({ type: "setTheme", theme }),
     setAccent: (accent, soft) => send({ type: "setAccent", accent, soft }),
     showPlace: (id) => send({ type: "showPlace", id }),
+    setStill: () => send({ type: "setStill" }),
   }));
 
   // The callbacks, always the current ones.

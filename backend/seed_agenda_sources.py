@@ -52,6 +52,16 @@ def sources() -> List[Dict[str, Any]]:
         "geocode_precision_default": "commune", "selectors": None,
         "discovered_from": "seed_agenda_sources.py",
     })
+    wiltz = match_commune("Wiltz", communes)
+    out.append({
+        "name": "Prabbeli — Programm", "kind": "prabbeli",
+        "url": "https://www.prabbeli.lu/de/culture/programme", "homepage": "https://www.prabbeli.lu/",
+        "canton_default": "Wiltz", "town_default": "Wiltz",
+        "category_default": ["Culture"], "age_min_default": 0, "age_max_default": 99,
+        "lat_default": wiltz["lat"], "lng_default": wiltz["lng"],
+        "geocode_precision_default": "commune", "selectors": None,
+        "discovered_from": "seed_agenda_sources.py",
+    })
     return out
 
 

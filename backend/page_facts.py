@@ -38,9 +38,26 @@ _FEE = re.compile(
     r"|eintrittspreis|prix d['’]entrée|entrance fee)\s*:\s*([^|]{1,60})", re.IGNORECASE)
 
 
+# The whole of what the button says. "Abonnieren Sie unseren Newsletter" is none.
+_SIGN_UP_BUTTON = re.compile(r"(?:anmelden|sich anmelden|s['’]inscrire|je m['’]inscris|register|sign up|umellen|sech umellen)", re.IGNORECASE)
+
+
 class Stated(NamedTuple):
     age: AgeHint
     price: PriceHint
+    sign_up: str = ""
+
+
+def sign_up_link(html: str) -> str:
+    """Where the button "Anmelden" in the event's own text leads to. Not the one in
+    the frame of the page, which is for an account or a newsletter."""
+    soup = BeautifulSoup(html or "", "lxml")
+    for tag in soup(["nav", "header", "footer", "aside", "form"]):
+        tag.decompose()
+    found = {a["href"] for a in soup.select("a[href]")
+             if a["href"].startswith("https://") and _SIGN_UP_BUTTON.fullmatch(re.sub(r"\s+", " ", a.get_text(" ")).strip())
+             and not re.search(r"login|log-in|account|konto|compte|newsletter|subscribe|list-manage|mailchimp|/users?/", a["href"], re.IGNORECASE)}
+    return found.pop() if len(found) == 1 else ""
 
 
 _MONTHS = re.compile(r"monat|mois|m[éi]int|month", re.IGNORECASE)
@@ -73,7 +90,7 @@ def stated_facts(html: str) -> Stated:
     text = unicodedata.normalize("NFC", page_text(html))
     ages = {hint for label in (_FOR_WHOM, _BEHIND_THE_HOUR) for m in label.finditer(text) if (hint := _age_of(m.group(1))).source == "event"}
     prices = {hint for m in _FEE.finditer(text) if (hint := _fee_of(m.group(1))).source == "event"}
-    return Stated(ages.pop() if len(ages) == 1 else _NO_AGE, prices.pop() if len(prices) == 1 else _NO_PRICE)
+    return Stated(ages.pop() if len(ages) == 1 else _NO_AGE, prices.pop() if len(prices) == 1 else _NO_PRICE, sign_up_link(html))
 
 
 def _localized(text: str) -> Dict[str, str]:
@@ -91,6 +108,9 @@ def facts_to_store(doc: Dict, stated: Stated) -> Dict:
         new.update(price_adult=price.adult, price_child=price.adult if price.is_free else None,
                    price_free=price.is_free, price_source="event",
                    price_label=_localized("Free entry" if price.is_free else f"{price.adult:.2f} €"))
+    # Also when the button is gone: then there is nothing to sign up for any more.
+    if stated.sign_up != (doc.get("sign_up_url") or ""):
+        new["sign_up_url"] = stated.sign_up
     return new
 
 

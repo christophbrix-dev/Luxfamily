@@ -121,7 +121,7 @@ export default function Profile() {
               {lang === l.code ? (
                 <Ionicons name="checkmark-circle" size={22} color={palette.primary} />
               ) : (
-                <Ionicons name="ellipse-outline" size={22} color={palette.border} />
+                <Ionicons name="ellipse-outline" size={22} color={palette.textMuted} />
               )}
             </TouchableOpacity>
           ))}
@@ -190,7 +190,7 @@ export default function Profile() {
               {theme === mode ? (
                 <Ionicons name="checkmark-circle" size={22} color={palette.primary} />
               ) : (
-                <Ionicons name="ellipse-outline" size={22} color={palette.border} />
+                <Ionicons name="ellipse-outline" size={22} color={palette.textMuted} />
               )}
             </TouchableOpacity>
           ))}

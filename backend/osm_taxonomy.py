@@ -250,7 +250,7 @@ CATEGORIES = {
     },
     "cycle_route": {
         "label_de": "Radweg", "label_fr": "Piste cyclable",
-        "label_lb": "Vëlospiste", "label_en": "Cycle route",
+        "label_lb": "Vëlosweeër", "label_en": "Cycle route",
         "label_pt": "Ciclovia",
         "group": "hike", "base_score": 60, "relations_only": True,
         "filters": ['["route"="bicycle"]["type"="route"]'],
@@ -324,7 +324,7 @@ CATEGORIES = {
     },
     "castle": {
         "label_de": "Burg / Schloss / Ruine", "label_fr": "Château / Ruine",
-        "label_lb": "Buerg / Schlass / Ruinn", "label_en": "Castle / Ruin",
+        "label_lb": "Buerg / Schlass / Ruin", "label_en": "Castle / Ruin",
         "label_pt": "Castelo / Ruína",
         "group": "culture", "base_score": 78,
         "filters": [
@@ -388,7 +388,7 @@ CATEGORIES = {
     },
     "bowling_etc": {
         "label_de": "Bowling / Trampolinpark", "label_fr": "Bowling / Trampoline",
-        "label_lb": "Bowling / Trampolinn",     "label_en": "Bowling / Trampoline",
+        "label_lb": "Bowling / Trampolin",     "label_en": "Bowling / Trampoline",
         "label_pt": "Bowling / Trampolins",
         "group": "sport", "base_score": 72,
         "filters": [

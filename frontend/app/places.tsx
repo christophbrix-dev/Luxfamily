@@ -28,11 +28,18 @@ import { PlaceRow, label } from "@/src/components/PlaceRow";
 import { SearchField } from "@/src/components/SearchField";
 import { LocationNote } from "@/src/components/LocationNote";
 import { kmFromTown } from "@/src/i18n/fromTown";
+import { PickCard } from "@/src/components/PickCard";
+import { asRow } from "@/src/data/picks";
+import { SAME_PLACE } from "@/src/data/samePlaces";
+import { usePickHours } from "@/src/hooks/usePickHours";
+import { picksNamed } from "@/src/i18n/picksNamed";
+import { todayIso } from "@/src/utils/eventDates";
+import { distanceKm } from "@/src/utils/viewport";
 import { foldPlaces } from "@/src/utils/placeLists";
 import { townIn } from "@/src/data/lbTowns";
 import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
-import { homePoints } from "@/src/utils/cantons";
+import { homeCantons, homePoints } from "@/src/utils/cantons";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii, shadowFor } from "@/src/theme";
@@ -131,7 +138,10 @@ export default function Places() {
    * one only reordered the wrong sixty. The ranking now happens where the whole
    * collection is, so re-sorting here would at best agree and at worst disagree.
    */
-  const sorted = useMemo(() => foldPlaces(places ?? []), [places]);
+  const byDay = usePickHours();
+  // Ours say more about the same house, so they stand for it.
+  const ours = useMemo(() => new Set(asking ? picksNamed(asking, lang).slice(0, 5).map((p) => p.id) : []), [asking, lang]);
+  const sorted = useMemo(() => foldPlaces(places ?? []).filter((p) => !ours.has(SAME_PLACE[p.id] ?? "")), [places, ours]);
   const far = (p: ApiPlace) => {
     // From the canton the list is sorted by, with the server's own number.
     const canton = cantons[around];
@@ -193,11 +203,14 @@ export default function Places() {
           </View>
         ) : null}
         {centre && sorted.length > 0 ? <Text style={styles.note}>{t("asCrowFlies", lang)}</Text> : null}
+        {asking ? picksNamed(asking, lang).slice(0, 5).map((p) => (
+          <PickCard key={p.id} pick={asRow(p, todayIso(), coords, distanceKm, homeCantons(cantons))} days={byDay?.[p.id]} loading={byDay === null} />
+        )) : null}
         {places === null && !error ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <LoadFailed onRetry={load} />
-        ) : sorted.length === 0 ? (
+        ) : sorted.length === 0 ? asking && picksNamed(asking, lang).length ? null : (
           <Text style={styles.empty}>{t("noPlacesHere", lang)}</Text>
         ) : (
           sorted.map((p) => (
@@ -222,7 +235,7 @@ export default function Places() {
 
         {/* ODbL requires attribution wherever the data is shown, not only on the map tiles. */}
         {sorted.length > 0 ? (
-          <Text style={styles.attribution}>© OpenStreetMap contributors (ODbL)</Text>
+          <Text style={styles.attribution}>© {t("osmPeople", lang)} (ODbL)</Text>
         ) : null}
       </ScrollView>
     </SafeAreaView>
