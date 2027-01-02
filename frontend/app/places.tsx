@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,12 +26,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Chip } from "@/src/components/Chip";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
+import { kmFromTown } from "@/src/i18n/fromTown";
+import { foldPlaces } from "@/src/utils/placeLists";
 import { townIn } from "@/src/data/lbTowns";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { placeName, readableHours } from "@/src/utils/placeWords";
-import { homePoints } from "@/src/utils/cantons";
+import { fromHome, homePoints } from "@/src/utils/cantons";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
 import { openMaps } from "@/src/utils/openMaps";
@@ -150,7 +153,11 @@ export default function Places() {
    * one only reordered the wrong sixty. The ranking now happens where the whole
    * collection is, so re-sorting here would at best agree and at worst disagree.
    */
-  const sorted = places ?? [];
+  const sorted = useMemo(() => foldPlaces(places ?? []), [places]);
+  const far = (p: ApiPlace) => {
+    const home = fromHome(p, userProfile.preferredCantons, 0);
+    return home ? kmFromTown(home, lang, "kmFrom", true) : null;
+  };
   /** Not twice: "Spillplaz, Winseler" says what it is. */
   const kindOf = (p: ApiPlace) => {
     const kind = meta?.categories[p.kind];
@@ -230,7 +237,7 @@ export default function Places() {
                 <Text style={styles.cardMeta} numberOfLines={1}>
                   {[
                     kindOf(p),
-                    coords && p.distance_km !== undefined ? `${p.distance_km.toFixed(1)} km` : null,
+                    coords && p.distance_km !== undefined ? `${p.distance_km.toFixed(1)} km` : far(p),
                     p.opening_hours ? readableHours(p.opening_hours, lang) : null,
                   ].filter(Boolean).join(" · ")}
                 </Text>
@@ -258,9 +265,22 @@ export default function Places() {
                 <TouchableOpacity
                   onPress={() => openMaps(p.lat as number, p.lng as number, nameOf(p))}
                   style={styles.mapBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t("openInMaps", lang)}: ${nameOf(p)}`}
                   testID={`place-map-${p.id}`}
                 >
                   <Ionicons name="map-outline" size={18} color={palette.primaryDark} />
+                </TouchableOpacity>
+              ) : p.source_ref ? (
+                // A trail has no point to send a maps app to, but a page that draws it.
+                <TouchableOpacity
+                  onPress={() => void Linking.openURL(p.source_ref).catch(() => {})}
+                  style={styles.mapBtn}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${t("onOsm", lang)}: ${nameOf(p)}`}
+                  testID={`place-osm-${p.id}`}
+                >
+                  <Ionicons name="open-outline" size={18} color={palette.primaryDark} />
                 </TouchableOpacity>
               ) : null}
             </View>

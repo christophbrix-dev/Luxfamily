@@ -101,3 +101,12 @@ const OTHER_NAMES: Record<string, readonly string[]> = {
 export function otherNames(town: string | null | undefined): readonly string[] {
   return OTHER_NAMES[(town ?? "").normalize("NFC")] ?? [];
 }
+
+const folded = (name: string): string => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+
+/** The commune somebody typed, under any of its names and whole; null for everything else. */
+export function communeAsked(question: string, communes: readonly string[]): string | null {
+  const asked = folded(question);
+  if (asked.length < 3) return null;
+  return communes.find((town) => [town, ...otherNames(town)].some((name) => folded(name) === asked)) ?? null;
+}

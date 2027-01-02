@@ -9,10 +9,10 @@ import { PICK_LABELS } from "@/src/components/PickTiles";
 import { LocationNote } from "@/src/components/LocationNote";
 import { useApp } from "@/src/contexts/AppContext";
 import { homeCantons } from "@/src/utils/cantons";
-import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, shutSoon, WHAT } from "@/src/data/picks";
+import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, huntingTime, shutSoon, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
-import { townIn } from "@/src/data/lbTowns";
+import { kmFromTown } from "@/src/i18n/fromTown";
 import { weekdayName } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
@@ -111,9 +111,15 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
           </Text>
           {pick.fromHome && pick.fromHome.km >= 1.5 ? (
             <Text style={styles.meta} testID={`pick-far-${pick.id}`}>
-              {t("fromCanton", lang).replace("{km}", pick.fromHome.km.toFixed(0)).replace("{canton}", townIn(lang, pick.fromHome.canton))}
+              {kmFromTown(pick.fromHome, lang, "fromCanton")}
             </Text>
           ) : null}
+          {pick.walk ? (
+            <Text style={styles.meta} testID={`pick-walk-${pick.id}`}>
+              🥾 {[`${String(pick.walk.km).replace(".", lang === "en" ? "." : ",")} km`, pick.walk.hard ? t(pick.walk.hard === "easy" ? "walkEasy" : "walkMedium", lang) : null].filter(Boolean).join(" · ")}
+            </Text>
+          ) : null}
+          {pick.what === "trail" && huntingTime(todayIso()) ? <Text style={styles.warn} testID={`pick-hunt-${pick.id}`}>{t("huntingTime", lang)}</Text> : null}
           {hours ? (
             <Text style={styles.meta} testID={`pick-hours-${pick.id}`}>
               🕒 {readableHours(hours, lang)}{"\n"}{t("hoursFromOsm", lang)}

@@ -17,6 +17,7 @@ import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { ReportCard } from "@/src/components/ReportCard";
 import { townIn } from "@/src/data/lbTowns";
+import { eventWhen } from "@/src/utils/eventWhen";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
@@ -154,7 +155,7 @@ export default function EventDetail() {
   return (
     <View style={styles.wrap}>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
-        <View style={styles.hero}>
+        <View style={[styles.hero, ev.image ? null : { height: insets.top + 74 }]}>
           {ev.image ? (
             <Image source={{ uri: ev.image }} style={StyleSheet.absoluteFillObject} />
           ) : (
@@ -190,6 +191,8 @@ export default function EventDetail() {
           {/* Below the picture, as on the cards: most pictures are posters, and
               a title printed over a poster can read neither. */}
           <Text style={styles.title} accessibilityRole="header">{pickLang(ev.title, lang) || ev.title.en}</Text>
+          {/* When and where first. It came after the sharing and the essentials. */}
+          <Text style={styles.whenWhere} testID="event-when">{[eventWhen(ev, lang), townIn(lang, ev.town)].filter(Boolean).join(" · ")}</Text>
           {ev.status ? (
             <View style={styles.calledOff} testID="event-status">
               <Ionicons name="alert-circle" size={20} color="#fff" />
@@ -400,6 +403,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   },
   backBtnSimpleTxt: { color: onAccent(mode), fontWeight: "700" },
   hero: { height: 300, overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  whenWhere: { marginTop: 6, fontSize: 16, fontWeight: "700", color: palette.primaryDark },
   heroTop: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18 },
   roundBtn: {
     width: 42,

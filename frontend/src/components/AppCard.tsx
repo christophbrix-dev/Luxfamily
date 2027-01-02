@@ -9,6 +9,8 @@ import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
 import { soldOut } from "@/src/utils/eventLists";
 import { townIn } from "@/src/data/lbTowns";
+import { kmFromTown } from "@/src/i18n/fromTown";
+import { fromHome } from "@/src/utils/cantons";
 import { languageLine } from "@/src/i18n/languageLine";
 import { t } from "@/src/i18n/strings";
 import type { Place } from "@/src/data/places";
@@ -27,7 +29,8 @@ type Props = {
 export function AppCard({ item, large = false, onPress, testID }: Props) {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
-  const { lang, saved, toggleSave } = useApp();
+  const { lang, saved, toggleSave, userProfile } = useApp();
+  const far = fromHome(item, userProfile.preferredCantons);
   // A live record is addressed by its real id; the demo entries only have
   // their numeric one.
   const savedId = item.sourceId ?? String(item.id);
@@ -110,7 +113,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
             <Text style={styles.metaText}>
               {item.distanceKm !== undefined
                 ? `${item.distanceKm.toFixed(1)} km · ${townIn(lang, item.town)}`
-                : townIn(lang, item.town)}
+                : [townIn(lang, item.town), far ? kmFromTown(far, lang) : ""].filter(Boolean).join(" · ")}
             </Text>
           </View>
           {/* Without a word here an ice bath stood under "for children 0-3"

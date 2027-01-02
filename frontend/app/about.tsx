@@ -44,6 +44,7 @@ export default function About() {
         </View>
 
         <Text style={styles.note}>{t("aboutPreview", lang)}</Text>
+        <Text style={styles.note}>{t("onlyLuxembourg", lang)}</Text>
         <Text style={styles.note}>{t("aboutSources", lang)}</Text>
 
         <Text style={styles.footer}>

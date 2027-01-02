@@ -67,3 +67,15 @@ export function cantonAffinity(eventCanton: string, preferred: readonly string[]
   }
   return -0.5;                                               // far away — mild demotion
 }
+
+/** How far from the nearest of their cantons' towns, as the crow flies; null without one or closer than `atLeast`. */
+export function fromHome(at: { lat?: number | null; lng?: number | null }, preferred: readonly string[], atLeast = 2): { km: number; canton: string } | null {
+  if (!at.lat || !at.lng) return null;
+  let best: { km: number; canton: string } | null = null;
+  for (const home of homeCantons(preferred)) {
+    const north = (at.lat - home.lat) * 111.2, east = (at.lng - home.lng) * 111.2 * Math.cos((home.lat * Math.PI) / 180);
+    const km = Math.hypot(north, east);
+    if (!best || km < best.km) best = { km, canton: home.canton };
+  }
+  return best && best.km >= atLeast ? best : null;
+}

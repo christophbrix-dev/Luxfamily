@@ -56,6 +56,8 @@ export const WHAT = {
   historyMuseum: { en: "Museum of history and art", de: "Museum für Geschichte und Kunst", fr: "Musée d'histoire et d'art", lb: "Musée fir Geschicht a Konscht", pt: "Museu de história e arte" },
   parents: { en: "Meeting place for parents", de: "Treffpunkt für Eltern", fr: "Lieu de rencontre pour parents", lb: "Treffpunkt fir Elteren", pt: "Ponto de encontro para pais" },
   babyTour: { en: "Museum tour for parents with a baby up to one year", de: "Museumsführung für Eltern mit Baby bis ein Jahr", fr: "Visite du musée pour parents avec bébé jusqu'à un an", lb: "Visitt am Musée fir Eltere mat Bëbee bis ee Joer", pt: "Visita ao museu para pais com bebé até um ano" },
+  trail: { en: "Discovery trail for families", de: "Erlebnisweg für Familien", fr: "Sentier de découverte pour familles", lb: "Erliefniswee fir Famillen", pt: "Trilho de descoberta para famílias" },
+  natureParkWalk: { en: "Nature park with animals and a trail", de: "Naturpark mit Tieren und Lehrpfad", fr: "Parc nature avec animaux et sentier", lb: "Naturpark mat Déieren a Léierpad", pt: "Parque natural com animais e trilho" },
   farm: { en: "Educational farm", de: "Pädagogischer Bauernhof", fr: "Ferme pédagogique", lb: "Pedagogesche Bauerenhaff", pt: "Quinta pedagógica" },
 } as const satisfies Record<string, Words>;
 
@@ -106,11 +108,14 @@ export type HandPick = {
   setDates?: boolean;
   /** Required on the baby list, and only there: what is said, and where. */
   baby?: { says: readonly (keyof typeof BABY)[]; sources: readonly string[] };
+  /** A way to walk: its length and how hard, as the tourist office has it. */
+  walk?: { km: number; hard?: "easy" | "medium" };
   /** Nobody says whether a family can simply turn up. */
   callFirst?: boolean;
 };
 
 const VISIT = "https://www.visitluxembourg.com/place/";
+const EISLEK = "https://www.visit-eislek.lu/";
 
 export const PICKS: readonly HandPick[] = [
   // Indoor play
@@ -200,7 +205,28 @@ export const PICKS: readonly HandPick[] = [
   { id: "deierepark", what: "animalPark", name: "Escher Déierepark", town: "Esch-sur-Alzette", sign: "🐐", lists: ["sun"],
     lat: 49.48241, lng: 5.98546 },
   { id: "robbesscheier", what: "horses", name: "Robbesscheier", town: "Munshausen", sign: "🐴", lists: ["sun"],
-    lat: 50.03277, lng: 6.03818, url: "https://www.robbesscheier.lu/" },
+    lat: 50.03277, lng: 6.03818, url: "https://www.robbesscheier.lu/", callFirst: true },
+  // The north. From here two families had one place in the sun and then 39 km
+  // to drive. The playgrounds from OpenStreetMap, the trails from visit-eislek.lu,
+  // read on 2 January 2027. Nobody there says whether a pushchair gets through.
+  { id: "kaul", what: "playground", name: "SpillPark Kaul", town: "Wiltz", sign: "🛝", lists: ["sun"],
+    lat: 49.970254, lng: 5.934218 },
+  { id: "op-der-lou", what: "playground", name: "Spillplaatz op der Lou", town: "Winseler", sign: "🛝", lists: ["sun"],
+    lat: 49.979579, lng: 5.911075 },
+  { id: "waassersenneswee", what: "trail", name: "Waassersënneswee", town: "Lultzhausen", sign: "💧", lists: ["sun"],
+    lat: 49.88104, lng: 5.906847, url: `${EISLEK}tour/wassersenneswee`, walk: { km: 2.7, hard: "easy" } },
+  { id: "deierepad", what: "trail", name: "Déierepad Kautenbach", town: "Kautenbach", sign: "🦊", lists: ["sun"],
+    village: { lat: 49.952845, lng: 6.019334 }, address: "Gare, Kautenbach", url: `${EISLEK}tour/animal-trail-kautenbach`, walk: { km: 3.9, hard: "medium" } },
+  { id: "mam-robi", what: "trail", name: "Mam Robi duerch de Bësch", town: "Hosingen", sign: "🧝", lists: ["sun"],
+    village: { lat: 49.992832, lng: 6.097084 }, address: "Parc, Hosingen", url: `${EISLEK}tour/circular-walk-forest-adventure-mam-robi-duerch-de-besch-1`, walk: { km: 2.8, hard: "easy" } },
+  { id: "tiergarten-clervaux", what: "trail", name: "Alen Déieregaart", town: "Clervaux", sign: "🦌", lists: ["sun"],
+    lat: 50.053047, lng: 6.03499, url: `${EISLEK}tour/wildpark-clervaux`, walk: { km: 2.8, hard: "medium" } },
+  { id: "insekten-hachiville", what: "trail", name: "Insekte-Pad Hëlzer Klaus", town: "Hachiville", sign: "🐜", lists: ["sun"],
+    village: { lat: 50.107368, lng: 5.922272 }, address: "Helzer Klaus, Hachiville", url: `${EISLEK}tour/insect-trail-hachiville`, walk: { km: 2.9, hard: "easy" } },
+  { id: "bat-tunnel", what: "trail", name: "Fliedermaustunnel", town: "Troisvierges", sign: "🦇", lists: ["sun"],
+    village: { lat: 50.1187, lng: 5.9931 }, address: "Gare, Troisvierges", url: `${EISLEK}tour/discovery-trail-the-bat-tunnel`, walk: { km: 3.1, hard: "easy" } },
+  { id: "bedigen", what: "natureParkWalk", name: "In Bedigen", town: "Diekirch", sign: "🐂", lists: ["sun"],
+    lat: 49.8625, lng: 6.1538, url: `${EISLEK}place/nature-discovery-park-in-bedigen`, walk: { km: 2.5 } },
   { id: "echternacher-sei", what: "lake", name: "Iechternacher Séi", town: "Echternach", sign: "🦆", lists: ["sun"],
     lat: 49.79992, lng: 6.4124 },
 
@@ -260,6 +286,9 @@ export function shutThen(p: HandPick, iso: string): "date" | "weekday" | null {
 export function shutSoon(p: HandPick, today: string): { today: ReturnType<typeof shutThen>; tomorrow: ReturnType<typeof shutThen> } {
   return { today: shutThen(p, today), tomorrow: shutThen(p, nextDay(today)) };
 }
+
+/** From mid-October to February they hunt in the forests, says the tourist office. */
+export const huntingTime = (iso: string): boolean => iso.slice(5) >= "10-15" || iso.slice(5) < "03-01";
 
 export function isPickList(value: unknown): value is PickList {
   return PICK_LISTS.includes(value as PickList);
