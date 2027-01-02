@@ -530,6 +530,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         type=doc.get("type", "Event"),
         canton=doc["canton"],
         town=doc["town"],
+        village=doc.get("village") or "",
         venue=doc.get("venue") or "",
         venue_address=doc.get("venue_address") or "",
         geocode_precision=doc.get("geocode_precision") or "unknown",
