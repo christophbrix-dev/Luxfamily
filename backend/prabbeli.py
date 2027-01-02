@@ -30,22 +30,29 @@ class Show(NamedTuple):
     kind: str
 
 
+# An evening that is over and still listed. Older than that it is next season's.
+_LATELY = 90
+
+
 def next_such_day(month: int, day: int, today: date) -> Optional[str]:
-    for year in (today.year, today.year + 1):
+    """The next such day, or None for one that has just been: on 2 January the
+    "30 décembre" still in the list is no announcement for the end of the year."""
+    days = []
+    for year in (today.year - 1, today.year, today.year + 1):
         try:
-            found = date(year, month, day)
+            days.append(date(year, month, day))
         except ValueError:
             continue
-        # Yesterday's may still stand in the list; one of last spring does not.
-        if (found - today).days >= -3:
-            return found.isoformat()
-    return None
+    if any(0 < (today - d).days <= _LATELY for d in days):
+        return None
+    return next((d.isoformat() for d in days if d >= today), None)
 
 
 def shows(html: str, today: date) -> List[Show]:
     soup = BeautifulSoup(html or "", "lxml")
-    links = {re.sub(r"\s+", " ", a.get_text(" ")).strip(): urljoin(PAGE, a["href"])
-             for a in soup.select('a[href*="/programme-culturel/"]')}
+    # In the order of the list: two evenings may have one title and a page each.
+    links = [(re.sub(r"\s+", " ", a.get_text(" ")).strip(), urljoin(PAGE, a["href"]))
+             for a in soup.select('a[href*="/programme-culturel/"]')]
     for tag in soup(["script", "style", "nav", "header", "footer"]):
         tag.decompose()
     text = re.sub(r"[ \t\xa0]+", " ", soup.get_text("\n"))
@@ -54,8 +61,12 @@ def shows(html: str, today: date) -> List[Show]:
         month = _MONTHS.get(m["month"].lower())
         title = re.sub(r"\s+", " ", m["title"]).strip()
         day = next_such_day(month, int(m["day"]), today) if month else None
-        if day and title in links:
-            found.append(Show(links[title], title, day, m["hour"].zfill(5), (m["kind"] or "").strip()))
+        at = next((n for n, (name, _) in enumerate(links) if name == title), None)
+        if at is None:
+            continue
+        url = links.pop(at)[1]
+        if day:
+            found.append(Show(url, title, day, m["hour"].zfill(5), (m["kind"] or "").strip()))
     return found
 
 

@@ -62,7 +62,7 @@ from importer_run import (
 from importers import run_all_active, run_source
 from known_facts import only_known
 from readable import is_notice
-from sign_up import must_sign_up
+from sign_up import must_sign_up, no_sign_up
 from written_in import languages_in, spoken_there
 
 # ---------------------------------------------------------------------------
@@ -492,7 +492,10 @@ TokenResponse.model_rebuild()
 TEXT_FIELDS = ("title", "short", "description")
 
 
-_KM = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d)?)\s?(?:(?:[-–/,+&]|und|et|a|an|and|oder|ou)\s?\d{1,2}(?:[.,]\d)?\s?)*km\b", re.IGNORECASE)
+_KM = re.compile(r"(?<![\d.,])(\d{1,2}(?:[.,]\d)?)\s?(?:(?:[-–/,+&]|und|et|a|an|and|oder|ou)\s?\d{1,2}(?:[.,]\d)?\s?)*km\b"
+                 # "15 km nördlich der Stadt" is where it is, and no walk.
+                 r"(?!\s*(?:nördlich|südlich|östlich|westlich|entfernt|weg von|von\b|vun?\b|away|from|loin|au (?:nord|sud)|à l'(?:est|ouest)|de (?:la ville|distance)|north|south|east|west))", re.IGNORECASE)
+_ON_FOOT = re.compile(r"wander|randonn|trëppel|\bmarche|\bwalk|\bhik|rundweg|sentier|spadséier|spazier|balade|promenade", re.IGNORECASE)
 
 
 def _shortest_walk(doc: Dict[str, Any]) -> Optional[float]:
@@ -500,8 +503,17 @@ def _shortest_walk(doc: Dict[str, Any]) -> Optional[float]:
     if "Nature" not in (doc.get("category") or []):
         return None
     said = " ".join(str(v) for field in ("title", "description") for v in (doc.get(field) or {}).values())
+    if not _ON_FOOT.search(said):
+        return None
     found = [float(km.replace(",", ".")) for km in _KM.findall(said)]
     return min((km for km in found if km >= 1), default=None)
+
+
+def _sign_up_url(doc: Dict[str, Any]) -> str:
+    """Not beside a text that says one need not: then the button is for something else."""
+    if any(no_sign_up(text) for text in (doc.get("description") or {}).values()):
+        return ""
+    return doc.get("sign_up_url") or ""
 
 
 def _languages(doc: Dict[str, Any]) -> Dict[str, Any]:
@@ -548,7 +560,7 @@ def _event_to_response(doc: Dict[str, Any]) -> EventResponse:
         type=doc.get("type", "Event"),
         canton=doc["canton"],
         town=doc["town"],
-        sign_up_url=doc.get("sign_up_url") or "",
+        sign_up_url=_sign_up_url(doc),
         village=doc.get("village") or "",
         venue=doc.get("venue") or "",
         venue_address=doc.get("venue_address") or "",
@@ -1444,6 +1456,7 @@ async def list_events(
         # Judged by the whole text, which the list itself does not carry.
         languages = _languages(_in_their_language(best, pages))
         doc.update(_in_their_language(doc, pages), **languages)
+        doc["sign_up_url"] = _sign_up_url({**best, "sign_up_url": doc.get("sign_up_url")})
     return _summaries(sorted(docs, key=lambda doc: place[doc["id"]]))
 
 
@@ -2081,12 +2094,20 @@ def _plain(text: str) -> str:
 def _kinds_named(q: str) -> List[str]:
     """"piscine" and "aire de jeux" ask for a kind of place and not for its name:
     the pool of Hosingen is called AquaNat'Our, and was not found."""
-    asked = _plain(q).strip()
+    asked = _singular(q)
     if len(asked) < 4:
         return []
+    # "Spielplätze" is more than "Spielplatz"; "Park" is a part of the name only
+    # where it stands by itself, or it would bring the skateparks.
     return [kind for kind, entry in OSM_CATEGORIES.items()
-            if any(asked in _plain(str(text)) or _plain(str(text)) == asked.rstrip("s")
-                   for key, text in entry.items() if key.startswith("label_"))]
+            if any(part == asked or (len(asked) >= 5 and (part.startswith(asked) or (len(part) >= 5 and asked.startswith(part) and len(asked) - len(part) <= 2)))
+                   for key, text in entry.items() if key.startswith("label_")
+                   for part in map(_singular, re.split(r"\s*[/,]\s*", str(text))))]
+
+
+def _singular(text: str) -> str:
+    """"Aires de jeux" as "aire de jeux"."""
+    return " ".join(word[:-1] if len(word) > 4 and word.endswith("s") else word for word in _plain(text).split())
 
 
 @app.get("/api/pick-hours")

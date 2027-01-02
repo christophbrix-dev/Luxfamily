@@ -23,6 +23,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { PlaceHits } from "@/src/components/PlaceHits";
 import { SearchField } from "@/src/components/SearchField";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
 import { ageSpan, asPickable, forReader, kidsAges, notWithSmall } from "@/src/utils/homePicks";
@@ -75,9 +76,8 @@ export default function Explore() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [open, setOpen] = useState(false);
   // "What's on there", from one of our places.
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, at: askedAt } = useLocalSearchParams<{ q?: string; at?: string }>();
   const [query, setQuery] = useState(q ?? "");
-  useEffect(() => { if (q) setQuery(q); }, [q]);
   const [canton, setCanton] = useState<Canton | null>(null);
   const [cantonOpen, setCantonOpen] = useState(false);
   // Which of the six activity groups to show; none chosen means all of them.
@@ -234,6 +234,16 @@ export default function Explore() {
     setMode(next);
     void storage.setItem(MODE_KEY, next);
   }, []);
+
+  useEffect(() => {
+    if (!q) return;
+    // Among the events, and out of whatever was chosen here before.
+    setQuery(q);
+    setMode("events");
+    setFilters(DEFAULT_FILTERS);
+    setCanton(null);
+    setGroups([]);
+  }, [q, askedAt]);
 
   // Which trails to draw. At least one kind stays on: with both off the map
   // would be empty and nothing on the screen would say why.
@@ -902,6 +912,7 @@ export default function Explore() {
           </TouchableOpacity>
         </View> : null}
 
+        {mode === "events" ? <OfflineNote /> : null}
         {nothing && narrowed ? emptyAnswer : null}
         {mode === "events" ? <PlaceHits query={query} first={nothing} /> : null}
 

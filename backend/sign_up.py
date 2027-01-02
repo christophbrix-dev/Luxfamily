@@ -34,6 +34,10 @@ def _for_some(text: str, match: "re.Match[str]") -> bool:
     return bool(_FOR_SOME.search(before + match.group(0) + after))
 
 
+def no_sign_up(text: Optional[str]) -> bool:
+    return bool(_WITHOUT.search(re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or ""))))
+
+
 def must_sign_up(text: Optional[str]) -> bool:
     plain = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or ""))
     if _WITHOUT.search(plain):

@@ -1724,6 +1724,7 @@ async def _import_prabbeli(source: Dict[str, Any], db) -> Tuple[int, int, int]:
         # The house itself, from OpenStreetMap: way/609579150.
         doc.update(geocode_precision="address", geocode_source="openstreetmap")
         await db.events.insert_one(doc)
+        known_ids.add(show.url)
         inserted += 1
     return inserted, skipped, blocked
 

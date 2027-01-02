@@ -213,7 +213,7 @@ const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) =>
 export function forReader(p: Pickable, ages: KidsAges): boolean {
   if (!notRuledOut(p, ages)) return false;
   if (!withChildren(ages)) return true;
-  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p)) || notForThese(p, ages) || (p.category.includes("Nature") && tooFarOnFoot(p, ages))) return false;
+  if (forGrownUps(p) || FOR_SCHOOLS.test(words(p)) || notForThese(p, ages) || (!p.ageStated && p.category.includes("Nature") && tooFarOnFoot(p, ages))) return false;
   if (p.ageStated) return p.ageMin < TEEN;
   return isForKids(p) && !tooLate(p, ages);
 }

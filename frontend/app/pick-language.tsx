@@ -51,11 +51,11 @@ export default function PickLanguage() {
   // On a short phone the greeting makes room: the list used to end exactly
   // below the fourth language, with nothing to say there was a fifth.
   const short = useWindowDimensions().height < 740;
-  const { setLang, markLangPicked } = useApp();
+  const { lang, langPicked, setLang, markLangPicked } = useApp();
   // Luxembourgish, as originally intended. This said "de" with a note that it
   // was temporary until the dictionary carried lb entries; that condition was
   // met when the translation reached 316 of 316, and the note outlived it.
-  const [selected, setSelected] = useState<Lang>(phoneLang);
+  const [selected, setSelected] = useState<Lang>(() => (langPicked ? lang : phoneLang()));
 
   const onConfirm = () => {
     setLang(selected);

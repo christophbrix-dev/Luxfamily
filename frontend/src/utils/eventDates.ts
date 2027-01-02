@@ -112,7 +112,7 @@ export const firstDayOnly = (start: IsoDate, end: IsoDate | null | undefined, ti
 const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/;
 const ONLY_BEGINS = /^(\d{1,2}):(\d{2})$/;
 
-type Timed = DatedEntry & { time?: string };
+type Timed = DatedEntry & { time?: string; category?: readonly string[] };
 
 const nextDay = (iso: IsoDate) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const minutes = (h: string, m: string) => Number(h) * 60 + Number(m);
@@ -148,6 +148,8 @@ export function isOver(entry: Timed, now: Date): boolean {
 /** Less than this is left: nobody puts the children into the car for it. */
 const WORTH_GOING = 60;
 const ONE_SITTING = 180;
+/** What has a beginning one has to be there for. */
+const SITTINGS = ["Workshops", "Theatre", "Music"];
 
 /**
  * Too late to suggest for today; it may well be open again tomorrow. Of one day
@@ -160,7 +162,9 @@ export function tooLateToday(entry: Timed, now: Date): boolean {
     if (isOver(entry, now) || (!hours.night && hours.to - at < WORTH_GOING)) return true;
     // A workshop of two hours that has begun goes on without who comes late; a
     // Christmas village from half past four to ten does not.
-    return !hours.night && hours.to - hours.from <= ONE_SITTING && hours.from < at;
+    // Nor does a flea market, or an exhibition that is on every afternoon.
+    const sitting = (entry.category ?? []).some((c) => SITTINGS.includes(c)) && (lastDay(entry) ?? entry.start_date) === entry.start_date;
+    return sitting && !hours.night && hours.to - hours.from <= ONE_SITTING && hours.from < at;
   }
   const begins = ONLY_BEGINS.exec((entry.time ?? "").trim());
   const last = lastDay(entry);

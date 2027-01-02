@@ -3,7 +3,7 @@
 // requests to the FastAPI service.
 
 import { ApiError, describeHttpError, readBody } from "@/src/utils/apiError";
-import { orLastKnown } from "@/src/utils/offline";
+import { EVENTS, HOURS, orLastKnown } from "@/src/utils/offline";
 import { buildEventQuery, type EventQuery } from "@/src/utils/eventQuery";
 import { storage } from "@/src/utils/storage";
 
@@ -388,14 +388,14 @@ export const api = {
   // The plain list is kept for when there is no connection: three weeks of it, or
   // it would not fit into what a browser lets an app store.
   publicEvents: (query?: EventQuery) => (buildEventQuery(query) ? fetchAllEvents(query)
-    : orLastKnown("lux.last.events", () => fetchAllEvents(), (rows) => {
+    : orLastKnown(EVENTS, () => fetchAllEvents(), (rows) => {
       const until = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10);
       return rows.filter((e) => e.start_date <= until);
     })),
   event: (id: string) => apiFetch<ApiEvent>(`/api/events/${id}`),
 
   /** The hours of the coming days for the hand-picked places. */
-  pickHours: () => orLastKnown("lux.last.hours", () => apiFetch<PickHours[]>("/api/pick-hours")),
+  pickHours: () => orLastKnown(HOURS, () => apiFetch<PickHours[]>("/api/pick-hours")),
 
   /** The OSM taxonomy: group and category names in every language. */
   placesMeta: () => apiFetch<PlacesMeta>("/api/places/meta"),

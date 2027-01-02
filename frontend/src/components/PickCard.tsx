@@ -190,7 +190,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
         {pick.events ? (
           <TouchableOpacity
             style={styles.btn}
-            onPress={() => router.push({ pathname: "/(tabs)/explore", params: { q: pick.events } })}
+            onPress={() => router.push({ pathname: "/(tabs)/explore", params: { q: pick.events, at: String(Date.now()) } })}
             accessibilityRole="link"
             accessibilityLabel={`${t("eventsThere", lang)}: ${pick.name}`}
             testID={`pick-events-${pick.id}`}

@@ -133,7 +133,8 @@ const evening = new Date(2026, 11, 22, 18, 10);
 const late = (time, end_date, start_date = TODAY) => tooLateToday({ start_date, end_date, time }, evening);
 check("too late to set out for", ["09:00", "16:10", "16:11", "20:00", "", "09:00 - 11:00", "15:00 - 19:30", "17:00 - 03:00"].map((s) => late(s)),
   [true, true, false, false, false, true, false, false]);
-check("fifty minutes are left, or a workshop has begun", ["15:00 - 19:00", "17:30 - 20:00", "18:30 - 20:30"].map((s) => late(s)), [true, true, false]);
+check("fifty minutes are left, or a workshop has begun", ["15:00 - 19:00", "17:30 - 20:00", "18:30 - 20:30"].map((time) => tooLateToday({ start_date: TODAY, time, category: ["Workshops"] }, evening)), [true, true, false]);
+check("a flea market or an exhibition one can still go to", [tooLateToday({ start_date: TODAY, time: "17:30 - 20:00", category: ["Festivals"] }, evening), tooLateToday({ start_date: "2026-12-01", end_date: "2027-02-28", time: "17:30 - 20:00", category: ["Workshops"] }, evening)], [false, false]);
 const only = (time, over = {}) => ({ start_date: TODAY, time, ...over });
 check("gone from the lists of today", [isGone(only("09:00"), evening), isGone(only("20:00"), evening), isGone(only("10:00 - 18:30", { end_date: "2026-12-24" }), evening), isGone({ start_date: "2026-12-23", time: "09:00" }, evening)], [true, false, false, false]);
 check("its own page says that it has begun", [begunAt(only("16:30 - 22:00"), evening), begunAt(only("20:00"), evening), begunAt(only("09:00 - 11:00"), evening), begunAt(only(""), evening)], ["16:30", null, null, null]);

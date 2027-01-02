@@ -48,8 +48,8 @@ function kidsLine(kids: NonNullable<KidsAges>, lang: Lang): string {
   return lang === "lb" && /^[09]/.test(ages) ? line.replace(" vu ", " vun ") : line;
 }
 
-const dated = (p: { startDate?: string; endDate?: string | null; time?: string }) =>
-  ({ start_date: p.startDate ?? "", end_date: p.endDate, time: p.time });
+const dated = (p: { startDate?: string; endDate?: string | null; time?: string; category?: readonly string[] }) =>
+  ({ start_date: p.startDate ?? "", end_date: p.endDate, time: p.time, category: p.category });
 
 export default function Home() {
   const { palette, shadow } = useAppPalette();

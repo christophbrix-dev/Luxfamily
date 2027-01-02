@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { HOURS, isOld } from "@/src/utils/offline";
 import { api, type PickHours } from "@/src/utils/api";
 
 type Hours = Record<string, PickHours>;
@@ -12,7 +13,7 @@ let asking: Promise<Hours> | null = null;
 function ask(): Promise<Hours> {
   asking ??= api.pickHours()
     .then((rows) => Object.fromEntries(rows.map((row) => [row.id, row])))
-    .then((hours) => { known = { at: Date.now(), hours }; return hours; })
+    .then((hours) => { known = { at: isOld(HOURS) ? 0 : Date.now(), hours }; return hours; })
     .finally(() => { asking = null; });
   return asking;
 }

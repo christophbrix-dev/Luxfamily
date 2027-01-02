@@ -56,7 +56,7 @@ def sign_up_link(html: str) -> str:
         tag.decompose()
     found = {a["href"] for a in soup.select("a[href]")
              if a["href"].startswith("https://") and _SIGN_UP_BUTTON.fullmatch(re.sub(r"\s+", " ", a.get_text(" ")).strip())
-             and not re.search(r"login|log-in|account|konto|newsletter", a["href"], re.IGNORECASE)}
+             and not re.search(r"login|log-in|account|konto|compte|newsletter|subscribe|list-manage|mailchimp|/users?/", a["href"], re.IGNORECASE)}
     return found.pop() if len(found) == 1 else ""
 
 
@@ -108,7 +108,8 @@ def facts_to_store(doc: Dict, stated: Stated) -> Dict:
         new.update(price_adult=price.adult, price_child=price.adult if price.is_free else None,
                    price_free=price.is_free, price_source="event",
                    price_label=_localized("Free entry" if price.is_free else f"{price.adult:.2f} €"))
-    if stated.sign_up and stated.sign_up != doc.get("sign_up_url"):
+    # Also when the button is gone: then there is nothing to sign up for any more.
+    if stated.sign_up != (doc.get("sign_up_url") or ""):
         new["sign_up_url"] = stated.sign_up
     return new
 

@@ -20,7 +20,6 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import defaultdict
-from difflib import SequenceMatcher
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
@@ -100,11 +99,19 @@ def _told_by_two_communes(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
 
 
 def _misspelt(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
-    """"Yasmine Hamdan" and "Hamdam", the same evening in the same town."""
-    one, two = _text(a.get("title")), _text(b.get("title"))
-    return bool(_hour(a) and a.get("time") == b.get("time") and _town(a) == _town(b) and min(len(one), len(two)) >= 10
-                and re.sub(r"\D", "", one) == re.sub(r"\D", "", two) and SequenceMatcher(None, one, two).ratio() >= 0.92
-                and len(one.split()) == len(two.split()))
+    """"Yasmine Hamdan" and "Hamdam", the same evening in the same town. One longer
+    word differs by a letter; "Gruppe A" and "B", "VF" and "VO" are two events."""
+    if not _hour(a) or a.get("time") != b.get("time") or _town(a) != _town(b):
+        return False
+    houses = {_text(row.get("venue")) for row in (a, b)} - {""}
+    one, two = _text(a.get("title")).split(), _text(b.get("title")).split()
+    if len(houses) > 1 or len(one) != len(two) or len(one) < 2:
+        return False
+    apart = [(x, y) for x, y in zip(one, two) if x != y]
+    if len(apart) != 1:
+        return False
+    x, y = apart[0]
+    return len(x) == len(y) >= 5 and not re.search(r"\d", x + y) and sum(c != d for c, d in zip(x, y)) == 1
 
 
 def _one_place(a: Dict[str, Any], b: Dict[str, Any]) -> bool:

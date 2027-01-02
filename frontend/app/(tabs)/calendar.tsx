@@ -41,7 +41,7 @@ export default function Calendar() {
     : months[Number(chip.slice(-1))];
   const { from, to } = span;
   const { days, running } = useMemo(() => agenda(
-    (places ?? []).filter((p) => !p.startDate || !isGone({ start_date: p.startDate, end_date: p.endDate, time: p.time }, now))
+    (places ?? []).filter((p) => !p.startDate || !isGone({ start_date: p.startDate, end_date: p.endDate, time: p.time, category: p.category }, now))
       .filter((p) => !small || !kidsOnly || forReader(p, ages)),
     { from, to }, today), [places, from, to, today, now, small, kidsOnly, ages]);
 

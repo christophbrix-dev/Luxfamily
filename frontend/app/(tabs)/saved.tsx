@@ -13,6 +13,7 @@ import { homeCantons } from "@/src/utils/cantons";
 import { usePickHours } from "@/src/hooks/usePickHours";
 import { api, type ApiPlace, type PlacesMeta } from "@/src/utils/api";
 import { todayIso } from "@/src/utils/eventDates";
+import { OfflineNote } from "@/src/components/OfflineNote";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
 import { usePlaces } from "@/src/hooks/useLivePlaces";
@@ -58,6 +59,7 @@ export default function Saved() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.h1}>{t("saved", lang)}</Text>
 
+        <OfflineNote />
         <View style={styles.list}>
           {loading ? (
             <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />

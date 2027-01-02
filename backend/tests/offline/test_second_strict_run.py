@@ -29,6 +29,10 @@ def test_the_programme_of_the_prabbeli():
     assert second.url == "https://www.prabbeli.lu/de/programme-culturel/3387/schmerz" and second.day == "2027-04-23"
     # In December January is next year's, and in May last April's is over.
     assert prabbeli.next_such_day(1, 8, date(2026, 12, 20)) == "2027-01-08"
+    assert prabbeli.next_such_day(12, 30, date(2027, 1, 2)) is None and prabbeli.next_such_day(1, 8, date(2027, 1, 13)) is None
+    assert prabbeli.next_such_day(1, 2, date(2027, 1, 2)) == "2027-01-02"
+    twice = LIST.replace("WIE SCHMERZ GEHT", "VENDREDI SOIR")
+    assert [s.url[-15:] for s in prabbeli.shows(twice, date(2027, 1, 2))] == ["l/3397/vendredi", "el/3387/schmerz"]
     assert prabbeli.next_such_day(2, 30, date(2027, 1, 1)) is None
 
 
@@ -56,6 +60,8 @@ BUTTON = '<main><p>Kinder malen.</p><p><a href="https://casino.lu/formular"><str
     ('<main><a href="https://x.lu/login">Anmelden</a></main>', ""),
     ('<main><a href="https://x.lu/nl">Newsletter abonnieren</a></main>', ""),
     ('<main><a href="/formular">Anmelden</a></main>', ""),
+    ('<main><a href="https://x.us1.list-manage.com/subscribe?u=1">S\'inscrire</a></main>', ""),
+    ('<main><a href="https://x.lu/user/register">Register</a></main>', ""),
 ])
 def test_the_button(html, link):
     assert sign_up_link(html) == link
@@ -63,6 +69,7 @@ def test_the_button(html, link):
 
 def test_the_button_is_stored_and_shown(app_module, client, run):
     assert facts_to_store({}, stated_facts(BUTTON)) == {"sign_up_url": "https://casino.lu/formular"}
+    assert facts_to_store({"sign_up_url": "x"}, stated_facts("<p>weg</p>")) == {"sign_up_url": ""}
     run(app_module.db.events.insert_one(make_event(id="w", sign_up_url="https://casino.lu/formular")))
 
     async def both():
@@ -94,6 +101,10 @@ def test_two_communes_announce_one_carnival():
 def test_a_slip_of_the_pen_and_two_halves_of_one_commune():
     assert kept(row("a", "Yasmine Hamdan", town="Luxembourg"), row("b", "Yasmine Hamdam", town="Luxembourg")) == ["a"]
     assert len(kept(row("a", "Kannertheater 1", town="Luxembourg"), row("b", "Kannertheater 2", town="Luxembourg"))) == 2
+    for one, two in (("Babymassage Gruppe A", "Babymassage Gruppe B"), ("Le Petit Prince (VF)", "Le Petit Prince (VO)"),
+                     ("Schwimmkurs für Anfänger Stufe I", "Schwimmkurs für Anfänger Stufe II")):
+        assert len(kept(row("a", one), row("b", two))) == 2
+    assert len(kept(row("a", "Yasmine Hamdan", venue="Philharmonie"), row("b", "Yasmine Hamdam", venue="Rotondes"))) == 2
     same = {"source_id": "k", "external_id": "https://kaerjeng.lu/a"}
     assert len(kept(row("a", "Sproochecafé", town="Bascharage", **same), row("b", "Sproochecafé", town="Käerjeng", **{**same, "external_id": "https://kaerjeng.lu/b"}))) == 1
 
@@ -113,6 +124,24 @@ def test_the_shortest_walk_and_the_kind_of_a_place(app_module, client, run):
 
     async def ask():
         async with client as c:
-            return (await c.get("/api/events")).json()[0]["walk_km"], [[p["name"] for p in (await c.get("/api/places", params={"q": q})).json()] for q in ("piscine", "Schwämm", "aqua", "Haus")]
+            return (await c.get("/api/events")).json()[0]["walk_km"], [[p["name"] for p in (await c.get("/api/places", params={"q": q})).json()] for q in ("piscine", "Schwämmen", "aqua", "Haus", "Schwimmbäder", "Park")]
     walk, found = run(ask())
-    assert walk == 6.0 and found == [["AquaNat'Our"], ["AquaNat'Our"], ["AquaNat'Our"], []]
+    assert walk == 6.0 and found == [["AquaNat'Our"], ["AquaNat'Our"], ["AquaNat'Our"], [], ["AquaNat'Our"], []]
+
+
+@pytest.mark.parametrize("text, km", [
+    ("Der Hof liegt 15 km nördlich der Stadt. Basteln für Kinder.", None), ("Wanderung 12 km. Parkplatz 2 km entfernt.", 12.0),
+    ("Randonnée de 5 et 8 km", 5.0), ("Gartenmarkt mit 12 km Stau", None)])
+def test_a_distance_is_no_walk(app_module, text, km):
+    assert app_module._shortest_walk({"category": ["Nature"], "title": {}, "description": {"de": text}}) == km
+
+
+def test_no_button_beside_without_registration(app_module, client, run):
+    text = {k: "Ohne Anmeldung, kommt einfach vorbei." for k in ("de", "fr", "en")}
+    run(app_module.db.events.insert_one(make_event(id="w", description=text, sign_up_url="https://x.lu/f")))
+
+    async def both():
+        async with client as c:
+            return [(await c.get(path)).json() for path in ("/api/events", "/api/events/w")]
+    (row_,), page = run(both())
+    assert (row_["sign_up_url"], page["sign_up_url"]) == ("", "")
