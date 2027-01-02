@@ -75,7 +75,8 @@ def test_the_house_and_the_commune_announce_one_evening():
     house = row("a", "Jazzorwhatever!? - Day 1", "p", "Brandbau")
     assert len(without_duplicates([house, row("b", "Jazz or whatever!?", "w", "Brandbau, 2 Gruberbeerig Wiltz")])) == 1
     for other in (row("b", "Jazz or whatever!?", "w", "Centre culturel"), row("b", "Jazz fir Kanner", "w", "Brandbau"),
-                  row("b", "Jazz or whatever!?", "w", "Brandbau", time="20:00"), row("b", "Jazzorwhatever!? - Day 1", "w", "Brandbaustuff")):
+                  row("b", "Jazz or whatever!?", "w", "Brandbau", time="20:00"), row("b", "Jazzorwhatever!? - Day 1", "w", "Brandbaustuff"),
+                  row("b", "Jazzorwhatever!? - Day 2", "w", "Brandbau")):
         assert len(without_duplicates([house, other])) == 2
 
 

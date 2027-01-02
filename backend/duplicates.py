@@ -109,7 +109,10 @@ def _house_and_commune(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     short, long = sorted((_text(row.get("venue")) for row in (a, b)), key=len)
     if len(short) < 6 or _ANY_HALL.search(short) or not f"{long} ".startswith(f"{short} "):
         return False
-    one, two = (_WHICH_DAY.sub("", _text(row.get("title")).replace(" ", "")) for row in (a, b))
+    one, two = (_text(row.get("title")).replace(" ", "") for row in (a, b))
+    if _WHICH_DAY.search(one) and _WHICH_DAY.search(two):
+        return one == two  # "Day 1" and "Day 2" are two.
+    one, two = _WHICH_DAY.sub("", one), _WHICH_DAY.sub("", two)
     return one == two and len(one) >= 8
 
 
