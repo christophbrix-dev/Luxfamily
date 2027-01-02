@@ -11,7 +11,8 @@ import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { detailHref } from "@/src/utils/toPlace";
 import { MONTHS, WEEKDAYS_LONG } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
-import { agenda, monthSpan, tomorrowSpan, weekendSpan, weekSpan } from "@/src/utils/agenda";
+import { agenda, monthSpan, nextWeekendSpan, tomorrowSpan, weekendSpan, weekSpan } from "@/src/utils/agenda";
+import { forReader, kidsAges } from "@/src/utils/homePicks";
 import { useNow } from "@/src/hooks/useNow";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { isOver, todayIso } from "@/src/utils/eventDates";
@@ -22,19 +23,26 @@ export default function Calendar() {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
-  const { lang } = useApp();
-  const [chip, setChip] = useState<"tomorrow" | "weekend" | "7days" | "month0" | "month1" | "month2">("weekend");
+  const { lang, userProfile } = useApp();
+  const [chip, setChip] = useState<"today" | "tomorrow" | "weekend" | "next" | "7days" | "month0" | "month1" | "month2">("weekend");
   const { places, loading, error, refresh } = usePlaces();
+
+  // Darts on television and a ball until three stood between the children's
+  // ideas. On for whoever named a child, and one tap shows everything.
+  const ages = useMemo(() => kidsAges(userProfile.persona, userProfile.childAgeGroups), [userProfile.persona, userProfile.childAgeGroups]);
+  const small = Boolean(ages?.some(([from]) => from < 15));
+  const [kidsOnly, setKidsOnly] = useState(true);
 
   const now = useNow();
   const today = todayIso(now);
   const months = [0, 1, 2].map((ahead) => ({ id: `month${ahead}` as "month0", ...monthSpan(today, ahead) }));
-  const span = chip === "tomorrow" ? tomorrowSpan(today) : chip === "weekend" ? weekendSpan(today) : chip === "7days" ? weekSpan(today)
+  const span = chip === "today" ? { from: today, to: today } : chip === "next" ? nextWeekendSpan(today) : chip === "tomorrow" ? tomorrowSpan(today) : chip === "weekend" ? weekendSpan(today) : chip === "7days" ? weekSpan(today)
     : months[Number(chip.slice(-1))];
   const { from, to } = span;
   const { days, running } = useMemo(() => agenda(
-    (places ?? []).filter((p) => !p.startDate || !isOver({ start_date: p.startDate, end_date: p.endDate, time: p.time }, now)),
-    { from, to }, today), [places, from, to, today, now]);
+    (places ?? []).filter((p) => !p.startDate || !isOver({ start_date: p.startDate, end_date: p.endDate, time: p.time }, now))
+      .filter((p) => !small || !kidsOnly || forReader(p, ages)),
+    { from, to }, today), [places, from, to, today, now, small, kidsOnly, ages]);
 
   // Names of our own: the browser's German stood in for Lëtzebuergesch here,
   // and "SAMSTAG, 2. JANUAR" is not what this app speaks.
@@ -64,6 +72,20 @@ export default function Calendar() {
           contentContainerStyle={styles.chipRow}
           style={styles.chipRowOuter}
         >
+          {small ? (
+            <Chip
+              label={`${kidsOnly ? "✓ " : ""}${optionLabel("Kids", lang)}`}
+              active={kidsOnly}
+              onPress={() => setKidsOnly((on) => !on)}
+              testID="cal-chip-kids"
+            />
+          ) : null}
+          <Chip
+            label={optionLabel("Today", lang)}
+            active={chip === "today"}
+            onPress={() => setChip("today")}
+            testID="cal-chip-today"
+          />
           <Chip
             label={optionLabel("Tomorrow", lang)}
             active={chip === "tomorrow"}
@@ -75,6 +97,12 @@ export default function Calendar() {
             active={chip === "weekend"}
             onPress={() => setChip("weekend")}
             testID="cal-chip-weekend"
+          />
+          <Chip
+            label={optionLabel("Next weekend", lang)}
+            active={chip === "next"}
+            onPress={() => setChip("next")}
+            testID="cal-chip-next"
           />
           <Chip
             label={t("next7Days", lang)}
@@ -99,7 +127,10 @@ export default function Calendar() {
           <LoadFailed onRetry={refresh} />
         ) : groups.length === 0 ? (
           <View style={styles.groupList}>
-            <Text style={styles.groupLabel}>{t("nothingInSpan", lang)}</Text>
+            <Text style={styles.groupLabel}>{t(small && kidsOnly ? "childrenOnlyOff" : "nothingInSpan", lang)}</Text>
+            {small && kidsOnly ? (
+              <Chip label={t("showEverything", lang)} active={false} onPress={() => setKidsOnly(false)} testID="cal-show-all" />
+            ) : null}
           </View>
         ) : (
           <View style={styles.groupList}>

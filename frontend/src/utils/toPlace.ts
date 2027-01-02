@@ -83,6 +83,8 @@ export function toPlace(ev: ApiEventSummary): Place {
     category: ev.category,
     image: ev.image,
     time: ev.time,
+    priceFree: ev.price_free,
+    priceSource: ev.price_source,
     priceAdult: ev.price_adult,
     priceChild: ev.price_child,
     lat: ev.lat,

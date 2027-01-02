@@ -10,7 +10,7 @@
 import type { ApiEventSummary } from "@/src/utils/api";
 import type { UserProfile } from "@/src/contexts/AppContext";
 import { cantonAffinity } from "@/src/utils/cantons";
-import { forReader, kidsAges } from "@/src/utils/homePicks";
+import { ageSpan, asPickable, forReader, kidsAges } from "@/src/utils/homePicks";
 
 // -----------------------------------------------------------------------------
 // Interest tag → matching event categories (DB-side values)
@@ -65,9 +65,7 @@ export function eventMatchScore(event: ApiEventSummary, profile: UserProfile): n
   // An age nobody stated is stored as 0-99 and used to fit every child.
   if (profile.persona === "family" && event.age_source === "event") {
     for (const g of profile.childAgeGroups) {
-      const [minStr, maxStr] = g.replace("+", "").split("-");
-      const min = parseInt(minStr, 10) || 0;
-      const max = parseInt(maxStr, 10) || 18;
+      const [min, max] = ageSpan(g);
       if (event.age_max >= min && event.age_min <= max) score += 0.5;
     }
   }
@@ -105,7 +103,7 @@ export function eventMatchScore(event: ApiEventSummary, profile: UserProfile): n
 }
 
 // Numeric limits per BUDGET_OPTIONS id — mirrors the data table.
-const BUDGET_LIMITS: Record<string, number | null | undefined> = {
+export const BUDGET_LIMITS: Record<string, number | null | undefined> = {
   free: 0,
   cheap: 15,
   medium: 30,
@@ -157,10 +155,7 @@ export function rankForProfile(
 
   // Whether it matches is decided before what speaks against it.
   const ages = kidsAges(profile.persona, profile.childAgeGroups);
-  const suitable = (ev: ApiEventSummary) => forReader({
-    title: ev.title, short: ev.short, category: ev.category, time: ev.time,
-    ageStated: ev.age_source === "event", ageMin: ev.age_min, ageMax: ev.age_max,
-  }, ages);
+  const suitable = (ev: ApiEventSummary) => forReader(asPickable(ev), ages);
   const withHits: { ev: ApiEventSummary; score: number }[] = events
     .filter(suitable)
     .map((ev) => ({ ev, score: eventMatchScore(ev, profile) }))

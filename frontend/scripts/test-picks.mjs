@@ -43,7 +43,7 @@ none("a meeting or a tour says that it has its days", PICKS.filter((p) => ["pare
 check("PLOMM needs a booking, and the screen says both", [PICKS.find((p) => p.id === "plomm").bookAhead,
   /pick\.bookAhead \?/.test(readFileSync("app/picks/[list].tsx", "utf8")), /pick\.setDates \?/.test(readFileSync("app/picks/[list].tsx", "utf8"))], [true, true, true]);
 check("the start page knows who has a baby",
-  /childAgeGroups\.includes\("0-3"\)[\s\S]*listOrder\(code \?\? null, baby\)/.test(readFileSync("src/components/PickTiles.tsx", "utf8")), true);
+  /childAgeGroups\.some\(\(age\) => ageSpan\(age\)\[0\] < 2\)[\s\S]*listOrder\(code \?\? null, baby\)/.test(readFileSync("src/components/PickTiles.tsx", "utf8")), true);
 check("no baby word is unused", Object.keys(BABY).filter((w) => !PICKS.some((p) => p.baby?.says.includes(w))), []);
 none("hours only where they were compared: MIGO, All In and PiKo had others on their own page",
   PICKS.filter((p) => p.osm && ["migo", "all-in", "piko"].includes(p.id)));

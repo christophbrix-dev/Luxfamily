@@ -68,7 +68,7 @@ export function dateWindow(
     return { dateFrom: iso(next), dateTo: iso(next) };
   }
 
-  if (option === "This weekend") {
+  if (option === "This weekend" || option === "Next weekend") {
     const day = start.getDay();              // 0 Sunday … 6 Saturday
     const saturday = new Date(start);
     if (day === 0) {
@@ -76,6 +76,7 @@ export function dateWindow(
     } else {
       saturday.setDate(start.getDate() + ((6 - day + 7) % 7));
     }
+    if (option === "Next weekend") saturday.setDate(saturday.getDate() + 7);
     const sunday = new Date(saturday);
     sunday.setDate(saturday.getDate() + 1);
     // Never offer a Saturday that has already passed.

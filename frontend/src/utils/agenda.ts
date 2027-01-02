@@ -17,12 +17,23 @@ const plusDays = (iso: string, days: number) => {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 };
 
+/** Up to this many days an event is listed under each of them. */
+const MANY_DAYS = 3;
+
 /** Saturday and Sunday ahead; on a Sunday, that day alone. */
 export function weekendSpan(today: string): Span {
   const [y, m, d] = parts(today);
   const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   if (day === 0) return { from: today, to: today };
   const saturday = plusDays(today, 6 - day);
+  return { from: saturday, to: plusDays(saturday, 1) };
+}
+
+/** Saturday and Sunday of the week after that. */
+export function nextWeekendSpan(today: string): Span {
+  const { from } = weekendSpan(today);
+  const [y, m, d] = parts(from);
+  const saturday = plusDays(from, new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0 ? 6 : 7);
   return { from: saturday, to: plusDays(saturday, 1) };
 }
 
@@ -52,6 +63,13 @@ function byTime(a: Dated, b: Dated): number {
   return Number(x[1]) * 60 + Number(x[2]) - Number(y[1]) * 60 - Number(y[2]);
 }
 
+/** "21:00 - 03:00" from the 31st to the 1st is one night, and not a second day. */
+function lastDate(p: Dated): string | null | undefined {
+  const hours = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/.exec((p.time ?? "").trim());
+  const night = hours && Number(hours[3]) * 60 + Number(hours[4]) <= Number(hours[1]) * 60 + Number(hours[2]);
+  return night && p.startDate && p.endDate === plusDays(p.startDate, 1) ? p.startDate : p.endDate;
+}
+
 /**
  * What begins inside the span, by day, and apart from it what is on already.
  * Only with a stated end: without one nobody knows. An exhibition that opens in
@@ -61,14 +79,25 @@ function byTime(a: Dated, b: Dated): number {
 export function agenda<T extends Dated>(all: readonly T[], span: Span, today: string): { days: [string, T[]][]; running: T[] } {
   const days = new Map<string, T[]>();
   const running: T[] = [];
-  for (const p of all) {
-    if (!p.startDate) continue;
+  for (const entry of all) {
+    if (!entry.startDate) continue;
+    const p = { ...entry, startDate: entry.startDate, endDate: lastDate(entry) };
     if (p.startDate < span.from) {
       if (!p.endDate || p.endDate < span.from) continue;
-      if (p.startDate <= today) running.push(p);
-      else days.set(span.from, [...(days.get(span.from) ?? []), p]);
+      if (p.startDate <= today && p.endDate > plusDays(p.startDate, MANY_DAYS - 1)) running.push(entry);
+      else {
+        const short = p.endDate <= plusDays(p.startDate, MANY_DAYS - 1);
+        for (let day = span.from; day <= (short && p.endDate < span.to ? p.endDate : short ? span.to : span.from); day = plusDays(day, 1)) {
+          days.set(day, [...(days.get(day) ?? []), entry]);
+        }
+      }
     } else if (p.startDate <= span.to) {
-      days.set(p.startDate, [...(days.get(p.startDate) ?? []), p]);
+      // A tournament on Saturday and Sunday is on both. What runs for weeks
+      // stands under its first day only, or it would fill every day.
+      const last = p.endDate && p.endDate <= plusDays(p.startDate, MANY_DAYS - 1) ? p.endDate : p.startDate;
+      for (let day = p.startDate; day <= last && day <= span.to; day = plusDays(day, 1)) {
+        days.set(day, [...(days.get(day) ?? []), entry]);
+      }
     }
   }
   return {

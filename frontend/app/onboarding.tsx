@@ -16,7 +16,6 @@ import { useApp, type UserProfile } from "@/src/contexts/AppContext";
 import {
   BUDGET_OPTIONS,
   CANTON_OPTIONS,
-  CHILD_AGE_GROUPS,
   INTEREST_TAGS,
   ONBOARDING_COPY,
   interestsFor,
@@ -27,6 +26,8 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { pickLang } from "@/src/i18n/pickLang";
 import { t } from "@/src/i18n/strings";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { agesInWords, ageText } from "@/src/i18n/childAge";
+import { CHILD_AGES, isSingleAge } from "@/src/utils/homePicks";
 import { AccentPicker } from "@/src/components/AccentPicker";
 import { onAccent, type Palette, shadowFor } from "@/src/theme";
 
@@ -205,17 +206,8 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <View />
         )}
 
-        {editing && step !== "done" ? (
-          <TouchableOpacity
-            onPress={finish}
-            disabled={!canSave}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canSave }}
-            testID="onb-save"
-          >
-            <Text style={[styles.saveTxt, !canSave && { color: palette.textMuted }]}>{t("save", lang)}</Text>
-          </TouchableOpacity>
+        {editing ? (
+          <View style={{ width: 22 }} />
         ) : step !== "done" ? (
           <TouchableOpacity onPress={() => setAskingToSkip(true)} hitSlop={12} testID="onb-skip">
             <Text style={styles.skipTxt}>{pickLang(ONBOARDING_COPY.skip, lang)}</Text>
@@ -285,19 +277,23 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <View>
             <Text style={styles.h1}>{pickLang(ONBOARDING_COPY.ageTitle, lang)}</Text>
             <Text style={styles.subtitle}>{pickLang(ONBOARDING_COPY.ageSub, lang)}</Text>
+            {childAges.length && !childAges.every(isSingleAge) ? (
+              <Text style={styles.subtitle} testID="onb-age-before">{t("ageSoFar", lang).replace("{ages}", agesInWords(childAges, lang))}</Text>
+            ) : null}
             <View style={styles.chipsWrap}>
-              {CHILD_AGE_GROUPS.map((a) => {
-                const active = childAges.includes(a.id);
+              {CHILD_AGES.map((age) => {
+                const active = childAges.includes(age);
                 return (
                   <TouchableOpacity
-                    key={a.id}
-                    style={[styles.chip, active && styles.chipActive]}
-                    onPress={() => setChildAges((prev) => toggle(prev, a.id))}
-                    testID={`onb-age-${a.id}`}
+                    key={age}
+                    style={[styles.chip, styles.ageChip, active && styles.chipActive]}
+                    // The groups of an older answer go with the first child named.
+                    onPress={() => setChildAges((prev) => toggle(prev.filter(isSingleAge), age))}
+                    accessibilityRole="checkbox"
+                    aria-checked={active}
+                    testID={`onb-age-${age}`}
                   >
-                    <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>
-                      {pickLang(a.labels, lang)}
-                    </Text>
+                    <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{ageText(age)}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -433,7 +429,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
               {selectedPersona?.askChildAges && childAges.length > 0 && (
                 <SummaryRow
                   icon="happy-outline"
-                  label={childAges.join(" · ")}
+                  label={agesInWords(childAges, lang)}
                 />
               )}
               <SummaryRow
@@ -468,18 +464,23 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
       {/* Bottom CTA */}
       <View style={styles.footer}>
         <TouchableOpacity
-          disabled={!canProceed}
-          onPress={step === "done" ? finish : goNext}
-          style={[styles.cta, !canProceed && styles.ctaDisabled]}
-          testID="onb-cta"
+          disabled={editing ? !canSave : !canProceed}
+          onPress={editing || step === "done" ? finish : goNext}
+          style={[styles.cta, (editing ? !canSave : !canProceed) && styles.ctaDisabled]}
+          accessibilityRole="button"
+          testID={editing ? "onb-save" : "onb-cta"}
         >
           <Text style={styles.ctaTxt}>
-            {step === "done"
-              ? pickLang(ONBOARDING_COPY.finish, lang)
-              : pickLang(ONBOARDING_COPY.next, lang)}
+            {editing ? t("save", lang) : pickLang(step === "done" ? ONBOARDING_COPY.finish : ONBOARDING_COPY.next, lang)}
           </Text>
-          <Ionicons name="arrow-forward" size={18} color="#fff" />
+          {editing ? null : <Ionicons name="arrow-forward" size={18} color="#fff" />}
         </TouchableOpacity>
+        {/* One wrong age was changed through five more questions: the big button led on. */}
+        {editing && step !== "done" && step !== "colour" ? (
+          <TouchableOpacity onPress={goNext} disabled={!canProceed} style={styles.onward} accessibilityRole="button" testID="onb-onward">
+            <Text style={styles.onwardTxt}>{t("otherQuestions", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <ConfirmDialog
@@ -514,6 +515,9 @@ function SummaryRow({ icon, label }: { icon: string; label: string }) {
 }
 
 const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode: "light" | "dark") => StyleSheet.create({
+  ageChip: { minWidth: 52, minHeight: 48, justifyContent: "center" },
+  onward: { minHeight: 44, marginTop: 8, alignItems: "center", justifyContent: "center" },
+  onwardTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   safe: { flex: 1, backgroundColor: palette.background },
   topBar: {
     flexDirection: "row",
@@ -523,7 +527,6 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     paddingVertical: 8,
     minHeight: 44,
   },
-  saveTxt: { fontSize: 15, fontWeight: "700", color: palette.primaryDark },
   skipTxt: { fontSize: 14, fontWeight: "600", color: palette.textSecondary },
   dots: { flexDirection: "row", gap: 6 },
   dot: {

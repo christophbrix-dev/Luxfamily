@@ -26,7 +26,7 @@ from importers import is_bare_holiday
 from event_times import one_time
 from osm_taxonomy import HOURS_FROM_THEIR_OWN_PAGE
 from price_hints import is_course_price
-from town_names import canton_of
+from town_names import canton_of, is_house
 
 PLAN = Path(__file__).with_name("fix_wrong_entries.plan.json")
 PLAN_MAX_AGE_SECONDS = 24 * 3600
@@ -57,7 +57,9 @@ def event_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if known:
         return known
     new: Dict[str, Any] = {}
-    canton = canton_of(doc.get("town"), doc.get("canton"))
+    if doc.get("source_name") == "Ville de Luxembourg — Agenda" and is_house(doc.get("town")):
+        new.update(town="Luxembourg", venue=doc.get("venue") or doc["town"])
+    canton = canton_of(new.get("town") or doc.get("town"), doc.get("canton"))
     if canton and canton != doc.get("canton"):
         new["canton"] = canton
     if doc.get("time") and one_time(doc["time"]) != doc["time"]:

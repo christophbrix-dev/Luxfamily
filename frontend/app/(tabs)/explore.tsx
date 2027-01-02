@@ -24,6 +24,7 @@ import LeafletMap, {
 } from "@/src/components/LeafletMap";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
+import { ageSpan, asPickable, notWithSmall } from "@/src/utils/homePicks";
 import { ageKnown, asked, found, placeGroupFor, soldOut, suitsAges } from "@/src/utils/eventLists";
 import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
@@ -151,6 +152,7 @@ export default function Explore() {
       // everything in the canton that was not beside it. And not when counting
       // the cantons, because choosing one leaves the view.
       if (by.canton && !narrowed && followsView(view) && !withinView(view, e.lat, e.lng)) return false;
+      if (filters.age.length && notWithSmall(asPickable(e), Math.max(...filters.age.map((g) => ageSpan(g)[1])))) return false;
       return suitsAges(e, filters.age) && found(e, query,
         [...e.category.map((c) => optionLabel(c, lang)), ...asked(otherNames(e.town), query), ...asked(otherNames(e.canton), query)]);
     });

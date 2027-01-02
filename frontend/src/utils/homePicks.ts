@@ -22,6 +22,7 @@ export type Pickable = {
   ageStated?: boolean;
   ageMin: number;
   ageMax: number;
+  priceAdult?: number | null;
 };
 
 /**
@@ -38,15 +39,27 @@ const EVENING = /^(19|2\d):/;
 
 const TEEN = 15;
 
-/** The answers from the onboarding: "0-3", "4-8", "9-14", "15+". */
+/**
+ * One answer as [from, to]: "3" is a child of three. Until January 2027 the app
+ * asked for groups, "0-3" or "15+", and a family with children of three and six
+ * was offered a circle for babies and a workshop from seven on. Phones that
+ * answered then keep their groups until somebody changes them.
+ */
+export function ageSpan(answer: string): [number, number] {
+  const [from, to] = answer.split("-");
+  return [parseInt(from, 10), to ? parseInt(to, 10) : answer.endsWith("+") ? 18 : parseInt(from, 10)];
+}
+
+/** What is asked now: the years from a baby to seventeen. */
+export const CHILD_AGES: readonly string[] = Array.from({ length: 18 }, (_, year) => String(year));
+export const isSingleAge = (answer: string): boolean => /^\d+$/.test(answer);
+
+/** The answers from the onboarding, as spans. */
 export function kidsAges(persona: string | null, groups: readonly string[]): KidsAges {
   if (!persona || persona === "skipped") return null;
   if (persona === "couple" || persona === "young_adult") return [];
   if (persona !== "family") return null;
-  const ages = groups.map((g): [number, number] => {
-    const [from, to] = g.split("-");
-    return [parseInt(from, 10), to ? parseInt(to, 10) : 18];
-  }).filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to));
+  const ages = groups.map(ageSpan).filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to));
   return ages.length ? ages.sort((a, b) => a[0] - b[0]) : null;
 }
 
@@ -64,15 +77,15 @@ export function agesText(ages: readonly (readonly [number, number])[]): string {
     if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
     else spans.push([from, to]);
   }
-  return spans.map(([from, to]) => (to >= 18 && from > 0 ? `${from}+` : `${from}-${to}`)).join(", ");
+  return spans.map(([from, to]) => (to >= 18 && from > 0 ? `${from}+` : from === to ? `${from}` : `${from}-${to}`)).join(", ");
 }
 
 function suits(p: Pickable, ages: KidsAges): boolean {
   return !ages?.length || ages.some(([from, to]) => p.ageMin <= to && p.ageMax >= from);
 }
 
-export type HomeChip = "All" | "Today" | "Tomorrow" | "This weekend" | "Kids" | "Nature" | "Workshops";
-export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "This weekend", "Kids", "Nature", "Workshops"];
+export type HomeChip = "All" | "Today" | "Tomorrow" | "This weekend" | "Next weekend" | "Kids" | "Nature" | "Workshops";
+export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "This weekend", "Next weekend", "Kids", "Nature", "Workshops"];
 
 const NEVER_KIDS = /d[iî]ner[- ]?spectacle|championnat|championship|meisterschaft/i;
 const KIDS =
@@ -113,6 +126,13 @@ export function weekend(today: string): [string, string] {
   return [saturday, plus(saturday, 1)];
 }
 
+/** The one after that: on a Saturday in a week, on a Sunday in six days. */
+export function nextWeekend(today: string): [string, string] {
+  const [first] = weekend(today);
+  const saturday = plus(first, new Date(at(first)).getUTCDay() === 0 ? 6 : 7);
+  return [saturday, plus(saturday, 1)];
+}
+
 function within(p: Pickable, from: string, to: string): boolean {
   if (!p.startDate) return false;
   return from <= to && p.startDate <= to && (p.endDate || p.startDate) >= from;
@@ -128,6 +148,24 @@ const words = (p: Pickable) => `${p.title.de} ${p.title.fr} ${p.short.de}`.norma
 
 /** "Gletzbal", but not "Kannerfuesbal", nor mulled wine beside a craft table. */
 const forGrownUps = (p: Pickable) => GROWN_UP.test(words(p)) && !isForKids(p);
+
+/**
+ * Not for a filter "for children up to eight": a ball until three in the morning
+ * stated no age, and so it stood at the top. What states one is left to that.
+ */
+export function notWithSmall(p: Pickable, oldest: number): boolean {
+  return oldest < TEEN && !p.ageStated && (forGrownUps(p) || (oldest < 9 && EVENING.test(p.time ?? "") && !isForKids(p)));
+}
+
+type ApiRow = {
+  title: Pickable["title"]; short: Pickable["short"]; category: string[]; time?: string;
+  age_min: number; age_max: number; age_source?: string;
+};
+/** An event as the server sends it, for the questions asked here. */
+export const asPickable = (e: ApiRow): Pickable => ({
+  title: e.title, short: e.short, category: e.category, time: e.time,
+  ageStated: e.age_source === "event", ageMin: e.age_min, ageMax: e.age_max,
+});
 
 /** Somebody to take along who is not a teenager yet. */
 const withChildren = (ages: KidsAges): boolean => Boolean(ages?.some(([from]) => from < TEEN));
@@ -160,14 +198,17 @@ function tooLate(p: Pickable, ages: KidsAges): boolean {
 }
 
 function score(
-  p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges, nearness: Nearness,
+  p: Pickable, today: string, photo: (url?: string) => boolean, ages: KidsAges, nearness: Nearness, most: number | null,
 ): number {
   const days = Math.max(0, (at(p.startDate as string) - at(today)) / DAY);
   // An exhibition open until January can wait; tonight's nativity play cannot.
   const running = (p.startDate as string) < today ? 1.5 : 0;
   const wrongCrowd = ages?.length !== 0 && forGrownUps(p);
   return kidsBonus(p, ages) + (photo(p.image) ? 3 : 0) + (p.short.de ? 1 : 0) + (p.time ? 1 : 0)
-    - (wrongCrowd ? 4 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
+    // A title alone, without hour or word, is nobody's plan for the afternoon.
+    - (p.time || p.short.de || p.short.fr ? 0 : 3) - (wrongCrowd ? 4 : 0)
+    // Dearer than they said they like to pay. An unknown price is neither.
+    - (most !== null && (p.priceAdult ?? 0) > most ? 1.5 : 0) - (tooLate(p, ages) ? 10 : 0) + 2 * nearness(p.canton ?? "") - days * 0.6 - running;
 }
 
 /** Nine before nineteen, and what states no time after those that do. */
@@ -177,13 +218,14 @@ const clock = (p: Pickable) => (/^\d{1,2}:\d{2}/.exec(p.time ?? "")?.[0] ?? "99:
 export function homePicks<T extends Pickable>(
   all: readonly T[], chip: HomeChip, today: string, photo: (url?: string) => boolean, count = 4,
   ages: KidsAges = null, nearness: Nearness = () => 0,
-  late: (p: T) => boolean = () => false,
+  late: (p: T) => boolean = () => false, most: number | null = null,
 ): T[] {
   const [saturday, sunday] = weekend(today);
   const span: [string, string] =
     chip === "Today" ? [today, today]
     : chip === "Tomorrow" ? [plus(today, 1), plus(today, 1)]
     : chip === "This weekend" ? [saturday, sunday]
+    : chip === "Next weekend" ? nextWeekend(today)
     : chip === "All" ? [today, plus(today, 7)]
     : [today, plus(today, 45)];
 
@@ -209,7 +251,7 @@ export function homePicks<T extends Pickable>(
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages))
     .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
-    .map((p) => ({ p, s: score(p, today, photo, ages, nearness) }))
+    .map((p) => ({ p, s: score(p, today, photo, ages, nearness, most) }))
     .sort((a, b) => b.s - a.s)
     .filter(({ p }) => isNew(p))
     .slice(0, count)

@@ -2,7 +2,7 @@
 //
 //   node --experimental-strip-types scripts/test-agenda.mjs
 
-import { agenda, monthSpan, tomorrowSpan, weekendSpan, weekSpan } from "../src/utils/agenda.ts";
+import { agenda, monthSpan, nextWeekendSpan, tomorrowSpan, weekendSpan, weekSpan } from "../src/utils/agenda.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -38,6 +38,15 @@ const ahead = agenda([e("market", "2026-12-31", { endDate: "2027-01-03" }), e("e
   weekendSpan("2026-12-30"), "2026-12-30");
 check("a market that opens tomorrow is not still on", [ahead.running, ahead.days.map(([d, i]) => [d, i.map((p) => p.name)])],
   [[], [["2027-01-02", ["market"]]]]);
+
+const cup = { title: "cup", startDate: "2027-01-09", endDate: "2027-01-10", time: "11:00" };
+const names = (r) => [r.days.map(([day, items]) => [day, items.map((p) => p.title)]), r.running.map((p) => p.title)];
+check("two days, on both of them", names(agenda([cup], nextWeekendSpan("2027-01-02"), "2027-01-02")), [[["2027-01-09", ["cup"]], ["2027-01-10", ["cup"]]], []]);
+check("on its second day it is today's", names(agenda([cup], weekendSpan("2027-01-10"), "2027-01-10")), [[["2027-01-10", ["cup"]]], []]);
+const party = { title: "party", startDate: "2026-12-31", endDate: "2027-01-01", time: "21:00 - 03:00" };
+check("a night is one evening", [names(agenda([party], weekSpan("2026-12-31"), "2026-12-31")), names(agenda([party], { from: "2027-01-01", to: "2027-01-01" }, "2027-01-01"))], [[[["2026-12-31", ["party"]]], []], [[], []]]);
+check("a month of exhibition once", names(agenda([{ title: "expo", startDate: "2027-01-05", endDate: "2027-02-05" }], weekSpan("2027-01-05"), "2027-01-05")), [[["2027-01-05", ["expo"]]], []]);
+check("next weekend", ["2027-01-02", "2027-01-03", "2027-01-06"].map((d) => nextWeekendSpan(d).from), ["2027-01-09", "2027-01-09", "2027-01-16"]);
 
 if (failures) process.exit(1);
 console.log("  test-agenda: all checks passed");

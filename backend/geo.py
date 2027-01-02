@@ -34,6 +34,17 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 # that is the whole collection plus a sort over it.
 MAX_RADIUS_KM = 100.0
 
+# The country and a few hundred metres, for border villages.
+LU_BOUNDS = (49.44, 50.19, 5.73, 6.54)   # south, north, west, east
+
+
+def in_luxembourg(lat: Any, lng: Any) -> bool:
+    """Whether a point somebody else set can be right for an event of ours. A
+    calendar put a children's reading in the rue Ginster into Lorraine."""
+    south, north, west, east = LU_BOUNDS
+    return isinstance(lat, (int, float)) and isinstance(lng, (int, float)) and south <= lat <= north and west <= lng <= east
+
+
 _EARTH_RADIUS_KM = 6371.0
 # One degree of latitude, anywhere. Longitude shrinks towards the poles and is
 # computed per call — at Luxembourg's 49.6° a degree of longitude is 72 km, not

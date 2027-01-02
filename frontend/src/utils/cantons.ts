@@ -15,7 +15,7 @@ const CENTRES: Record<string, Point> = {
   Clervaux: { lat: 50.0546, lng: 6.0289 },
   Wiltz: { lat: 49.9663, lng: 5.9333 },
   Vianden: { lat: 49.9333, lng: 6.2036 },
-  Echternach: { lat: 49.7217, lng: 6.4225 },
+  Echternach: { lat: 49.8119, lng: 6.4217 },
   Grevenmacher: { lat: 49.6800, lng: 6.4400 },
   Remich: { lat: 49.5453, lng: 6.3667 },
   Mersch: { lat: 49.7500, lng: 6.1067 },

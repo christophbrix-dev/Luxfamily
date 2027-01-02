@@ -268,7 +268,7 @@ export default function EventDetail() {
               <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
             ) : null}
             <Text style={styles.locTxt}>
-              {ev.town}, {ev.canton} · {t("countryName", lang)}
+              {ev.town}{ev.canton !== ev.town ? `, ${ev.canton}` : ""} · {t("countryName", lang)}
             </Text>
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
               <MapPreview lat={ev.lat} lng={ev.lng} height={170} approximate={!exact} />

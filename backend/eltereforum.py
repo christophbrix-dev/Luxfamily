@@ -18,6 +18,8 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
+from geo import in_luxembourg
+
 logger = logging.getLogger("lux-backend.importers")
 
 PAGE = "https://eltereforum.lu/de/notre-agenda"
@@ -142,6 +144,8 @@ def meetings(activity: Dict[str, Any]) -> List[Meeting]:
         own = when.get("location")
         place = own if isinstance(own, dict) else activity.get("location") or {}
         coords = place.get("coords") or {}
+        if not in_luxembourg(coords.get("lat"), coords.get("lng")):
+            coords = {}
         out.append(Meeting(
             id=when["id"], url=date_url(when["id"]),
             title=_title(activity, bool(when.get("isFull"))), text=_text(activity) + (f"\nTreffpunkt: {_plain(own)}" if isinstance(own, str) and own.strip() not in ("", (place.get("name") or "").strip()) else ""),

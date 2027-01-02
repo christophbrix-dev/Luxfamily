@@ -16,6 +16,8 @@ import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { isOver, todayIso, tooLateToday } from "@/src/utils/eventDates";
 import { useNow } from "@/src/hooks/useNow";
 import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom } from "@/src/utils/homePicks";
+import { agesInWords, asked } from "@/src/i18n/childAge";
+import { BUDGET_LIMITS } from "@/src/utils/personalization";
 import { cantonAffinity } from "@/src/utils/cantons";
 import { soldOut } from "@/src/utils/eventLists";
 import { hasOwnPhoto } from "@/src/utils/photo";
@@ -65,12 +67,14 @@ export default function Home() {
   const now = useNow();
   const featured = useMemo(
     () => homePicks((places ?? []).filter((p) => !soldOut(p.title)), chip, todayIso(now), hasOwnPhoto, 4, ages,
-      (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(dated(p), now)),
-    [chip, places, ages, userProfile.preferredCantons, now],
+      (canton) => cantonAffinity(canton, userProfile.preferredCantons), (p) => tooLateToday(dated(p), now),
+      BUDGET_LIMITS[userProfile.budget] ?? null),
+    [chip, places, ages, userProfile.preferredCantons, userProfile.budget, now],
   );
   // What the suggestions go by, in words: whoever sees it can correct it.
   const audience = !ages ? null
-    : ages.length ? kidsLine(ages, lang)
+    : ages.length ? (asked(userProfile.childAgeGroups)
+      ? t("forKidsYears", lang).replace("{ages}", agesInWords(userProfile.childAgeGroups, lang)) : kidsLine(ages, lang))
     : pickLang(PERSONAS.find((p) => p.id === userProfile.persona)?.labels, lang);
 
   /**

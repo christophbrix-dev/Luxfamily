@@ -14,6 +14,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Lang } from "@/src/data/places";
+import { priceOnCard } from "@/src/i18n/priceText";
+import { cardPrice } from "@/src/utils/eventFacts";
+import { ageLabel } from "@/src/utils/toPlace";
 import { foldSeries, soldOut } from "@/src/utils/eventLists";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
@@ -369,6 +372,8 @@ function EventRow({
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const venue = isVenue(event);
+  const price = priceOnCard(cardPrice(event.price_free, event.price_adult, event.price_child, event.price_source), lang);
+  const ageStated = ageLabel(event.age_min, event.age_max, event.age_source === "event");
   const today = todayIso();
   // The box answers "when can I go", so a running event shows today rather
   // than the day it began — "31 AUG" on something open this afternoon reads
@@ -426,7 +431,7 @@ function EventRow({
           <View style={styles.metaRow}>
             <Ionicons name="location-outline" size={11} color={palette.textSecondary} />
             <Text style={styles.metaTxt} numberOfLines={1}>
-              {event.town} · {event.canton}
+              {event.town}{event.canton !== event.town ? ` · ${event.canton}` : ""}
             </Text>
           </View>
           <View style={styles.metaRow}>
@@ -435,6 +440,12 @@ function EventRow({
               {venue ? t("alwaysOpen", lang) : (event.time || t("timeNotStated", lang))}
             </Text>
           </View>
+          {price || ageStated ? (
+            <View style={styles.metaRow} testID={`event-facts-${event.id}`}>
+              <Ionicons name={ageStated ? "people-outline" : "pricetag-outline"} size={11} color={palette.textSecondary} />
+              <Text style={styles.metaTxt} numberOfLines={1}>{[ageStated, price].filter(Boolean).join(" · ")}</Text>
+            </View>
+          ) : null}
           {/* Only for an entry that began before today — see dateNote.
               "Runs until" is in the accent because it is good news and we know
               it: the entry states an end and it has not passed. "Started" stays

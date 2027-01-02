@@ -65,6 +65,9 @@ def _in_another_language(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     return bool(site_a) and site_a == site_b and bool(lang_a and lang_b) and lang_a != lang_b
 
 
+_SOLD_PATH = re.compile(r"-(?:ausgebucht|ausverkauft|complet|sold-?out|fully-booked)(?=\?|$)", re.IGNORECASE)
+
+
 def _one_place(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     if a.get("town") and a.get("town") == b.get("town"):
         return True
@@ -87,6 +90,9 @@ def _same_event(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
     if page_a[0] and page_a[:2] == page_b[:2]:
         # The same page twice — unless it is a listing whose events share it.
         return _text(a.get("title")) == _text(b.get("title"))
+    # ".../wintervoegel" and ".../wintervoegel-ausgebucht": the page moved when the last seat went.
+    if page_a[0] and page_a[0] == page_b[0] and page_a[1] != page_b[1] and _SOLD_PATH.sub("", page_a[1]) == _SOLD_PATH.sub("", page_b[1]):
+        return True
     if not _same_origin(a, b) or a.get("town") != b.get("town"):
         return False
     if _text(a.get("title")) != _text(b.get("title")):
@@ -145,7 +151,7 @@ def _translations(rows: List[Dict[str, Any]]) -> List[List[Dict[str, Any]]]:
 
 def _quality(row: Dict[str, Any]) -> Tuple[Any, ...]:
     """Smaller is better. Ends in the id, so the choice never flickers."""
-    return (bool(row.get("page_gone_since")), _PREFERRED[_page(row)[2]], not row.get("image"), not row.get("time"),
+    return (bool(row.get("page_gone_since")), not _SOLD_PATH.search(_page(row)[1]), _PREFERRED[_page(row)[2]], not row.get("image"), not row.get("time"),
             -len(_text(row.get("description"))), str(row.get("id")))
 
 

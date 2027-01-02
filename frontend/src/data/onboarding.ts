@@ -233,36 +233,6 @@ export const INTEREST_TAGS: InterestTag[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Child age groups
-// ---------------------------------------------------------------------------
-
-export type ChildAgeGroup = {
-  id: string;
-  labels: LocalizedString;
-  min: number;
-  max: number;
-};
-
-export const CHILD_AGE_GROUPS: ChildAgeGroup[] = [
-  { id: "0-3",  min: 0, max: 3,  labels: { en: "0-3 (baby & toddler)",   de: "0-3 (Baby & Kleinkind)",     fr: "0-3 (tout-petits)",
-      lb: "0-3 (Bëbee & kleng Kanner)",
-      pt: "0-3 (bebés e primeiros anos)",
-    } },
-  { id: "4-8",  min: 4, max: 8,  labels: { en: "4-8 (preschool/school)", de: "4-8 (Kita/Grundschule)",     fr: "4-8 (école)",
-      lb: "4-8 (Spillschoul & Grondschoul)",
-      pt: "4-8 (pré-escolar/escola)",
-    } },
-  { id: "9-14", min: 9, max: 14, labels: { en: "9-14 (tweens)",          de: "9-14 (Teens)",               fr: "9-14 (préados)",
-      lb: "9-14 (grouss Kanner)",
-      pt: "9-14 (pré-adolescentes)",
-    } },
-  { id: "15+",  min: 15, max: 18,labels: { en: "15+ (teenagers)",        de: "15+ (Jugendliche)",          fr: "15+ (ados)",
-      lb: "15+ (Jugendlecher)",
-      pt: "15+ (adolescentes)",
-    } },
-];
-
-// ---------------------------------------------------------------------------
 // Preferred cantons (Luxembourg's 12 cantons + "everywhere")
 // ---------------------------------------------------------------------------
 export type CantonOption = {
@@ -376,14 +346,14 @@ export const ONBOARDING_COPY = {
                     lb: "Wiel dat, wat am beschte passt.",
                     pt: "Escolha a opção que melhor se aplica.", },
   ageTitle:      { en: "How old are the kids?", de: "Wie alt sind die Kinder?", fr: "Quel âge ont les enfants ?", lb: "Wéi al sinn d'Kanner?", pt: "Que idade têm as crianças?", },
-  ageSub:        { en: "Pick all that apply.",  de: "Mehrfachauswahl möglich.",  fr: "Sélection multiple possible.", lb: "Du kanns méi wéi eng Äntwert wielen.", pt: "Pode escolher várias opções.", },
+  ageSub:        { en: "Tap the age of each child, in years.", de: "Tippe das Alter von jedem Kind an, in Jahren.", fr: "Touchez l'âge de chaque enfant, en années.", lb: "Dréck op den Alter vun all Kand, a Joer.", pt: "Toque na idade de cada criança, em anos.", },
   interestsTitle:{ en: "What interests you?",   de: "Was interessiert dich?",    fr: "Qu'est-ce qui vous intéresse ?", lb: "Wat interesséiert dech?", pt: "O que lhe interessa?", },
-  interestsSub:  { en: "Pick 3 or more.",       de: "Wähle 3 oder mehr.",         fr: "Choisissez-en au moins 3.",       lb: "Wiel 3 oder méi.", pt: "Escolha 3 ou mais.", },
-  cantonsTitle:  { en: "Where do you spend most time?",
-                    de: "Wo bist du meistens unterwegs?",
-                    fr: "Où passez-vous le plus de temps ?",
-                    lb: "Wou bass du meeschtens ënnerwee?",
-                    pt: "Onde passa mais tempo?", },
+  interestsSub:  { en: "Pick as many as you like.", de: "Wähle, so viele du magst.", fr: "Choisissez-en autant que vous voulez.", lb: "Wiel, sou vill s de wëlls.", pt: "Escolha quantos quiser.", },
+  cantonsTitle:  { en: "In which canton are you mostly?",
+                    de: "In welchem Kanton bist du meistens?",
+                    fr: "Dans quel canton êtes-vous le plus souvent ?",
+                    lb: "A wéi engem Kanton bass du meeschtens?",
+                    pt: "Em que cantão está mais vezes?", },
   cantonsSub:    { en: "Choose none to see events all over Luxembourg.",
                     de: "Nichts wählen, um Events aus ganz Luxemburg zu sehen.",
                     fr: "Ne choisissez rien pour voir les événements de tout le pays.",

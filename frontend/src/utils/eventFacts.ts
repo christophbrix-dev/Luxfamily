@@ -41,6 +41,16 @@ export function priceNote(ev: PriceFacts): PriceNote {
 }
 
 /**
+ * For a card: 0 is free, two numbers are grown-up and child. Null where nobody
+ * said, and for a course, whose price is for all its evenings.
+ */
+export function cardPrice(free: boolean | undefined, adult: number | null | undefined, child: number | null | undefined, source?: string): number[] | null {
+  if (free) return [0];
+  if (source === "course" || !adult) return null;
+  return child != null && child < adult ? [adult, child] : [adult];
+}
+
+/**
  * The page the event came from.
  *
  * No imported event has a `website_url`, but nearly all keep the address they
