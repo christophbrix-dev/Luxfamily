@@ -23,6 +23,14 @@ LIST = """<main>- Tout -<ul><li><span>janvier</span>
 <span>Spectacle</span></li></ul></main>"""
 
 
+SHOW = """<h1>VENDREDI SOIR</h1><p>Mat Musek fir grouss a kleng.</p>
+<div class="views-field-field-prices"><strong>Tarif</strong><ul><li><div class="double-field-first">Adultes</div>
+<div class="double-field-second">20.00</div></li></ul></div>
+<div class="views-field-field-lieu"><strong>Lieu: </strong><span class="field-content">Brandbau</span></div>
+<div class="views-field-field-adresse"><p><span class="address-line1">2 Gruberbeerig</span> <span class="locality">Wiltz</span></p></div>
+<a>Ticket</a> Programme CULTUREL - Alle - Concert Event Expo Jeune public"""
+
+
 def test_the_programme_of_the_prabbeli():
     first, second = prabbeli.shows(LIST, date(2027, 1, 2))
     assert (first.title, first.day, first.time, first.kind) == ("VENDREDI SOIR", "2027-01-08", "17:00", "Event")
@@ -42,13 +50,33 @@ def test_the_importer_stores_them_once(app_module, monkeypatch, run):
     html = LIST.replace("janvier", months[soon.month - 1]).replace("<span>08</span>", f"<span>{soon.day}</span>")
 
     async def fetch(url, timeout=30.0):
-        return html if url == prabbeli.PAGE else "<h1>VENDREDI SOIR</h1><p>Mat Musek fir grouss a kleng.</p>"
+        return html if url == prabbeli.PAGE else SHOW
     monkeypatch.setattr(importers, "_fetch_text", fetch)
-    source = {"id": "p", "name": "Prabbeli — Programm", "kind": "prabbeli", "category_default": ["Culture"]}
+    source = {"id": "p", "name": "Prabbeli — Programm", "kind": "prabbeli", "category_default": ["Culture"], "lat_default": 49.98, "lng_default": 5.93}
     assert run(importers._import_prabbeli(source, app_module.db))[0] == 2
     assert run(importers._import_prabbeli(source, app_module.db)) == (0, 2, 0)
     doc = run(app_module.db.events.find_one({"start_date": soon.isoformat()}))
-    assert (doc["venue"], doc["town"], doc["description"]["de"], doc["geocode_precision"]) == ("Prabbeli", "Wiltz", "Mat Musek fir grouss a kleng.", "address")
+    assert (doc["venue"], doc["venue_address"], doc["town"], doc["description"]["de"], doc["geocode_precision"]) == (
+        "Brandbau", "2 Gruberbeerig", "Wiltz", "Mat Musek fir grouss a kleng.", "address")
+    assert doc["price_adult"] == 20.0
+
+
+def test_what_the_page_of_a_show_says():
+    page = prabbeli.show_page(SHOW, "VENDREDI SOIR")
+    assert page == ("Mat Musek fir grouss a kleng.", "Brandbau", "2 Gruberbeerig", "Wiltz", "20.00 €")
+    assert prabbeli.show_page(SHOW.replace("Adultes", "Combi Ticket Adultes (09 + 10.04) -"), "VENDREDI SOIR").tariff == ""
+    assert prabbeli.show_page(SHOW.replace("Adultes", "Gratis").replace("20.00", "0.00"), "VENDREDI SOIR").tariff == "Gratis"
+    assert prabbeli.show_page("<h1>VENDREDI SOIR</h1>", "VENDREDI SOIR") == ("", "", "", "", "")
+
+
+def test_the_house_and_the_commune_announce_one_evening():
+    def row(ident, title, source, venue, **more):
+        return {"id": ident, "title": {"de": title}, "start_date": "2027-04-09", "time": "18:00", "town": "Wiltz", "source_id": source, "venue": venue, **more}
+    house = row("a", "Jazzorwhatever!? - Day 1", "p", "Brandbau")
+    assert len(without_duplicates([house, row("b", "Jazz or whatever!?", "w", "Brandbau, 2 Gruberbeerig Wiltz")])) == 1
+    for other in (row("b", "Jazz or whatever!?", "w", "Centre culturel"), row("b", "Jazz fir Kanner", "w", "Brandbau"),
+                  row("b", "Jazz or whatever!?", "w", "Brandbau", time="20:00"), row("b", "Jazzorwhatever!? - Day 1", "w", "Brandbaustuff")):
+        assert len(without_duplicates([house, other])) == 2
 
 
 BUTTON = '<main><p>Kinder malen.</p><p><a href="https://casino.lu/formular"><strong>Anmelden</strong></a></p></main>'
@@ -145,3 +173,4 @@ def test_no_button_beside_without_registration(app_module, client, run):
             return [(await c.get(path)).json() for path in ("/api/events", "/api/events/w")]
     (row_,), page = run(both())
     assert (row_["sign_up_url"], page["sign_up_url"]) == ("", "")
+    assert app_module._sign_up_url({"title": {"fr": "Accueillir les oiseaux (COMPLET)"}, "sign_up_url": "https://x.lu/f"}) == ""
