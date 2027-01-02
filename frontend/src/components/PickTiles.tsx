@@ -6,7 +6,7 @@
  */
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 
 import { useApp } from "@/src/contexts/AppContext";
 import { listOrder, PICK_SIGNS, type PickList } from "@/src/data/picks";
@@ -14,6 +14,7 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useWeather } from "@/src/hooks/useWeather";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii } from "@/src/theme";
+import { darkTonight } from "@/src/utils/daylight";
 import { ageSpan } from "@/src/utils/homePicks";
 
 export const PICK_LABELS: Record<PickList, string> = {
@@ -27,6 +28,7 @@ export function PickTiles() {
   const { lang, userProfile } = useApp();
   const baby = userProfile.persona === "family" && userProfile.childAgeGroups.some((age) => ageSpan(age)[0] < 2);
   const { snap } = useWeather();
+  const low = useWindowDimensions().height < 700;
   // Undefined while the forecast is on its way: the doors must not change
   // places under a thumb that is already coming down. But nobody waits long.
   const [late, setLate] = useState(false);
@@ -38,12 +40,12 @@ export function PickTiles() {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>{t("homeNeed", lang)}</Text>
+      <Text style={[styles.title, low && { fontSize: 16 }]}>{t("homeNeed", lang)}</Text>
       <View style={styles.grid}>
-        {listOrder(code ?? null, baby).map((list) => (
+        {listOrder(code ?? null, baby, snap?.isDay === false || darkTonight(new Date())).map((list) => (
           <TouchableOpacity
             key={list}
-            style={[styles.tile, code === undefined && styles.waiting]}
+            style={[styles.tile, low && styles.tileLow, code === undefined && styles.waiting]}
             disabled={code === undefined}
             onPress={() => router.push({ pathname: "/picks/[list]", params: { list } })}
             activeOpacity={0.85}
@@ -69,6 +71,7 @@ const makeStyles = (palette: Palette) => StyleSheet.create({
     borderRadius: radii.md, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.surface,
   },
   waiting: { opacity: 0 },
+  tileLow: { minHeight: 48, paddingVertical: 4 },
   sign: { fontSize: 22 },
   label: { flex: 1, fontSize: 15, fontWeight: "700", color: palette.textPrimary },
 });

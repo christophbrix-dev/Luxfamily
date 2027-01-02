@@ -75,6 +75,8 @@ export type WhenWords = {
   today: string; tomorrow: string; until: string; weekdays: readonly string[];
   /** "5 janv.": "mar 5.1." may be Tuesday or March to a French reader. */
   day?: (iso: IsoDate) => string;
+  /** "still on, until {time}", "today, since {time}". */
+  running?: string; since?: string;
 };
 
 /**
@@ -84,7 +86,7 @@ export type WhenWords = {
  * day answers a question nobody has any more.
  */
 export function whenLabel(
-  entry: DatedEntry, time: string | undefined, today: IsoDate, words: WhenWords,
+  entry: DatedEntry, time: string | undefined, today: IsoDate, words: WhenWords, now?: Date,
 ): string {
   const day = words.day ?? ((iso: IsoDate) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.`);
   const noon = (iso: IsoDate) => Date.parse(`${iso}T12:00:00Z`);
@@ -99,6 +101,13 @@ export function whenLabel(
   // "Haut · 11:00" stood under "tomorrow" on a tournament of two days.
   const last = lastDay({ ...entry, time });
   const span = last && last > entry.start_date ? `${label} – ${day(last)}` : label;
+  // At half past six "today · 16:30" reads like missed, and it was on until ten.
+  if (now && ahead === 0 && span === label) {
+    const timed = { ...entry, time }, from = begunAt(timed, now), hours = RANGE.exec((time ?? "").trim());
+    if (from && hours && words.running) return words.running.replace("{time}", `${hours[3]}:${hours[4]}`);
+    // Two hours after it began nobody knows whether it still is.
+    if (from && !hours && words.since && !tooLateToday(timed, now)) return `${label} · ${words.since.replace("{time}", from)}`;
+  }
   const begins = time?.match(/^\d{1,2}:\d{2}/)?.[0];
   // The hour of the first day says nothing about the second: a tournament began
   // at eleven on Saturday and at ten on Sunday.

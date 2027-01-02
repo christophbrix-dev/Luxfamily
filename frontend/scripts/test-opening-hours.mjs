@@ -9,7 +9,7 @@
 //
 //   node --experimental-strip-types scripts/test-opening-hours.mjs
 
-import { isHoliday, isOpenAt, openLabel, openState } from "../src/utils/openingHours.ts";
+import { hoursOn, isHoliday, isOpenAt, openLabel, openState } from "../src/utils/openingHours.ts";
 
 let failures = 0;
 
@@ -137,6 +137,11 @@ check("the night before one does not",
 check("an ice rink has a season too", openState("ice_rink", "Mo-Su 10:00-18:00", tueAfternoon), "unknown");
 
 const total = 64;
+// --- the hours of one day, for "open until" -------------------------------
+check("the day's hours", hoursOn("Mo-Fr 09:00-12:00,14:00-18:00; Tu off", new Date(2026, 7, 26)), "09:00-12:00,14:00-18:00");
+check("closed that day", hoursOn("Mo-Fr 09:00-12:00; Tu off", tueAfternoon), "");
+check("a holiday, and words we do not read", hoursOn("Mo-Su 10:00-18:00", new Date(2027, 0, 1)) ?? hoursOn("Mo-Fr 09:00-18:00; PH off", tueAfternoon) ?? "none", "none");
+
 if (failures) {
   console.log(`\n  ${failures} of ${total} checks failed`);
   process.exit(1);

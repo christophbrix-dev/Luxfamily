@@ -15,4 +15,7 @@ export const SAME_PLACE: Record<string, string> = {
   "osm:way/33767420": "naturmusee",
   "osm:way/9042342": "mudam",
   "osm:way/405344431": "kaul",
+  "osm:way/460959054": "piko",
+  "osm:way/432144865": "reidener-schwemm",
+  "osm:node/11093058027": "all-in",
 };

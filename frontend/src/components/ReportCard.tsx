@@ -11,7 +11,7 @@ import { api, type ReportReason } from "@/src/utils/api";
 import { PLACE_REASONS, REASONS } from "@/src/utils/reportReasons";
 
 /** `place`: what is reported is a place, and `eventId` its id. */
-export function ReportCard({ eventId, lang, place = false }: { eventId: string; lang: Lang; place?: boolean }) {
+export function ReportCard({ eventId, lang, place = false, onOpen }: { eventId: string; lang: Lang; place?: boolean; /** It has grown: bring it into sight. */ onOpen?: () => void }) {
   const { palette, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, effective), [palette, effective]);
   const [open, setOpen] = useState(false);
@@ -38,7 +38,7 @@ export function ReportCard({ eventId, lang, place = false }: { eventId: string; 
   }
   if (!open) {
     return (
-      <TouchableOpacity style={styles.ask} onPress={() => setOpen(true)} accessibilityRole="button" testID="report-open">
+      <TouchableOpacity style={styles.ask} onPress={() => { setOpen(true); onOpen?.(); }} accessibilityRole="button" testID="report-open">
         <Ionicons name="flag-outline" size={18} color={palette.textSecondary} />
         <Text style={styles.askTxt}>{t("reportAsk", lang)}</Text>
       </TouchableOpacity>
@@ -57,7 +57,7 @@ export function ReportCard({ eventId, lang, place = false }: { eventId: string; 
           <TouchableOpacity
             key={key}
             style={[styles.chip, reason === key && styles.chipOn]}
-            onPress={() => setReason(key)}
+            onPress={() => { setReason(key); onOpen?.(); }}
             accessibilityRole="radio"
             aria-checked={reason === key}
             testID={`report-${key}`}

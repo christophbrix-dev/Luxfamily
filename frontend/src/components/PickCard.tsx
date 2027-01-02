@@ -12,9 +12,11 @@ import { BABY, huntingTime, type PickRow, shutSoon, WHAT } from "@/src/data/pick
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { useNow } from "@/src/hooks/useNow";
 import { stateInWords } from "@/src/i18n/today";
-import { isHoliday, isOpenAt } from "@/src/utils/openingHours";
+import { WEEKDAYS } from "@/src/i18n/optionLabels";
+import { hoursOn } from "@/src/utils/openingHours";
 import { shortDay, weekdayName } from "@/src/i18n/dates";
 import { kmFromTown } from "@/src/i18n/fromTown";
+import { colon } from "@/src/i18n/colon";
 import { t } from "@/src/i18n/strings";
 import { onAccent, type Palette, radii, shadowFor } from "@/src/theme";
 import type { PickHours } from "@/src/utils/api";
@@ -23,9 +25,12 @@ import { todayIso } from "@/src/utils/eventDates";
 import { openMaps } from "@/src/utils/openMaps";
 import { readableHours } from "@/src/utils/placeWords";
 
+/** No door and no hours: a playground, a path, a lake. */
+const ALWAYS_THERE: readonly PickRow["what"][] = ["playground", "trail", "lake", "natureParkWalk"];
+
 /** `hours`: what OpenStreetMap has for every week. `days`: what the tourist office has for each day. */
-export function PickCard({ pick, hours, days, loading = false, showAccess = false, showBaby = false }: {
-  pick: PickRow; hours?: string; days?: PickHours; /** The hours are on their way. */ loading?: boolean; showAccess?: boolean; showBaby?: boolean;
+export function PickCard({ pick, hours, days, loading = false, tomorrow: forTomorrow = false, showAccess = false, showBaby = false }: {
+  pick: PickRow; hours?: string; days?: PickHours; /** The hours are on their way. */ loading?: boolean; /** They want to go tomorrow. */ tomorrow?: boolean; showAccess?: boolean; showBaby?: boolean;
 }) {
   const { palette, shadow, effective } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
@@ -37,14 +42,20 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
   const [more, setMore] = useState(false);
   const now = useNow();
   const today = todayIso(now), tomorrow = todayIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-  const state = pick.closed ? null : dayState(days?.days, today, now);
+  // From the hours of every week where the tourist office has none.
+  const ownState = pick.closed ? null : dayState(days?.days, today, now);
   const next = days?.days[tomorrow];
-  // From the hours of every week: not on holidays, when nobody keeps to them.
-  const weekly = hours && !isHoliday(now) ? isOpenAt(hours, now) : "unknown";
+  const weekly = hours && !ownState ? { [today]: hoursOn(hours, now), [tomorrow]: hoursOn(hours, new Date(`${tomorrow}T12:00:00`)) } : {};
+  const state = ownState ?? (weekly[today] === undefined ? null : dayState({ [today]: weekly[today] }, today, now));
+  const then = next ?? weekly[tomorrow];
+  // A pool that is open on three evenings: "closed today" alone is no help.
+  const ahead = pick.fewHours && !pick.closed
+    ? Object.entries(days?.days ?? {}).filter(([day, spans]) => spans && day > today).sort().slice(0, 3)
+      .map(([day, spans]) => `${WEEKDAYS[lang][new Date(`${day}T12:00:00`).getDay()]} ${shortDay(day).replace(/\d{4}$/, "")} ${spansInWords(spans)}`) : [];
   const soon = shutSoon(pick, today);
   // Written down for the very day, it beats what is usual on that weekday.
-  const shutLines = pick.closed || state ? [] : [
-    soon.today ? t(soon.today === "date" ? "shutToday" : "shutTodayUsually", lang) : null,
+  const shutLines = pick.closed || (forTomorrow ? then !== undefined : state) ? [] : [
+    soon.today && !forTomorrow ? t(soon.today === "date" ? "shutToday" : "shutTodayUsually", lang) : null,
     soon.tomorrow ? t(soon.tomorrow === "date" ? "shutTomorrow" : "shutTomorrowUsually", lang) : null,
   ].filter((line) => line !== null);
   return (
@@ -73,39 +84,48 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
           ) : null}
           {pick.walk ? <Text style={styles.meta}>{t("pushchairUnknown", lang)}</Text> : null}
           {pick.what === "trail" && huntingTime(today) ? <Text style={styles.warn} testID={`pick-hunt-${pick.id}`}>{t("huntingTime", lang)}</Text> : null}
-          {state ? (
+          {forTomorrow && then !== undefined && !pick.closed ? (
+            <Text style={[styles.today, then !== "" && styles.open]} testID={`pick-tomorrow-${pick.id}`}>
+              {then ? t("tomorrowOpen", lang).replace("{time}", spansInWords(then)) : t("shutTomorrow", lang)}
+            </Text>
+          ) : null}
+          {state && !forTomorrow ? (
             <View testID={`pick-today-${pick.id}`}>
-              <Text style={[styles.today, state.kind === "open" && styles.open]}>
+              <Text style={[styles.today, state.kind === "open" && !state.soon && styles.open]}>
                 {stateInWords(state, lang)}
               </Text>
-              {next !== undefined ? (
-                <Text style={styles.meta}>{next ? t("tomorrowHours", lang).replace("{time}", spansInWords(next)) : t("shutTomorrow", lang)}</Text>
+              {then !== undefined ? (
+                <Text style={styles.meta}>{then ? t("tomorrowHours", lang).replace("{time}", spansInWords(then)) : t("shutTomorrow", lang)}</Text>
               ) : null}
-              <Text style={styles.source}>
-                {t("hoursReadAt", lang).replace("{source}", (days?.source_url ?? "").split("/")[2]?.replace("www.", "") ?? "").replace("{day}", shortDay((days?.read_at ?? today).slice(0, 10)))}
-              </Text>
             </View>
           ) : null}
-          {hours && !state && weekly !== "unknown" ? (
-            <Text style={[styles.today, weekly === "open" && styles.open]}>{t(weekly === "open" ? "openNow" : "closedNow", lang)}</Text>
+          {ahead.length ? <Text style={styles.meta} testID={`pick-next-${pick.id}`}>{t("nextOpen", lang).replace("{days}", ahead.join(" · "))}</Text> : null}
+          {ownState ? (
+            <Text style={styles.source}>
+                {t("hoursReadAt", lang).replace("{source}", (days?.source_url ?? "").split("/")[2]?.replace("www.", "") ?? "").replace("{day}", shortDay((days?.read_at ?? today).slice(0, 10)))}
+              </Text>
           ) : null}
-          {hours && !state ? (
+          {hours && !ownState ? (
             <Text style={styles.meta} testID={`pick-hours-${pick.id}`}>
               🕒 {readableHours(hours, lang)}{"\n"}{t("hoursFromOsm", lang)}
             </Text>
           ) : null}
-          {!state && !hours && !pick.closed && !shutLines.length && !pick.setDates && !pick.callFirst && !pick.bookAhead && pick.lists.includes("rain") ? (
-            <Text style={styles.meta}>{t(loading ? "loadingHours" : "hoursUnknown", lang)}</Text>
+          {(forTomorrow ? then === undefined : !state) && !hours && !pick.closed && !shutLines.length && !pick.setDates && !pick.callFirst && !pick.bookAhead && !ALWAYS_THERE.includes(pick.what) ? (
+            <Text style={styles.meta}>{t(loading ? "loadingHours" : forTomorrow ? "hoursUnknownTomorrow" : "hoursUnknown", lang)}</Text>
           ) : null}
           {pick.price ? (
             <Text style={styles.meta} testID={`pick-price-${pick.id}`}>
               💶 {t("priceRead", lang).replace("{price}", [
-                `${t("childrenOnly", lang)} ${pick.price.child.map(([ages, cost]) => `${ages ? `${ages}: ` : ""}${cost === "0" ? t("freeOfCharge", lang) : `${cost} €`}`).join(", ")}`,
+                `${t("childrenOnly", lang)} ${pick.price.child.map(([ages, cost]) => `${ages ? `${ages}${colon(lang)}` : ""}${cost === "0" ? t("freeOfCharge", lang) : `${cost} €`}`).join(", ")}`,
                 pick.price.adult ? `${t("adultsPay", lang)} ${pick.price.adult} €` : null,
                 pick.price.along ? `${t("adultsWith", lang)} ${pick.price.along} €` : null,
                 pick.price.hours ? `${pick.price.hours} h` : null,
+                pick.price.longer ? t(pick.price.longer, lang) : null,
               ].filter(Boolean).join(" · ")).replace("{day}", shortDay(pick.price.read))}
             </Text>
+          ) : null}
+          {!pick.price && !ALWAYS_THERE.includes(pick.what) && !pick.baby?.says.includes("freeNoSignUp") ? (
+            <Text style={styles.meta}>{t("priceNotStated", lang)}</Text>
           ) : null}
           {pick.closed && pick.reopens ? (
             <Text style={styles.warn}>{t("reopens", lang)} {shortDay(pick.reopens)}</Text>
@@ -126,7 +146,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
             style={styles.icon}
             onPress={() => toggleSave(`pick:${pick.id}`)}
             accessibilityRole="button"
-            accessibilityLabel={`${t(kept ? "unsave" : "save", lang)}: ${pick.name}`}
+            accessibilityLabel={`${t(kept ? "unsave" : "save", lang)}${colon(lang)}${pick.name}`}
             testID={`pick-save-${pick.id}`}
           >
             <Ionicons name={kept ? "heart" : "heart-outline"} size={22} color={kept ? palette.red : palette.textSecondary} />
@@ -135,7 +155,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
             style={styles.icon}
             onPress={() => setMore((on) => !on)}
             accessibilityRole="button"
-            accessibilityLabel={`${t("moreFor", lang)}: ${pick.name}`}
+            accessibilityLabel={`${t("moreFor", lang)}${colon(lang)}${pick.name}`}
             aria-expanded={more}
             testID={`pick-more-${pick.id}`}
           >
@@ -149,7 +169,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
             style={[styles.btn, styles.btnMain]}
             onPress={() => void Linking.openURL(url).catch(() => {})}
             accessibilityRole="link"
-            accessibilityLabel={`${t("website", lang)}: ${pick.name}, ${pick.town}`}
+            accessibilityLabel={`${t("website", lang)}${colon(lang)}${pick.name}, ${pick.town}`}
             testID={`pick-web-${pick.id}`}
           >
             <Text style={styles.btnMainTxt}>{t("website", lang)}</Text>
@@ -159,7 +179,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
           style={styles.btn}
           onPress={() => openMaps(pick.lat ?? 0, pick.lng ?? 0, pick.name, pick.address)}
           accessibilityRole="link"
-          accessibilityLabel={`${t("openInMaps", lang)}: ${pick.name}, ${pick.town}`}
+          accessibilityLabel={`${t("openInMaps", lang)}${colon(lang)}${pick.name}, ${pick.town}`}
           testID={`pick-map-${pick.id}`}
         >
           <Text style={styles.btnTxt}>{t("openInMaps", lang)}</Text>
@@ -170,7 +190,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
             style={styles.btn}
             onPress={() => void Linking.openURL(source).catch(() => {})}
             accessibilityRole="link"
-            accessibilityLabel={`${t("babySource", lang)}${all.length > 1 ? ` ${index + 1}` : ""}: ${pick.name}, ${pick.town}`}
+            accessibilityLabel={`${t("babySource", lang)}${all.length > 1 ? ` ${index + 1}` : ""}${colon(lang)}${pick.name}, ${pick.town}`}
             testID={`pick-source-${pick.id}-${index}`}
           >
             <Text style={styles.btnTxt}>{t("babySource", lang)}{all.length > 1 ? ` ${index + 1}` : ""}</Text>
@@ -181,7 +201,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
             style={styles.btn}
             onPress={() => void Linking.openURL(access).catch(() => {})}
             accessibilityRole="link"
-            accessibilityLabel={`${t("accessSource", lang)}: ${pick.name}, ${pick.town}`}
+            accessibilityLabel={`${t("accessSource", lang)}${colon(lang)}${pick.name}, ${pick.town}`}
             testID={`pick-access-${pick.id}`}
           >
             <Text style={styles.btnTxt}>♿ {t("accessSource", lang)}</Text>
@@ -192,7 +212,7 @@ export function PickCard({ pick, hours, days, loading = false, showAccess = fals
             style={styles.btn}
             onPress={() => router.push({ pathname: "/(tabs)/explore", params: { q: pick.events, at: String(Date.now()) } })}
             accessibilityRole="link"
-            accessibilityLabel={`${t("eventsThere", lang)}: ${pick.name}`}
+            accessibilityLabel={`${t("eventsThere", lang)}${colon(lang)}${pick.name}`}
             testID={`pick-events-${pick.id}`}
           >
             <Text style={styles.btnTxt}>{t("eventsThere", lang)}</Text>

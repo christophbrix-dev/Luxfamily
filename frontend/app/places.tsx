@@ -29,14 +29,15 @@ import { SearchField } from "@/src/components/SearchField";
 import { LocationNote } from "@/src/components/LocationNote";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { PickCard } from "@/src/components/PickCard";
-import { asRow } from "@/src/data/picks";
+import { asRow, nearestFirst } from "@/src/data/picks";
 import { SAME_PLACE } from "@/src/data/samePlaces";
 import { usePickHours } from "@/src/hooks/usePickHours";
 import { picksNamed } from "@/src/i18n/picksNamed";
 import { todayIso } from "@/src/utils/eventDates";
 import { distanceKm } from "@/src/utils/viewport";
 import { foldPlaces } from "@/src/utils/placeLists";
-import { townIn } from "@/src/data/lbTowns";
+import { LB_VILLAGES, townIn } from "@/src/data/lbTowns";
+import { townsBehind } from "@/src/data/townNames";
 import { useApp } from "@/src/contexts/AppContext";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { homeCantons, homePoints } from "@/src/utils/cantons";
@@ -80,12 +81,15 @@ export default function Places() {
   // By name, street or village, over the whole country and nearest first.
   const [query, setQuery] = useState("");
   const [asking, setAsking] = useState("");
+  // The first hits stood above the edge for whoever had scrolled before.
+  const listRef = useRef<ScrollView>(null);
+  useEffect(() => listRef.current?.scrollTo({ y: 0, animated: false }), [asking, group]);
   useEffect(() => {
     const timer = setTimeout(() => setAsking(query.trim().length >= 2 ? query.trim() : ""), 350);
     return () => clearTimeout(timer);
   }, [query]);
   const question = useMemo(() => ({
-    q: asking || undefined, group: asking ? undefined : group ?? undefined, near: centre ?? undefined, radiusKm: asking ? 100 : 15, limit: PAGE,
+    q: asking || undefined, towns: asking ? townsBehind(asking, LB_VILLAGES) : undefined, group: asking ? undefined : group ?? undefined, near: centre ?? undefined, radiusKm: asking ? 100 : 15, limit: PAGE,
   }), [asking, group, centre]);
 
   // Only the latest question may answer. An older one arriving late would show
@@ -140,7 +144,10 @@ export default function Places() {
    */
   const byDay = usePickHours();
   // Ours say more about the same house, so they stand for it.
-  const ours = useMemo(() => new Set(asking ? picksNamed(asking, lang).slice(0, 5).map((p) => p.id) : []), [asking, lang]);
+  const named = useMemo(() => (asking
+    ? nearestFirst(picksNamed(asking, lang).map((p) => asRow(p, todayIso(), coords, distanceKm, homeCantons(cantons)))).slice(0, 5) : []),
+  [asking, lang, coords, cantons]);
+  const ours = useMemo(() => new Set(named.map((p) => p.id)), [named]);
   const sorted = useMemo(() => foldPlaces(places ?? []).filter((p) => !ours.has(SAME_PLACE[p.id] ?? "")), [places, ours]);
   const far = (p: ApiPlace) => {
     // From the canton the list is sorted by, with the server's own number.
@@ -186,9 +193,9 @@ export default function Places() {
           <Text style={styles.promptTxt}>{t("enableLocation", lang)}</Text>
         </TouchableOpacity>
       ) : null}
-      <LocationNote />
+      <LocationNote from={cantons[around]} />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={listRef} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {!coords && centre ? (
           <View style={styles.aroundRow} testID="places-around">
             {cantons.map((canton, index) => (
@@ -203,14 +210,12 @@ export default function Places() {
           </View>
         ) : null}
         {centre && sorted.length > 0 ? <Text style={styles.note}>{t("asCrowFlies", lang)}</Text> : null}
-        {asking ? picksNamed(asking, lang).slice(0, 5).map((p) => (
-          <PickCard key={p.id} pick={asRow(p, todayIso(), coords, distanceKm, homeCantons(cantons))} days={byDay?.[p.id]} loading={byDay === null} />
-        )) : null}
+        {named.map((p) => <PickCard key={p.id} pick={p} days={byDay?.[p.id]} loading={byDay === null} />)}
         {places === null && !error ? (
           <ActivityIndicator color={palette.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <LoadFailed onRetry={load} />
-        ) : sorted.length === 0 ? asking && picksNamed(asking, lang).length ? null : (
+        ) : sorted.length === 0 ? named.length ? null : (
           <Text style={styles.empty}>{t("noPlacesHere", lang)}</Text>
         ) : (
           sorted.map((p) => (

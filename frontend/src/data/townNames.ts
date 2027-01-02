@@ -102,7 +102,7 @@ export function otherNames(town: string | null | undefined): readonly string[] {
   return OTHER_NAMES[(town ?? "").normalize("NFC")] ?? [];
 }
 
-const folded = (name: string): string => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+export const folded = (name: string): string => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
 // Typed like a commune and the name of a part of one, or of its canton.
 const PARTS: Record<string, string> = {
@@ -123,4 +123,16 @@ export function communeAsked(question: string, communes: readonly string[]): str
   const part = Object.keys(PARTS).find((name) => folded(name) === asked);
   if (part) return PARTS[part];
   return communes.find((town) => [town, ...otherNames(town)].some((name) => folded(name) === asked)) ?? null;
+}
+
+/**
+ * The names the map has for what somebody typed: "Wanseler" and "Wans" are
+ * Winseler, "Housen" is Hosingen. From three letters on, by how it begins.
+ */
+export function townsBehind(question: string, lbNames: Readonly<Record<string, string>>): string[] {
+  const asked = folded(question);
+  if (asked.length < 3) return [];
+  const names = [...Object.entries(OTHER_NAMES), ...Object.entries(lbNames).map(([town, name]) => [town, [name]] as const)];
+  const hits = names.filter(([town, others]) => !folded(town).includes(asked) && others.some((name) => folded(name).startsWith(asked))).map(([town]) => town);
+  return [...new Set(hits)].slice(0, 8);
 }

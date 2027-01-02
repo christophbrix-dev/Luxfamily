@@ -21,17 +21,18 @@ import { writtenFor } from "@/src/utils/textLang";
 import { languageLine } from "@/src/i18n/languageLine";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
+import { titleMeans } from "@/src/i18n/glossary";
 import { ageLabel } from "@/src/utils/toPlace";
-import { asked, foldSeries, found, soldOut } from "@/src/utils/eventLists";
+import { asked, foldSeries, found, soldOut, withoutSoldOut } from "@/src/utils/eventLists";
 import { timeText } from "@/src/utils/eventWhen";
 import { useAgainWhenBack } from "@/src/utils/offline";
 import { OfflineNote } from "@/src/components/OfflineNote";
 import { SearchField } from "@/src/components/SearchField";
-import { otherNames } from "@/src/data/townNames";
+import { isAbroad, otherNames } from "@/src/data/townNames";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { LoadFailed } from "@/src/components/LoadFailed";
 import { useApp } from "@/src/contexts/AppContext";
-import { agesInWords } from "@/src/i18n/childAge";
+import { agesInWords, ageYears } from "@/src/i18n/childAge";
 import { monthAbbr, MONTHS } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
 import { DISTANCE_OPTIONS } from "@/src/data/places";
@@ -108,6 +109,9 @@ function groupEvents(
   const today = todayIso();
   dated.sort((a, b) => {
     if (a.featured !== b.featured) return a.featured ? -1 : 1;
+    // What is full comes after what can still be booked, on the same day.
+    const day = (e: ApiEventSummary) => relevantFrom(e.start_date, today);
+    if (day(a) === day(b) && soldOut(a.title) !== soldOut(b.title)) return soldOut(a.title) ? 1 : -1;
     return byWhen(a, b, today);
   });
 
@@ -228,6 +232,7 @@ export default function EventsTab() {
   );
   const radiusIdle = km > 0 && !radiusApplies;
   const activeFilterCount = [radiusApplies, when !== "Anytime", kids, free, query.trim()].filter(Boolean).length;
+  const onlySearch = Boolean(query.trim()) && activeFilterCount === 1;
   const clear = () => { setDistance("Anywhere"); setWhen("Anytime"); setKids(false); setFree(false); setQuery(""); };
   const hasProfile = !!userProfile.persona && userProfile.persona !== "skipped";
 
@@ -330,9 +335,9 @@ export default function EventsTab() {
         </ScrollView>
       ) : filtered.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <Ionicons name="filter-outline" size={40} color={palette.textMuted} />
+          <Ionicons name={onlySearch ? "search-outline" : "filter-outline"} size={40} color={palette.textMuted} />
           <Text style={styles.emptyTitle}>{t("noMatches", lang)}</Text>
-          <Text style={styles.emptyTxt}>{t("tryRemovingFilter", lang)}</Text>
+          <Text style={styles.emptyTxt}>{t(onlySearch ? isAbroad(query) ? "onlyLuxembourg" : "tryOtherWord" : "tryRemovingFilter", lang)}</Text>
           <TouchableOpacity onPress={clear} style={styles.clearChip} accessibilityRole="button" testID="events-empty-clear">
             <Text style={styles.forYouLink}>{t("showEverything", lang)}</Text>
           </TouchableOpacity>
@@ -355,7 +360,7 @@ export default function EventsTab() {
                   hitSlop={8}
                   testID="events-show-all"
                 >
-                  <Text style={styles.forYouLink}>{t("showAll", lang)}</Text>
+                  <Text style={styles.forYouLink}>{t("hideSuggestions", lang)}</Text>
                 </TouchableOpacity>
               </View>
               <Text style={styles.forYouSub}>
@@ -435,7 +440,9 @@ function EventRow({
   const said = { ageStated: event.age_source === "event", ageMin: event.age_min, ageMax: event.age_max };
   const one = onlyFor(said, children);
   const far = event.geocode_precision === "canton" ? null : fromHome(event, userProfile.preferredCantons);
-  const ageStated = ageLabel(event.age_min, event.age_max, event.age_source === "event");
+  const ageStated = ageYears(ageLabel(event.age_min, event.age_max, event.age_source === "event"), lang);
+  const title = withoutSoldOut(pickLang(event.title, lang) ?? event.title.en);
+  const means = titleMeans(title, lang);
   const today = todayIso();
   // The box answers "when can I go", so a running event shows today rather
   // than the day it began — "31 AUG" on something open this afternoon reads
@@ -469,9 +476,10 @@ function EventRow({
           <Image source={{ uri: event.image }} style={styles.thumb} contentFit="cover" />
         ) : null}
         <View style={{ flex: 1 }}>
-          <Text style={styles.title} numberOfLines={2}>
-            {pickLang(event.title, lang) ?? event.title.en}
+          <Text style={styles.title} numberOfLines={3}>
+            {title}
           </Text>
+          {means ? <Text style={styles.metaTxt}>{means}</Text> : null}
           <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
             {soldOut(event.title) ? (
               <View style={[featuredStyles.badge, featuredStyles.calledOff]} testID={`event-soldout-${event.id}`}>
@@ -508,10 +516,10 @@ function EventRow({
               <Text style={[styles.metaTxt, languages.welcome && { color: palette.primaryDark, fontWeight: "700" }]}>{languages.line}</Text>
             </View>
           ) : null}
-          {price || ageStated ? (
+          {!venue ? (
             <View style={styles.metaRow} testID={`event-facts-${event.id}`}>
-              <Ionicons name={ageStated ? "people-outline" : "pricetag-outline"} size={11} color={palette.textSecondary} />
-              <Text style={styles.metaTxt} numberOfLines={1}>{[ageStated, price].filter(Boolean).join(" · ")}</Text>
+              <Ionicons name="people-outline" size={11} color={palette.textSecondary} />
+              <Text style={styles.metaTxt} numberOfLines={2}>{[ageStated || t("ageNotStated", lang), price || t("priceNotStated", lang)].join(" · ")}</Text>
             </View>
           ) : null}
           {one.length ? <Text style={[styles.metaTxt, { fontWeight: "700", color: palette.textPrimary, marginTop: 2 }]}>{t("fitsOnly", lang).replace("{ages}", agesInWords(one, lang)).replace("{others}", agesInWords(notFor(said, children), lang))}</Text> : null}
@@ -699,7 +707,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 12,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 999,
     backgroundColor: palette.surfaceMuted,
     borderWidth: 1,

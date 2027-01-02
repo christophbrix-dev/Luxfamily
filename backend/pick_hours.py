@@ -41,6 +41,10 @@ PAGES: Dict[str, str] = {
 # MIGO's own page: the days of the holidays one by one, and what is usual below.
 MIGO = "https://www.migo.lu/"
 PAGES["migo"] = MIGO
+# A page with one sentence for every day of the year. It says nothing about
+# holidays, and the app names it as the source.
+FUUSSEKAUL = "https://www.fuussekaul.lu/en/for-kids/indoor-playground"
+PAGES["fuussekaul"] = FUUSSEKAUL
 # The bowling goes on past midnight; "Play-In an Werktagen bis 20:00" is theirs.
 CHILDREN_UNTIL_ON_WEEKDAYS = {"all-in": "20:00"}
 AGAIN_AFTER = timedelta(hours=10)
@@ -105,6 +109,25 @@ def migo_days(html: str, today: date) -> Optional[Dict[str, str]]:
             if day.isoformat() in special or not is_public_holiday(day)}
 
 
+_DAILY = re.compile(r"open daily from (\d{1,2}):(\d{2}) ?(AM|PM) ?[-–] ?(\d{1,2}):(\d{2}) ?(AM|PM)", re.I)
+
+
+def daily(html: str, today: date) -> Optional[Dict[str, str]]:
+    """"open daily from 10:00 AM - 8:00 PM" for the week ahead. Said twice and
+    differently it is no answer, and a public holiday is left out."""
+    text = re.sub(r"\s+", " ", BeautifulSoup(html or "", "lxml").get_text(" "))
+    said = set(_DAILY.findall(text))
+    if len(said) != 1:
+        return None
+    a, b, am, c, d, pm = said.pop()
+    hours = f"{int(a) % 12 + (12 if am.upper() == 'PM' else 0):02d}:{b}-{int(c) % 12 + (12 if pm.upper() == 'PM' else 0):02d}:{d}"
+    week = [today + timedelta(days=n) for n in range(7)]
+    # Nor on the days families go out and houses keep other hours: the same as in
+    # isHoliday, frontend/src/utils/openingHours.ts.
+    return {day.isoformat(): hours for day in week if not (
+        is_public_holiday(day) or (day.month == 12 and day.day >= 24) or (day - easter(day.year)).days in (0, 49))}
+
+
 def is_public_holiday(day: date) -> bool:
     if (day.month, day.day) in ((1, 1), (5, 1), (5, 9), (6, 23), (8, 15), (11, 1), (12, 25), (12, 26)):
         return True
@@ -118,7 +141,7 @@ def _cut(hours: str, end: str) -> str:
 
 
 def read_days(pick: str, html: str, today: date) -> Optional[Dict[str, str]]:
-    days = migo_days(html, today) if pick == "migo" else days_on_page(html, today)
+    days = {"migo": migo_days, "fuussekaul": daily}.get(pick, days_on_page)(html, today)
     end = CHILDREN_UNTIL_ON_WEEKDAYS.get(pick)
     if not days or not end:
         return days

@@ -38,7 +38,7 @@ from icalendar import Calendar
 import content_filter
 import eltereforum
 import prabbeli
-from agenda_pages import agenda_links, read_agenda_page, split_place, worth_reading
+from agenda_pages import AgendaLink, agenda_links, french_page, read_agenda_page, split_place, worth_reading
 from categorise import categorise
 from age_hints import read_age
 from event_places import Venue, declared_venue
@@ -46,6 +46,7 @@ from event_times import declared_times, one_time, time_in_title, uses_mec, visib
 from known_facts import is_whole_life
 from price_hints import read_tariff
 from town_names import COMMUNES, canonical_town, canton_of, is_commune, is_house
+from written_in import languages_in
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
 from page_facts import Stated, city_text, facts_to_store, stated_facts
@@ -1534,11 +1535,70 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
         known_ids.add(link.url)
         inserted += 1
 
+    await _add_french(source, db, deadline)
     if unreadable and unreadable == read:
         # Not "skipped": the calendar still lists events and none can be read,
         # which is what a redesigned page looks like from here.
         raise RuntimeError(f"{unreadable} event page(s), none with the labels this reader knows")
     return inserted, skipped, blocked
+
+
+# Two pages for each event, and the crawler comes by three times a day.
+FRENCH_PER_RUN = 25
+
+
+def _in_french(text: str) -> bool:
+    """The page says it is the French one. Below ten words, or in key words, no
+    language is clear: then it counts unless something in it is of another one."""
+    # A few sentences in French before the play's German text say what it is.
+    if "fr" in languages_in(text) or languages_in(text[:160]) == ["fr"]:
+        return True
+    if languages_in(text):
+        return False
+    text = re.split(r"\b(?:Umeldung|Anmeldung|Inscription)\b", text)[0]  # the line of addresses below
+    return bool(re.search(r"\b(?:des|les|du|le|la|et|pour|avec)\b", text, re.I)) and not re.search(r"ë|\b(?:fir|vun|vum|und|der|mat|mit)\b", text, re.I)
+
+
+async def french_words(doc: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """{"title.fr": …, "description.fr": …} from the house's own French page. {}
+    where there is none, or it says nothing in French; None when it could not be read."""
+    url = doc["external_id"]
+    try:
+        there = french_page(await _fetch_text(url), url)
+        page = read_agenda_page(await _fetch_text(there), AgendaLink(there, doc["start_date"], "")) if there else None
+    except RobotsBlocked:
+        return {}
+    except Exception as exc:
+        logger.warning("French page of %s failed: %s", url, describe_exception(exc))
+        return None
+    if page is None:
+        return {}
+    title = strip_site_tail(_normalise_text(page.title), None)
+    text = _normalise_text(_strip_page_builder(_strip_markup(page.text)))
+    if content_filter.assess(title, text):
+        return {}
+    new: Dict[str, str] = {}
+    titles, texts = doc.get("title") or {}, doc.get("description") or {}
+    # Only what still is the copy of the German one: a word somebody corrected stays.
+    if title and title != titles.get("de") and titles.get("fr") == titles.get("de"):
+        new["title.fr"] = title
+    if text and text != texts.get("de") and texts.get("fr") == texts.get("de") and _in_french(text):
+        new.update({"description.fr": text, "short.fr": text[:120]})
+    return new
+
+
+async def _add_french(source: Dict[str, Any], db, deadline: float) -> None:
+    """Wiltz and Clervaux have every event in French as well, and a French family read German."""
+    waiting = await db.events.find(
+        {"source_id": source["id"], "start_date": {"$gte": datetime.now(ZoneInfo("Europe/Luxembourg")).date().isoformat()}, "french_read": {"$exists": False}},
+        {"_id": 0, "id": 1, "external_id": 1, "start_date": 1, "title": 1, "description": 1},
+    ).sort("start_date", 1).to_list(length=FRENCH_PER_RUN)
+    for doc in waiting:
+        if _out_of_time(deadline, source.get("name", ""), 0):
+            return
+        new = await french_words(doc)
+        if new is not None:
+            await db.events.update_one({"id": doc["id"]}, {"$set": {**new, "french_read": _now_iso()}})
 
 
 IMPORTERS["agenda"] = _import_agenda

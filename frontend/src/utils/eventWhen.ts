@@ -9,14 +9,17 @@ import { optionLabel, WEEKDAYS } from "@/src/i18n/optionLabels";
 import { t } from "@/src/i18n/strings";
 import { type DatedEntry, firstDayOnly, todayIso, whenLabel } from "@/src/utils/eventDates";
 
-export function eventWhen(entry: DatedEntry & { time?: string }, lang: Lang): string {
+export function eventWhen(entry: DatedEntry & { time?: string; status?: string | null }, lang: Lang): string {
   return whenLabel(entry, entry.time, todayIso(), {
     today: optionLabel("Today", lang),
     tomorrow: optionLabel("Tomorrow", lang),
     until: t("runsUntil", lang),
     weekdays: WEEKDAYS[lang],
     day: lang === "de" || lang === "lb" ? undefined : (iso) => dayAndMonth(iso, lang),
-  });
+    running: t("stillOn", lang),
+    since: t("sinceTime", lang),
+    // Called off it is not "still on".
+  }, entry.status ? undefined : new Date());
 }
 
 /** The hour, and whose it is where the thing lasts several days. */

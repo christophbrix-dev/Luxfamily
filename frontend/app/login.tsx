@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
+import { colon } from "@/src/i18n/colon";
 import { t } from "@/src/i18n/strings";
 import { onAccent, radii, type Palette, shadowFor } from "@/src/theme";
 import { noteWebLoginFailed, webLoginFailed } from "@/src/utils/googleAuth";
@@ -98,7 +99,7 @@ export default function Login() {
                       lang === l.code && styles.langChipActive,
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel={`${t("language", lang)}: ${l.label}`}
+                    accessibilityLabel={`${t("language", lang)}${colon(lang)}${l.label}`}
                     testID={`lang-${l.code}`}
                   >
                     <Text style={styles.langFlag}>{l.flag}</Text>

@@ -19,8 +19,8 @@ export default function About() {
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const router = useRouter();
   const { lang } = useApp();
-  const version = Application.nativeApplicationVersion ?? "1.0.0";
-  const build = Application.nativeBuildVersion ?? "1";
+  // In a browser there is none, and "1.0.0" stood beside "test version".
+  const version = Application.nativeApplicationVersion;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
@@ -38,9 +38,11 @@ export default function About() {
           </View>
           <Text style={styles.appName}>Wat Elo?</Text>
           <Text style={styles.tagline}>{t("aboutTagline", lang)}</Text>
-          <View style={styles.versionPill}>
-            <Text style={styles.versionTxt}>v{version} ({build})</Text>
-          </View>
+          {version ? (
+            <View style={styles.versionPill}>
+              <Text style={styles.versionTxt}>v{version} ({Application.nativeBuildVersion ?? "1"})</Text>
+            </View>
+          ) : null}
         </View>
 
         <Text style={styles.note}>{t("aboutPreview", lang)}</Text>

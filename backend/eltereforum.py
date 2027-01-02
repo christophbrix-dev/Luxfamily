@@ -122,6 +122,10 @@ def _ages(activity: Dict[str, Any]) -> Optional[Tuple[int, int]]:
     # "Escape Room (2-4)" stands in their group "1-4". The title knows better.
     own = re.search(r"\((\d{1,2})\s?[-–]\s?(\d{1,2})(?:\s?(?:Jahre|ans|years))?\)", f"{activity.get('title') or ''} {activity.get('subtitle') or ''}")
     spans = [_AGES[key] for key in activity.get("audience") or [] if key in _AGES]
+    # "(0-9 Monate)" is filed under their group "0-4": nothing for a child of three.
+    months = re.search(r"\((\d{1,2})\s?[-–]\s?(\d{1,2})\s?(?:Monate?n?|mois|months)\)", f"{activity.get('title') or ''} {activity.get('subtitle') or ''}", re.I)
+    if months and spans and min(s[0] for s in spans) <= int(months.group(1)) // 12 and int(months.group(2)) // 12 <= max(s[1] for s in spans):
+        return int(months.group(1)) // 12, int(months.group(2)) // 12
     # Only within that group: "(0-12)" may as well be months, and "(10-12)" the hours.
     if own and spans and int(own.group(1)) < 8 and min(s[0] for s in spans) <= int(own.group(1)) < int(own.group(2)) <= max(s[1] for s in spans):
         return int(own.group(1)), int(own.group(2))

@@ -156,6 +156,20 @@ function evaluate(value: string | null | undefined, at: Date): { state: OpenStat
   return is("closed");
 }
 
+/**
+ * The hours of that one day, "10:00-12:00,14:00-18:00" and "" for closed, as
+ * dayHours.ts reads them. Undefined where the notation or the day leaves a doubt.
+ */
+export function hoursOn(value: string | null | undefined, day: Date): string | undefined {
+  const text = (value ?? "").trim();
+  if (!text || UNSUPPORTED.test(text) || isHoliday(day)) return undefined;
+  const rules = parseRules(text);
+  if (!rules || rules.slice(1).some((rule) => rule.everyDay)) return undefined;
+  const last = rules.filter((rule) => rule.days.has((day.getDay() + 6) % 7)).at(-1);
+  const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return last && !last.off ? last.spans.map(([from, to]) => `${clock(from)}-${clock(to)}`).join(",") : "";
+}
+
 /** Whether `value` says the place is open at `at`. */
 export function isOpenAt(value: string | null | undefined, at: Date = new Date()): OpenState {
   return evaluate(value, at).state;

@@ -45,7 +45,7 @@ none("a meeting or a tour says that it has its days", PICKS.filter((p) => ["pare
 check("PLOMM needs a booking, and the screen says both", [PICKS.find((p) => p.id === "plomm").bookAhead,
   /pick\.bookAhead \?/.test(readFileSync("src/components/PickCard.tsx", "utf8")), /pick\.setDates \?/.test(readFileSync("src/components/PickCard.tsx", "utf8"))], [true, true, true]);
 check("the start page knows who has a baby",
-  /childAgeGroups\.some\(\(age\) => ageSpan\(age\)\[0\] < 2\)[\s\S]*listOrder\(code \?\? null, baby\)/.test(readFileSync("src/components/PickTiles.tsx", "utf8")), true);
+  /childAgeGroups\.some\(\(age\) => ageSpan\(age\)\[0\] < 2\)[\s\S]*listOrder\(code \?\? null, baby,/.test(readFileSync("src/components/PickTiles.tsx", "utf8")), true);
 check("no baby word is unused", Object.keys(BABY).filter((w) => !PICKS.some((p) => p.baby?.says.includes(w))), []);
 none("hours only where they were compared: MIGO, All In and PiKo had others on their own page",
   PICKS.filter((p) => p.osm && ["migo", "all-in", "piko"].includes(p.id)));
@@ -63,8 +63,10 @@ const rain = picksFor("rain", "2026-12-27", wiltz, distanceKm);
 check("nearest first, where one can simply go", ids(rain)[0], "migo");
 check("the museum that takes bookings only and the school's pool come behind those, and before what is shut",
   [ids(rain).slice(-3, -1).sort(), rain.at(-1).id], [["plomm", "wiltz-pool"], "piko"]);
-const shutNow = picksFor("rain", "2027-01-06", wiltz, distanceKm, [], (id) => id === "migo");
+const shutNow = picksFor("rain", "2027-01-06", wiltz, distanceKm, [], (p) => ({ migo: "shut", arkadium: "open", "all-in": "soon", lultzhausen: null })[p.id] ?? null);
 check("what is over for today goes back as well", ids(shutNow).indexOf("migo") > ids(shutNow).indexOf("plomm"), true);
+check("surely open, unknown, closing soon, shut", ["arkadium", "lultzhausen", "all-in", "migo"].map((id) => ids(shutNow).indexOf(id)).every((at, i, all) => i === 0 || at > all[i - 1]), true);
+check("in the dark the sun door is not the first", listOrder(0, false, true)[0], "rain");
 check("the hostel at the lake is not behind the far south", ids(rain).indexOf("lultzhausen") < 6, true);
 check("the middle of a village is no address: the maps app gets the text",
   PICKS.filter((p) => p.village).every((p) => p.address && p.lat === undefined), true);

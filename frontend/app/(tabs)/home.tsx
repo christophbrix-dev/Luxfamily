@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppCard } from "@/src/components/AppCard";
@@ -16,7 +16,7 @@ import { usePlaces } from "@/src/hooks/useLivePlaces";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { isGone, todayIso, tooLateToday } from "@/src/utils/eventDates";
 import { useNow } from "@/src/hooks/useNow";
-import { agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom, tooDear } from "@/src/utils/homePicks";
+import { forReader, agesText, HOME_CHIPS, type HomeChip, type KidsAges, homePicks, kidsAges, notRuledOut, openFrom, tooDear } from "@/src/utils/homePicks";
 import { agesInWords, asked } from "@/src/i18n/childAge";
 import { BUDGET_LIMITS, likes } from "@/src/utils/personalization";
 import { cantonAffinity } from "@/src/utils/cantons";
@@ -65,6 +65,9 @@ export default function Home() {
     [userProfile.persona, userProfile.childAgeGroups],
   );
 
+  // A small phone showed no event at all before scrolling.
+  const { height } = useWindowDimensions();
+  const low = height < 700;
   const now = useNow();
   const limit = BUDGET_LIMITS[userProfile.budget] ?? null;
   // Which chip was opened up: the next one starts within the budget again.
@@ -99,6 +102,9 @@ export default function Home() {
       .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0))
       .slice(0, 3);
   }, [places, hasLocation, ages, now]);
+  /** Nature and workshops without one for children: then the line above must not promise it. */
+  const forAll = Boolean(ages?.some(([from]) => from < 15)) && (chip === "Nature" || chip === "Workshops")
+    && featured.length > 0 && !featured.some((p) => forReader(p, ages));
   const initial = (user?.name?.[0] ?? "U").toUpperCase();
 
   return (
@@ -110,8 +116,8 @@ export default function Home() {
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
             <WeatherWidget />
-            <Text style={styles.greeting}>{t(greetingKey(), lang)}</Text>
-            <Text style={styles.sub}>{t("ideasForToday", lang)}</Text>
+            <Text style={[styles.greeting, low && styles.greetingLow]}>{t(greetingKey(), lang)}</Text>
+            {low ? null : <Text style={styles.sub}>{t("ideasForToday", lang)}</Text>}
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity
@@ -158,8 +164,14 @@ export default function Home() {
           </TouchableOpacity>
         ) : null}
 
+        {!audience ? (
+          <TouchableOpacity style={styles.audience} onPress={() => router.push({ pathname: "/onboarding", params: { edit: "persona" } })} accessibilityRole="button" testID="home-tell-us">
+            <Text style={styles.audienceChange}>{t("tellUs", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {forAll ? <Text style={styles.forAll} testID="home-for-all">{t("nothingForKids", lang)}</Text> : null}
         {loading ? (
-          <ActivityIndicator color={palette.primary} style={{ marginTop: 32 }} />
+          <ActivityIndicator color={palette.primary} style={styles.waiting} />
         ) : error && !places?.length ? (
           <LoadFailed onRetry={refresh} />
         ) : null}
@@ -186,6 +198,11 @@ export default function Home() {
             >
               <Text style={styles.moreIdeasTxt}>{chip === "Nature" ? `${PICK_SIGNS.sun} ${t("pickSun", lang)}` : `${PICK_SIGNS.rain} ${t("moreIdeas", lang)}`}</Text>
               <Ionicons name="chevron-forward" size={18} color={palette.primaryDark} />
+            </TouchableOpacity>
+          ) : null}
+          {places && limit !== null && dearToo === chip ? (
+            <TouchableOpacity style={styles.allEvents} onPress={() => setDearToo(null)} accessibilityRole="button" testID="home-in-budget">
+              <Text style={styles.allEventsTxt}>{t("inBudgetOnly", lang)}</Text>
             </TouchableOpacity>
           ) : null}
           {places && dearer > 0 ? (
@@ -287,6 +304,10 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) => S
   audience: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingHorizontal: 20, minHeight: 44 },
   audienceTxt: { fontSize: 14, color: palette.textSecondary },
   audienceChange: { fontSize: 14, fontWeight: "700", color: palette.primaryDark },
+  // As much room as two cards: what lies below slid up under a thumb and away again.
+  waiting: { height: 480 },
+  greetingLow: { marginTop: 8, fontSize: 22 },
+  forAll: { fontSize: 14, lineHeight: 20, color: palette.textSecondary, paddingHorizontal: 20, paddingBottom: 4 },
   moreIdeas: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52,
     paddingHorizontal: 16, borderRadius: radii.md, backgroundColor: palette.primaryLight,

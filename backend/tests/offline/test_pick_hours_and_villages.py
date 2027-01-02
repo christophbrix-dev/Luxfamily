@@ -117,7 +117,7 @@ class TestPlaces:
 def test_the_old_village_goes_when_only_the_commune_is_known(monkeypatch):
     import mongomock
     db = mongomock.MongoClient().x
-    db.events.insert_many([{"_id": n, "village": "Marnach", "village_of": "1,1", "geocode_precision": p} for n, p in enumerate(("locality", "address"))])
+    db.events.insert_many([{"_id": n, "village": "Marnach", "village_of": "1,1", "geocode_precision": p} for n, p in enumerate(("commune", "address"))])
     monkeypatch.setattr(villages, "village_at", lambda *_: None)
     assert villages.name_villages(db) == (0, 0)
     assert [e["village"] for e in db.events.find().sort("_id", 1)] == ["", "Marnach"]

@@ -39,3 +39,9 @@ export function dayAndMonth(iso: string, lang: Lang): string {
   const fr = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   return `${Number(iso.slice(8, 10))} ${lang === "fr" ? fr[month] : lang === "pt" ? `${name.slice(0, 3).toLowerCase()}.` : name.slice(0, 3)}`;
 }
+
+/** "3.1.2027", "3 janv. 2027", and both days of two: written as it is at the top of the page. */
+export function daysInWords(start: string, end: string | null | undefined, lang: Lang): string {
+  const day = (iso: string) => (lang === "de" || lang === "lb" ? shortDay(iso) : `${dayAndMonth(iso, lang)} ${iso.slice(0, 4)}`);
+  return end && end > start ? `${day(start)} – ${day(end)}` : day(start);
+}

@@ -18,7 +18,7 @@ export function WeatherWidget({ testID }: { testID?: string }) {
 
   const desc = snap ? WEATHER_DESCRIPTIONS[snap.weatherCode] : null;
   const label = desc ? pickLang(desc, lang) : "...";
-  const iconName = (desc?.icon ?? "partly-sunny-outline") as keyof typeof Ionicons.glyphMap;
+  const iconName = (snap && !snap.isDay ? desc?.icon.replace(/^sunny/, "moon").replace(/^partly-sunny/, "cloudy-night") ?? "moon-outline" : desc?.icon ?? "partly-sunny-outline") as keyof typeof Ionicons.glyphMap;
 
   return (
     <LinearGradient

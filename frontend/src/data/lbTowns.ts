@@ -96,7 +96,9 @@ const LB: Record<string, string> = {
 // Villages that are no commune, by the name on the sign and as lb.wikipedia.org
 // calls their article, read on 2 January 2027 (and nine by hand). Where it has none,
 // or several places of one name, the sign's name stays.
-const LB_VILLAGES: Record<string, string> = {
+export const LB_VILLAGES: Record<string, string> = {
+  "Kautenbach": "Kautebaach",
+  "Niederwampach": "Nidderwampech",
   "Abweiler": "Obeler",
   "Ahn": "Ohn",
   "Alscheid": "Alschent",

@@ -3,11 +3,13 @@
 //   node --experimental-strip-types scripts/test-event-lists.mjs
 
 import { COMMUNE_POINTS } from "../src/data/communePoints.ts";
-import { townIn } from "../src/data/lbTowns.ts";
+import { LB_VILLAGES, townIn } from "../src/data/lbTowns.ts";
 import { readFileSync } from "node:fs";
 
-import { communeAsked, isAbroad, otherNames } from "../src/data/townNames.ts";
-import { ageKnown, asked, foldSeries, found, meanings, placeGroupFor, plain, soldOut, suitsAges } from "../src/utils/eventLists.ts";
+import { communeAsked, isAbroad, otherNames, townsBehind } from "../src/data/townNames.ts";
+import { ageKnown, asked, foldSeries, found, meanings, placeGroupFor, plain, soldOut, suitsAges, withoutSoldOut } from "../src/utils/eventLists.ts";
+
+import { titleMeans } from "../src/i18n/glossary.ts";
 
 let failures = 0;
 function check(name, actual, expected) {
@@ -88,5 +90,10 @@ check("only in Lëtzebuergesch, and only what is known", [townIn("fr", "Clervaux
   check("small words do not stand in the way", found(ev("Fête du village"), "la fête de village"), true);
   check("cinema is cinema", [found(ev("Kinosnomëtteg"), "cinéma"), found(ev("Subjectif Lune"), "kino"), found(ev("Kammerata"), "kino")], [true, false, false]);
 }
+check("the map's name behind theirs", [townsBehind("Wanseler", LB_VILLAGES), townsBehind("Eeschw", LB_VILLAGES), townsBehind("Housen", LB_VILLAGES).includes("Hosingen"), townsBehind("Winseler", LB_VILLAGES), townsBehind("Wa", LB_VILLAGES)],
+  [["Winseler"], ["Eschweiler"], true, [], []]);
+check("a title explained, where the word is clear", [titleMeans("Kannerfasbal zu Boxer", "fr"), titleMeans("Bicherbus", "de"), titleMeans("Minnie Maus Bal", "fr"), titleMeans("Kannerfuesbal", "lb"), titleMeans("Flohmarkt – Floumaart", "de")],
+  ["bal de carnaval pour enfants", "Bücherbus, eine fahrende Bibliothek", "", "", ""]);
+check("full, said once", ["Brunch (0-9 mois) (complet)", "Atelier – AUSGEBUCHT", "Petit-déjeuner complet", "(ausgebucht)"].map(withoutSoldOut), ["Brunch (0-9 mois)", "Atelier", "Petit-déjeuner complet", "(ausgebucht)"]);
 if (failures) process.exit(1);
 console.log("  test-event-lists: all checks passed");

@@ -71,10 +71,15 @@ def place_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     tags = doc.get("tags_raw") or {}
     if tags.get("amenity") == "animal_boarding" and tags.get("shop") != "farm" and tags.get("tourism") != "farm":
         return {"hidden": True, "hidden_reason": "boards animals, nothing to visit"}
+    if str(tags.get("min_age") or "").startswith("18"):
+        return {"hidden": True, "hidden_reason": "for grown-ups only, by its own entry"}
     if doc.get("kind") == "swimming":
         # "Sentosa Spa Privatif" is a sauna for couples, "Piscine scolaire" a school's.
         if tags.get("leisure") == "sauna":
             return {"hidden": True, "hidden_reason": "a sauna, not a pool"}
+        # "Private wellness", says oa6.lu: its pool is hired with the house, by booking.
+        if "oa6.lu" in str(tags.get("website") or ""):
+            return {"hidden": True, "hidden_reason": "a wellness house to hire, not a public pool"}
         if re.search(r"piscine scolaire|schoulschw[äa]mm", str(doc.get("name") or ""), re.I):
             return {"hidden": True, "hidden_reason": "a school's own pool"}
     if doc.get("id") in HOURS_FROM_THEIR_OWN_PAGE:
@@ -116,7 +121,7 @@ def main() -> int:
     plan = []
     for collection, query, change in (
         ("events", {"published": True, "$or": [{"start_date": {"$gte": today}}, {"end_date": {"$gte": today}}]}, event_change),
-        ("places", {"$or": [{"kind": {"$in": ["farm", "swimming"]}}, {"id": {"$in": list(HOURS_FROM_THEIR_OWN_PAGE)}}],
+        ("places", {"$or": [{"kind": {"$in": ["farm", "swimming"]}}, {"tags_raw.min_age": {"$regex": "^18"}}, {"id": {"$in": list(HOURS_FROM_THEIR_OWN_PAGE)}}],
                     "hidden": {"$ne": True}}, place_change),
     ):
         for doc in db[collection].find(query):

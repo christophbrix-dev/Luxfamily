@@ -15,6 +15,8 @@ export function paragraphs(text: string): string[] {
     .replace(/(\p{Ll})(?=U\d{1,2}\s?:)/gu, "$1\n")
     // A flag or a sign at the head of a part.
     .replace(/\s*(?=\p{Regional_Indicator}{2})|\s+(?=(?:📅|📍|🕒|⏰|🎟|➡|👉|•)\uFE0F?\s?\S)/gu, "\n")
+    // "… an Hoftiere Uhrzeiten & Preise: 20 €": a heading ran into the line before.
+    .replace(/(\p{Ll}|[)!€])\s+(?=(?:Uhrzeiten|Öffnungszeiten|Preise|Termine|Vorherige Anmeldung|Anmeldung|Umeldung|Horaires|Tarifs?|Inscription|Lieu|Ort|Plaz|Treffpunkt)(?: (?:&|und|et|a) \p{Lu}\p{L}+)?\s?:)/gu, "$1\n")
     .split(/\n+/).map((line) => line.trim()).filter(Boolean);
   return lines.flatMap((line) => {
     if (line.length <= LONG) return [line];

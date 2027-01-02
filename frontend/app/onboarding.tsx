@@ -38,7 +38,7 @@ import { onAccent, type Palette, shadowFor } from "@/src/theme";
 type Step = "persona" | "ages" | "interests" | "cantons" | "budget" | "done";
 
 /**
- * `?edit=persona` or `?edit=ages` opens it to change answers already given:
+ * `?edit=persona`, or any other question by its name, opens it to change answers already given:
  * they are filled in, and no answer is written until "Save" (the colour is not
  * an answer: it changes the app at once, wherever it is picked). It used to clear
  * them on the way in, so looking and turning back cost the reader everything.
@@ -50,7 +50,8 @@ export default function OnboardingScreen() {
   // them, the form would be empty and "Save" would write that.
   if (!ready) return null;
   const from = userProfile.persona && userProfile.persona !== "skipped" ? userProfile : null;
-  const start = edit === "ages" && from?.persona === "family" ? "ages" : "persona";
+  // Only with answers to change: whoever skipped begins at the first question.
+  const start: Step = from && (edit === "cantons" || edit === "interests" || edit === "budget" || (edit === "ages" && from.persona === "family")) ? edit : "persona";
   return <Wizard editing={!!edit} start={start} from={edit ? from : null} />;
 }
 
@@ -71,9 +72,9 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
 
   const stepOrder: Step[] = useMemo(() => {
     if (selectedPersona?.askChildAges) {
-      return ["persona", "ages", "interests", "cantons", "budget", "done"];
+      return ["persona", "ages", "cantons", "interests", "budget", "done"];
     }
-    return ["persona", "interests", "cantons", "budget", "done"];
+    return ["persona", "cantons", "interests", "budget", "done"];
   }, [selectedPersona]);
 
   const currentStepIdx = stepOrder.indexOf(step);
@@ -483,9 +484,15 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
           <Text style={styles.why} testID="onb-why">{t(editing && selectedPersona?.askChildAges && childAges.length === 0 && step !== "ages" ? "agesMissing" : step === "interests" ? "pickOneInterest" : step === "ages" ? "pickOneAge" : "pickOneFirst", lang)}</Text>
         ) : null}
         {/* One wrong age was changed through five more questions: the big button led on. */}
-        {editing && step !== "done" && step !== "budget" ? (
-          <TouchableOpacity onPress={goNext} disabled={!canProceed} style={styles.onward} accessibilityRole="button" testID="onb-onward">
+        {editing && canProceed && step !== "done" && step !== "budget" ? (
+          <TouchableOpacity onPress={goNext} style={styles.onward} accessibilityRole="button" testID="onb-onward">
             <Text style={styles.onwardTxt}>{t("otherQuestions", lang)}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {/* Who they are and where they live is enough to begin; fourteen taps were not. */}
+        {!editing && (step === "interests" || step === "budget") && canSave ? (
+          <TouchableOpacity onPress={finish} style={styles.onward} accessibilityRole="button" testID="onb-enough">
+            <Text style={styles.onwardTxt}>{t("enoughForNow", lang)}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -496,7 +503,6 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
         message={pickLang(ONBOARDING_COPY.skipWarnBody, lang)}
         confirmLabel={pickLang(ONBOARDING_COPY.skipConfirm, lang)}
         cancelLabel={pickLang(ONBOARDING_COPY.cancel, lang)}
-        destructive
         onConfirm={skipForReal}
         onCancel={() => setAskingToSkip(false)}
       />

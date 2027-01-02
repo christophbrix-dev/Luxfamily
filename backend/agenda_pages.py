@@ -25,7 +25,7 @@ _DETAIL = re.compile(r"/agenda/[a-z-]+/(20\d{2}-\d{2}-\d{2})/([^/?#]+)")
 _SLUG_DATE = re.compile(r"-20\d{2}-\d{2}-\d{2}(?:-\d{2}-\d{2})?$")
 
 _LABELS = {
-    "when": r"datum und uhrzeit|date et heure|date and time|datum",
+    "when": r"datum und uhrzeit|date (?:et|&) (?:heure|horaire)|date and time|datum",
     "where": r"ort|lieu|localisation|location",
     "host": r"veranstalter|organisateur|organizer",
     "price": r"tarif|preis|prix",
@@ -118,6 +118,17 @@ def _times(when: str) -> str:
     if not clocks or clocks[0] == "00:00":
         return ""
     return " - ".join(dict.fromkeys(clocks[:2]))
+
+
+def french_page(html: str, url: str) -> Optional[str]:
+    """Where the same event stands in French, as the page itself says it."""
+    for link in BeautifulSoup(html, "lxml").find_all("link", hreflang="fr", href=True):
+        there = urljoin(url, link["href"])
+        # Their own agenda and nothing else; the name in the address is another one.
+        match = _DETAIL.search(there)
+        if match and there != url and there.split("/")[2] == url.split("/")[2] and match.group(1) in url:
+            return there
+    return None
 
 
 def read_agenda_page(html: str, link: AgendaLink) -> Optional[AgendaPage]:

@@ -2108,6 +2108,14 @@ def _kinds_named(q: str) -> List[str]:
                    for part in map(_singular, re.split(r"\s*[/,]\s*", str(text))))]
 
 
+def _part_of_kind(q: str, kinds: List[str]) -> Dict[str, Any]:
+    """Bowling alleys and trampoline parks are one kind here. Who asks for a
+    trampoline gets no bowling alley, and the other way round."""
+    if kinds != ["bowling_etc"]:
+        return {}
+    return {"tags_raw.leisure": "trampoline_park" if _plain(q).startswith("tramp") else "bowling_alley"}
+
+
 def _singular(text: str) -> str:
     """"Aires de jeux" as "aire de jeux"."""
     return " ".join(word[:-1] if len(word) > 4 and word.endswith("s") else word for word in _plain(text).split())
@@ -2131,6 +2139,8 @@ async def list_places(
     limit: int = 200,
     # "MIGO" found nothing: the search in the app knew the events only.
     q: Optional[str] = Query(None, max_length=60),
+    # "Wanseler" is Winseler on the map. The app knows both names and sends ours along.
+    town: Optional[List[str]] = Query(None, max_length=10),
     # There are 7,856 places and this endpoint could return at most 200 of
     # them, with no way to ask for the next ones. The events list has had skip
     # since it was written; this one never did, so the app showed the first
@@ -2170,7 +2180,9 @@ async def list_places(
         # Under $and: a position brings an $or of its own.
         by_name: List[Dict[str, Any]] = [{field: needle} for field in ("name", "village", "near_street", "commune")]
         if kinds := _kinds_named(q):
-            by_name.append({"kind": {"$in": kinds}})
+            by_name.append({"kind": {"$in": kinds}, **_part_of_kind(q, kinds)})
+        if town:
+            by_name += [{field: {"$in": town}} for field in ("village", "commune")]
         query["$and"] = [{"$or": by_name}]
 
     projection: Dict[str, Any] = {"_id": 0, "tags_raw": 0}

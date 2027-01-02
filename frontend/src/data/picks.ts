@@ -113,7 +113,7 @@ export type HandPick = {
   /** Required on the baby list, and only there: what is said, and where. */
   baby?: { says: readonly (keyof typeof BABY)[]; sources: readonly string[] };
   /** In euros, as their own page or the tourist office has it on that day. */
-  price?: { child: readonly (readonly [ages: string, price: string])[]; adult?: string; /** Who goes along without playing. */ along?: string; hours?: number; read: string };
+  price?: { child: readonly (readonly [ages: string, price: string])[]; adult?: string; /** Who goes along without playing. */ along?: string; hours?: number; /** What else has to be said, a key of strings.ts. */ longer?: "poolLonger"; read: string };
   /** What to look for to find what is on there. */
   events?: string;
   /** A way to walk: its length and how hard, as the tourist office has it. */
@@ -157,7 +157,7 @@ export const PICKS: readonly HandPick[] = [
 
   // Pools with something for small children
   { id: "aquanatour", what: "pool", name: "AquaNat'Our", town: "Hosingen", sign: "🏊", lists: ["rain"],
-    lat: 49.992832, lng: 6.097084, url: `${VISIT}pool-complex-aquanatour`, price: { child: [["6–16", "8,20"]], adult: "12,20", hours: 4, read: "2027-01-02" } },
+    lat: 49.992832, lng: 6.097084, url: `${VISIT}pool-complex-aquanatour`, price: { child: [["0–5", "0"], ["6–16", "5,50"]], adult: "8", hours: 2, longer: "poolLonger", read: "2027-01-02" } },
   // A school's pool: a few hours in the evening are for everybody.
   { id: "wiltz-pool", what: "pool", name: "Schwämm Wolz", town: "Wiltz", sign: "🏊", lists: ["rain"],
     village: { lat: 49.9663, lng: 5.9333 }, address: "Piscine, Wiltz", fewHours: true, url: `${VISIT}swimming-pool-wiltz` },
@@ -227,7 +227,7 @@ export const PICKS: readonly HandPick[] = [
   { id: "op-der-lou", what: "playground", name: "Spillplaatz op der Lou", town: "Noertrange", sign: "🛝", lists: ["sun"],
     lat: 49.979579, lng: 5.911075 },
   { id: "waassersenneswee", what: "trail", name: "Waassersënneswee", town: "Lultzhausen", sign: "💧", lists: ["sun"],
-    lat: 49.88104, lng: 5.906847, url: `${EISLEK}tour/wassersenneswee`, walk: { km: 2.7, hard: "easy" } },
+    lat: 49.889797, lng: 5.899711, url: `${EISLEK}tour/wassersenneswee`, walk: { km: 2.7, hard: "easy" } },
   { id: "deierepad", what: "trail", name: "Déierepad Kautenbach", town: "Kautenbach", sign: "🦊", lists: ["sun"],
     village: { lat: 49.952845, lng: 6.019334 }, address: "Gare, Kautenbach", url: `${EISLEK}tour/animal-trail-kautenbach`, walk: { km: 3.9, hard: "medium" } },
   { id: "mam-robi", what: "trail", name: "Mam Robi duerch de Bësch", town: "Hosingen", sign: "🧝", lists: ["sun"],
@@ -279,6 +279,9 @@ export const PICKS: readonly HandPick[] = [
     setDates: true, baby: { says: ["changing", "pushchairs"], sources: ["https://www.luxembourg-city.com/en/place/other/visite-guidee-parents-bebes-wcd47j"] } },
 ];
 
+/** How a place is on the day somebody wants to go. */
+export type PickState = "open" | "later" | "soon" | "shut";
+
 export type PickRow = HandPick & {
   /** From where the reader stands. */
   distanceKm?: number;
@@ -325,9 +328,15 @@ export function asRow(
   };
 }
 
+/** For the search: Redange at 22 km stood below Rodange at 48. */
+export const nearestFirst = (rows: readonly PickRow[]): PickRow[] =>
+  rows.map((p) => ({ p, km: p.distanceKm ?? p.fromHome?.km ?? Infinity })).sort((a, b) => a.km - b.km || 0).map(({ p }) => p);
+
 /**
- * One list, in the order a family can use it: where one can go right now, then
- * with a booking, then what is shut today, then for the season; nearest first, then those whose distance we do not know.
+ * One list, in the order a family can use it: what is surely open, what opens
+ * later, what we do not know, what closes within the hour, then with a booking,
+ * then what is shut, then for the season; nearest first, then those whose distance we do not know.
+ * `today` is the day one wants to go, so it may be tomorrow.
  * Without a position it goes by `home`, the nearest of the cantons the reader
  * chose, and says how far from there: that is where they live, not where they stand.
  * With neither it keeps the order it was written in.
@@ -335,12 +344,18 @@ export function asRow(
 export function picksFor(
   list: PickList, today: string, here: Point | null, distance: (a: Point, b: Point) => number,
   home: readonly (Point & { canton: string })[] = [],
-  /** What is written down for today: shut or over already, those come later. */
-  noMore: (id: string) => boolean = () => false,
+  /** What is written down for that day, where anything is. */
+  how: (p: HandPick) => PickState | null = () => null,
 ): PickRow[] {
   // With a child pulling at one's coat a place one cannot go to now is no first
   // suggestion: PLOMM led the list and takes bookings only.
-  const rank = (p: PickRow) => (p.closed ? 3 : noMore(p.id) || shutThen(p, today) ? 2 : p.bookAhead || p.fewHours ? 1 : 0);
+  const rank = (p: PickRow) => {
+    const state = how(p);
+    // Written down for the very day, it beats what is usual on that weekday.
+    if (p.closed) return 6;
+    if (state) return { open: 0, later: 1, soon: 3, shut: 5 }[state];
+    return shutThen(p, today) ? 5 : p.bookAhead || p.fewHours ? 4 : 2;
+  };
   const from: readonly Point[] = here ? [here] : home;
   const away = (p: HandPick) => {
     const at = point(p);
@@ -353,11 +368,11 @@ export function picksFor(
       || (from.length ? away(a) - away(b) || 0 : 0));
 }
 
-/** With a baby that door comes first; then rain in the forecast puts "rain" first. */
-export function listOrder(weatherCode: number | null, baby = false): PickList[] {
-  if (baby) return ["baby", ...listOrder(weatherCode).filter((list) => list !== "baby")];
+/** With a baby that door comes first; then rain in the forecast, or the dark, puts "rain" first. */
+export function listOrder(weatherCode: number | null, baby = false, dark = false): PickList[] {
+  if (baby) return ["baby", ...listOrder(weatherCode, false, dark).filter((list) => list !== "baby")];
   // WMO codes: from 51 on something falls from the sky.
   if (weatherCode !== null && weatherCode >= 51) return [...PICK_LISTS];
-  if (weatherCode !== null && weatherCode <= 2) return ["sun", "rain", "wheelchair", "calm", "baby"];
+  if (!dark && weatherCode !== null && weatherCode <= 2) return ["sun", "rain", "wheelchair", "calm", "baby"];
   return [...PICK_LISTS];
 }
