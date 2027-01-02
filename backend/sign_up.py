@@ -27,6 +27,13 @@ _WITHOUT = re.compile(rf"(?<!\w)(?:ohne|ouni|sans|keine|keng|no|without)\s+(?:\w
 _FOR_SOME = re.compile(r"(?<!\w)(?:gruppen?|groupes?|groups?|gruppe|schulklassen?|klassen?|classes|scolaires|visites?|führung(?:en)?|tours?)(?!\w)", re.I)
 
 
+def _for_some(text: str, match: "re.Match[str]") -> bool:
+    """Within the sentence: "Anmeldung erforderlich. Gruppen bitte anrufen." is for all."""
+    before = re.split(r"[.!?]\s", text[max(0, match.start() - 30):match.start()])[-1]
+    after = re.split(r"[.!?]", text[match.end():match.end() + 30])[0]
+    return bool(_FOR_SOME.search(before + match.group(0) + after))
+
+
 def must_sign_up(text: Optional[str]) -> bool:
     plain = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or ""))
     if _WITHOUT.search(plain):
@@ -35,7 +42,7 @@ def must_sign_up(text: Optional[str]) -> bool:
     for m in _NEED.finditer(plain):
         if _NOT.search(f"{m.group(1)} {m.group(2)}"):
             return False
-        needed |= not _FOR_SOME.search(f"{m.group(1)} {m.group(2)} {plain[m.end():m.end() + 30]}")
+        needed |= not _for_some(plain, m)
     for m in _ONLY_WITH.finditer(plain):
-        needed |= not _FOR_SOME.search(plain[max(0, m.start() - 30):m.end() + 30])
+        needed |= not _for_some(plain, m)
     return needed

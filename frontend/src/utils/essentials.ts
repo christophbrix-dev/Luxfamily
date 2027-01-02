@@ -53,17 +53,21 @@ const LINK = new RegExp(`${SIGN_UP}\\s*:?\\s*(https://[^\\s<>"]+)`, "iu");
  */
 function registrationIn(text: string, link: string | null): Essentials["registration"] {
   const only = ONLY_WITH.exec(text);
-  const forSome = (from: number, to: number) => FOR_SOME.test(text.slice(Math.max(0, from), to));
+  // Within the sentence: "Anmeldung erforderlich. Gruppen bitte anrufen." is for all.
+  const forSome = (from: number, to: number) => {
+    const before = text.slice(Math.max(0, from - 30), from).split(/[.!?]\s/).pop() ?? "";
+    return FOR_SOME.test(before + text.slice(from, to) + text.slice(to, to + 30).split(/[.!?]/)[0]);
+  };
   let yes = false, no = false, unclear = false;
   // Only the groups, or the guided tour beside what one walks into: worth a
   // question, and no "must". backend/sign_up.py goes by the same rules.
   if (only) {
-    if (forSome(only.index - 30, only.index + only[0].length + 30)) unclear = true;
+    if (forSome(only.index, only.index + only[0].length)) unclear = true;
     else yes = true;
   }
   for (const m of text.matchAll(NEED)) {
     if (HAS_NOT.test(`${m[1] ?? ""} ${m[2] ?? ""}`)) no = true;
-    else if (forSome(m.index ?? 0, (m.index ?? 0) + m[0].length + 30)) unclear = true;
+    else if (forSome(m.index ?? 0, (m.index ?? 0) + m[0].length)) unclear = true;
     else yes = true;
   }
   for (const sentence of text.split(/(?<=[.!?])\s/)) {

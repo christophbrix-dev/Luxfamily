@@ -55,7 +55,7 @@ def test_the_events_own_page_too(app_module, run, client):
 
 def test_sign_up():
     assert must_sign_up("Vorherige Anmeldung erforderlich.") and must_sign_up("Uniquement sur inscription") and must_sign_up("Anmeldung ist obligatorisch") and must_sign_up("Voranmeldung erforderlich")
-    assert must_sign_up("Entrée gratuite sur réservation")
+    assert must_sign_up("Entrée gratuite sur réservation") and must_sign_up("Anmeldung erforderlich. Gruppen bitte anrufen.")
     for text in ("Anmeldung nicht erforderlich", "Keine Anmeldung nötig", "Sans inscription.", "Anmeldung: 12 34 56", "", None,
                  "Keine Voranmeldung nötig", "Eintritt frei, keine Voranmeldung erforderlich", "Keine Platzreservierung erforderlich",
                  "No pre-registration required", "Réservation obligatoire pour les groupes.", "Anmeldung für Gruppen erforderlich",
