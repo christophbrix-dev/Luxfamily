@@ -149,7 +149,10 @@ const CODES: Record<string, SpokenLang> = { LU: "lb", LB: "lb", DE: "de", FR: "f
 // "LU/FR/DE/EN", or "LU DE FR" as the nature parks write it. In capitals "DE"
 // is a French word too, so without a slash the row has to begin with LU.
 const ROW = /\b(?:LU|LB|DE|FR|EN|PT)(?:\s?\/\s?(?:LU|LB|DE|FR|EN|PT)\b)+|\bLU(?:\s(?:DE|FR|EN|PT)\b)+/;
-const WRITTEN = /sous-titr|subtit|untertit|ënnertit|\b(?:st|vo|ov)\b|text|flyer|broch|dokument/i;
+// With slashes it is also how leaflets, forms and boards are labelled: only where
+// the line is about languages. backend/written_in.py goes by the same rules.
+const ABOUT = /sprach|sproch|langue|language|lingua|l[ií]ngua|gesproch|geschwat|\bparl/i;
+const PRINTED = /sous-titr|subtit|untertit|ënnertit|\b(?:st|vo|ov|film|kino|livres?|books?)\b|cin[ée]|text|buch|bücher|bicher|flyer|dokument|formul/i;
 const TITLE: readonly [SpokenLang, RegExp][] = [
   ["en", /\(EN\)|\bin english\b|\ben anglais\b/i], ["de", /\(DE\)|\bauf deutsch\b|\bin deutscher sprache\b|\ben allemand\b/i],
   ["fr", /\(FR\)|\ben français|\bauf französisch\b|\bin french\b/i],
@@ -158,11 +161,13 @@ const TITLE: readonly [SpokenLang, RegExp][] = [
 
 function spokenIn(title: string, text: string): SpokenLang[] {
   const found = ROW.exec(text);
-  // Subtitles, or what a leaflet is printed in, is not what is spoken.
-  const written = found && WRITTEN.test(text.slice(Math.max(0, found.index - 25), found.index));
-  const row = written ? null : found?.[0].match(/[A-Z]{2}/g);
-  if (row) return [...new Set(row.map((code) => CODES[code]))];
-  return TITLE.filter(([, sign]) => sign.test(title)).map(([lang]) => lang);
+  if (found) {
+    const before = text.slice(Math.max(0, found.index - 60), found.index);
+    if (!PRINTED.test(before.slice(-25)) && (!found[0].includes("/") || ABOUT.test(before))) {
+      return [...new Set((found[0].match(/[A-Z]{2}/g) ?? []).map((code) => CODES[code]))];
+    }
+  }
+  return PRINTED.test(title) ? [] : TITLE.filter(([, sign]) => sign.test(title)).map(([lang]) => lang);
 }
 
 export function essentials(title: string, description: string): Essentials {

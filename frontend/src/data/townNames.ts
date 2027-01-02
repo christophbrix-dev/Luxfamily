@@ -101,3 +101,26 @@ const OTHER_NAMES: Record<string, readonly string[]> = {
 export function otherNames(town: string | null | undefined): readonly string[] {
   return OTHER_NAMES[(town ?? "").normalize("NFC")] ?? [];
 }
+
+const folded = (name: string): string => name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+
+// Typed like a commune and the name of a part of one, or of its canton.
+const PARTS: Record<string, string> = {
+  Esch: "Esch-sur-Alzette", Redange: "Redange-sur-Attert", "Réiden": "Redange-sur-Attert", Redingen: "Redange-sur-Attert", Capellen: "Mamer",
+  Bascharage: "Käerjeng", "Nidderkäerjeng": "Käerjeng", Mondorf: "Mondorf-les-Bains", Munneref: "Mondorf-les-Bains", Hosingen: "Parc Hosingen",
+  Housen: "Parc Hosingen", Noertrange: "Winseler", Nörtringen: "Winseler", "Näertrech": "Winseler", Berle: "Winseler", "Bärel": "Winseler", Doncols: "Winseler",
+  Munshausen: "Clervaux", Marnach: "Clervaux", Heinerscheid: "Clervaux", Eschweiler: "Wiltz", Weidingen: "Wiltz", Lultzhausen: "Esch-sur-Sûre",
+};
+
+/** Just across the border: there the app knows nothing, and says so. */
+export const isAbroad = (question: string): boolean =>
+  /^(bastogne|bastnach|baaschtnech|houffalize|saint-?vith|st\.? ?vith|arlon|arel|trier|treves|tréier|bitburg|prum|thionville|diddenuewen|metz|longwy|saarbrucken|saarburg)$/.test(folded(question));
+
+/** The commune somebody typed, under any of its names and whole; null for everything else. */
+export function communeAsked(question: string, communes: readonly string[]): string | null {
+  const asked = folded(question);
+  if (asked.length < 3) return null;
+  const part = Object.keys(PARTS).find((name) => folded(name) === asked);
+  if (part) return PARTS[part];
+  return communes.find((town) => [town, ...otherNames(town)].some((name) => folded(name) === asked)) ?? null;
+}

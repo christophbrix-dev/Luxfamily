@@ -91,6 +91,8 @@ check("a row without", spoken("Herborn 75 € LU DE FR Anmeldung"), ["lb", "de",
 check("in the title", [spoken("", "Visit for children (FR)"), spoken("", "Führung in deutscher Sprache"), spoken("", "Visite guidée en français")], [["fr"], ["de"], ["fr"]]);
 check("a book translated is no language spoken", spoken("traduits en plusieurs langues, chanté en luxembourgeois"), []);
 check("subtitles and leaflets", ["Sous-titres FR/EN", "OV st FR/DE", "Texte in FR/DE verfügbar"].map((s) => spoken(s)), [[], [], []]);
+check("what is printed is not spoken", ["Broschüre erhältlich DE/FR", "Livret disponible FR/DE/EN", "Anmeldeformular: DE/FR", "Website LU/FR", "Panneaux explicatifs FR/DE"].map((s) => spoken(s)), [[], [], [], [], []]);
+check("nor is a film or a book", [spoken("", "Film sous-titré en français"), spoken("", "Livres en français")], [[], []]);
 check("capitals are not a row", [spoken("VILLE DE LUXEMBOURG"), spoken("CONCERT DE EN PLEIN AIR")], [[], []]);
 
 if (failures) process.exit(1);

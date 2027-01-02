@@ -16,6 +16,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MapPreview } from "@/src/components/MapPreview";
 import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { ReportCard } from "@/src/components/ReportCard";
+import { townIn } from "@/src/data/lbTowns";
+import { eventWhen } from "@/src/utils/eventWhen";
+import { capital } from "@/src/i18n/languageLine";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
@@ -120,7 +123,7 @@ export default function EventDetail() {
       [ev.status ? `${optionLabel(ev.status, lang)}: ` : soldOut(ev.title) ? `${t("soldOut", lang)}: ` : "",
         pickLang(ev.title, lang) || ev.title.en].join(""),
       [dateRange(ev.start_date, ev.end_date), ev.time].filter(Boolean).join(" · "),
-      [ev.venue, ev.town].filter(Boolean).join(", "), page,
+      [ev.venue, townIn(lang, ev.town)].filter(Boolean).join(", "), page,
     ];
     setShared(await shareText(lines.filter(Boolean).join("\n")));
   };
@@ -153,7 +156,7 @@ export default function EventDetail() {
   return (
     <View style={styles.wrap}>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
-        <View style={styles.hero}>
+        <View style={[styles.hero, ev.image ? null : { height: insets.top + 74 }]}>
           {ev.image ? (
             <Image source={{ uri: ev.image }} style={StyleSheet.absoluteFillObject} />
           ) : (
@@ -189,6 +192,8 @@ export default function EventDetail() {
           {/* Below the picture, as on the cards: most pictures are posters, and
               a title printed over a poster can read neither. */}
           <Text style={styles.title} accessibilityRole="header">{pickLang(ev.title, lang) || ev.title.en}</Text>
+          {/* When and where first. It came after the sharing and the essentials. */}
+          <Text style={styles.whenWhere} testID="event-when">{[eventWhen(ev, lang), townIn(lang, ev.town)].filter(Boolean).join(" · ")}</Text>
           {ev.status ? (
             <View style={styles.calledOff} testID="event-status">
               <Ionicons name="alert-circle" size={20} color="#fff" />
@@ -268,7 +273,7 @@ export default function EventDetail() {
               <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
             ) : null}
             <Text style={styles.locTxt}>
-              {ev.town}{ev.canton !== ev.town ? `, ${ev.canton}` : ""} · {t("countryName", lang)}
+              {townIn(lang, ev.town)}{ev.canton !== ev.town ? `, ${townIn(lang, ev.canton)}` : ""} · {t("countryName", lang)}
             </Text>
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
               <MapPreview lat={ev.lat} lng={ev.lng} height={170} approximate={!exact} />
@@ -319,6 +324,9 @@ export default function EventDetail() {
 
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("about", lang)}</Text>
+            {!foreign && lang !== "pt" && ev.text_langs?.includes(lang) && ev.text_langs[0] !== lang ? (
+              <Text style={styles.locTxt} testID="event-also-in">{capital(t("textAlsoIn", lang))}</Text>
+            ) : null}
             {foreign ? (
               <Text style={styles.locTxt} testID="event-language">
                 {t("textIn", lang).replace("{language}", languageName(foreign, lang))}
@@ -396,6 +404,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
   },
   backBtnSimpleTxt: { color: onAccent(mode), fontWeight: "700" },
   hero: { height: 300, overflow: "hidden", borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  whenWhere: { marginTop: 6, fontSize: 16, fontWeight: "700", color: palette.primaryDark },
   heroTop: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 18 },
   roundBtn: {
     width: 42,

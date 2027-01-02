@@ -98,6 +98,10 @@ export type ApiEvent = {
    * of the list is the second kind.
    */
   text_lang?: "lb" | "de" | "fr" | "en" | null;
+  /** Printed below each other, in this order; empty when it is one. */
+  text_langs?: ("lb" | "de" | "fr" | "en")[];
+  /** Said by the organiser to be spoken there. */
+  spoken?: ("lb" | "de" | "fr" | "en" | "pt")[];
   geocode_precision?: string;
   /** The hall and its street, where the source names them; "" otherwise. */
   venue?: string;
@@ -147,7 +151,7 @@ export type ApiEventSummary = Pick<
   | "id" | "title" | "short" | "type" | "status" | "canton" | "town" | "category"
   | "age_min" | "age_max" | "start_date" | "end_date" | "time"
   | "price_adult" | "price_child" | "price_free" | "price_source"
-  | "text_lang" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
+  | "text_lang" | "text_langs" | "spoken" | "age_source" | "geocode_precision" | "image" | "lat" | "lng"
   | "featured" | "published" | "rating" | "view_count"
   | "accessibility_wheelchair" | "sensory_friendly" | "free_parking"
 > & { source_name?: string | null };

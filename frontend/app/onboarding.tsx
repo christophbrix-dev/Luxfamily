@@ -26,6 +26,7 @@ import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { pickLang } from "@/src/i18n/pickLang";
 import { t } from "@/src/i18n/strings";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
+import { townIn } from "@/src/data/lbTowns";
 import { agesInWords, ageText } from "@/src/i18n/childAge";
 import { CHILD_AGES, isSingleAge } from "@/src/utils/homePicks";
 import { AccentPicker } from "@/src/components/AccentPicker";
@@ -442,7 +443,7 @@ function Wizard({ editing, start, from }: { editing: boolean; start: Step; from:
               {preferredCantons.length > 0 && (
                 <SummaryRow
                   icon="location-outline"
-                  label={preferredCantons.join(" · ")}
+                  label={preferredCantons.map((c) => townIn(lang, c)).join(" · ")}
                 />
               )}
               {budget && (

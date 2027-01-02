@@ -30,8 +30,12 @@ import { placeName } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
 import { CANTONS, type Canton } from "@/src/data/places";
-import { otherNames } from "@/src/data/townNames";
-import { homePoints } from "@/src/utils/cantons";
+import { COMMUNE_POINTS } from "@/src/data/communePoints";
+import { townIn } from "@/src/data/lbTowns";
+import { kmFromTown } from "@/src/i18n/fromTown";
+import { foldPlaces, trailKm } from "@/src/utils/placeLists";
+import { communeAsked, isAbroad, otherNames } from "@/src/data/townNames";
+import { fromHome, homePoints } from "@/src/utils/cantons";
 import {
   EVENT_GROUPS, type EventGroup, PLACE_GROUPS, TRAILS, inGroups, lookOf, lookOfPlace, trailOf,
 } from "@/src/data/eventGroups";
@@ -238,8 +242,8 @@ export default function Explore() {
         lat: e.lat,
         lng: e.lng,
         title: pickLang(e.title, lang) ?? e.title.en ?? "",
-        town: e.town,
-        canton: e.canton,
+        town: townIn(lang, e.town),
+        canton: townIn(lang, e.canton),
         ...lookOf(e.category, groups),
         featured: e.featured,
         btnLabel: t("openDetails", lang),
@@ -360,13 +364,17 @@ export default function Explore() {
       // A slow answer for a view or a choice the user has already left must not
       // overwrite the pins for what they are actually looking at.
       if (seq !== placesSeq.current) return;
-      const shown = rows
+      const found = rows
         .filter((p: ApiPlace) => {
           const trail = trailOf(p.kind);
           return mode === "routes" ? trail !== null && trails[trail] : trail === null;
         })
         // A route has no coordinate at all; it is drawn from its shape.
         .filter((p: ApiPlace) => (p.lat !== null && p.lng !== null) || p.path_parts?.length);
+      // The shortest trail first: the nearest one was always the E3.
+      const shown = mode === "routes"
+        ? found.map((p) => ({ p, far: trailKm(p.path_parts) ?? Infinity })).sort((a, b) => a.far - b.far).map(({ p }) => p)
+        : foldPlaces(found);
       setPlaceRows(shown);
       // Nearest first, so the answer is complete as far out as its last row.
       const reach = rows[rows.length - 1]?.distance_km ?? 0;
@@ -532,6 +540,36 @@ export default function Explore() {
     // Already sent there from the last known position, unless they have moved.
     if (!(wentTo.current && distanceKm(wentTo.current, coords) < 2)) leaveFor(coords);
   }, [answers, coords, leaveFor]);
+
+  const farOf = (p: ApiPlace): string => {
+    if (mode === "routes") {
+      const km = trailKm(p.path_parts);
+      // Whole kilometres of what is drawn; of the long ones only a part is ours.
+      return km === null || km > 60 ? "" : `≈ ${Math.max(1, Math.round(km))} km`;
+    }
+    if (coords && nearLuxembourg(coords) && p.lat !== null && p.lng !== null) return `${distanceKm(coords, { lat: p.lat, lng: p.lng }).toFixed(1)} km`;
+    const far = fromHome(p, userProfile.preferredCantons, 0);
+    return far ? kmFromTown(far, lang, "kmFrom", true) : "";
+  };
+
+  /** "Wanseler" has nothing on just now: then what is around it. */
+  const village = useMemo(() => communeAsked(query, Object.keys(COMMUNE_POINTS)), [query]);
+  const around = (next: Mode) => {
+    if (!village) return;
+    const [lat, lng] = COMMUNE_POINTS[village];
+    goingHome.current = true;
+    homeRef.current = "going";
+    // Out of whatever was chosen: a filter left on would answer "0" once more.
+    onFilters(DEFAULT_FILTERS);
+    setCanton(null);
+    setQuery("");
+    setPlaceGroup(null);
+    chooseMode(next);
+    // As far out as it takes to have something on the map, as around home.
+    const seen = viewRef.current;
+    const reach = seen ? seen.reachKm * 2 ** (seen.zoom - TOWN_ZOOM) : 4;
+    mapRef.current?.focus(lat, lng, next === "events" ? homeZoom({ lat, lng }, events ?? [], reach) : PLACES_FROM_ZOOM);
+  };
 
   /** No event answers "piscine": the pools, and those around home first. */
   const toPlaces = (group: string) => {
@@ -744,7 +782,7 @@ export default function Explore() {
             testID="explore-canton-btn"
           >
             <Text style={styles.cantonBtnTxt} numberOfLines={1}>
-              {canton ?? t("cantonKind", lang)}
+              {canton ? townIn(lang, canton) : t("cantonKind", lang)}
             </Text>
             <Ionicons name="chevron-down" size={18} color={palette.textMuted} />
           </TouchableOpacity>
@@ -806,6 +844,7 @@ export default function Explore() {
             mode={mode}
             kindLabel={kindLabel}
             nameOf={nameOf}
+            farOf={farOf}
             onPick={(id) => {
               mapRef.current?.showPlace(id);
               scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -824,7 +863,7 @@ export default function Explore() {
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
                   // a failure. Said out loud, it reads as the map working.
-                  canton ? ` · ${canton}`
+                  canton ? ` · ${townIn(lang, canton)}`
                     : !narrowed && followsView(view) ? ` · ${t("inThisView", lang)}` : ""
                 }`}
         </Text>}
@@ -838,8 +877,19 @@ export default function Explore() {
           <View style={styles.empty} testID="explore-empty">
             <Ionicons name="leaf-outline" size={40} color={palette.textMuted} />
             <Text style={styles.emptyTxt}>
-              {t(activeFilterCount > 0 || narrowed ? "noMatch" : "noResults", lang)}
+              {village && activeFilterCount === 0 ? t("nothingIn", lang).replace("{town}", query.trim())
+                : t(activeFilterCount > 0 ? "noMatch" : "noResults", lang)}
             </Text>
+            {village ? (
+              <>
+                <TouchableOpacity onPress={() => around("events")} style={styles.emptyBtn} accessibilityRole="button" testID="explore-around">
+                  <Text style={styles.emptyBtnTxt}>{t("whatsAround", lang)}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => around("places")} style={styles.emptyBtn} accessibilityRole="button" testID="explore-around-places">
+                  <Text style={styles.emptyBtnTxt}>{t("placesAround", lang)}</Text>
+                </TouchableOpacity>
+              </>
+            ) : isAbroad(query) ? <Text style={styles.emptyTxt} testID="explore-only-lu">{t("onlyLuxembourg", lang)}</Text> : null}
             {placeGroupFor(query) ? (
               <TouchableOpacity
                 onPress={() => toPlaces(placeGroupFor(query) as string)}
@@ -847,7 +897,7 @@ export default function Explore() {
                 accessibilityRole="button"
                 testID="explore-to-places"
               >
-                <Text style={styles.emptyBtnTxt}>{t("places", lang)}: {placeGroupLabel(placeGroupFor(query) as string)}</Text>
+                <Text style={styles.emptyBtnTxt}>{t("places", lang)}{lang === "fr" ? " : " : ": "}{placeGroupLabel(placeGroupFor(query) as string)}</Text>
               </TouchableOpacity>
             ) : null}
             {activeFilterCount > 0 || narrowed ? (
@@ -879,7 +929,7 @@ export default function Explore() {
                 </Text>
                 <Text style={styles.resultSub} numberOfLines={1}>
                   {[
-                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), e.town || e.canton,
+                    soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), townIn(lang, e.town || e.canton),
                     filters.age.length && !ageKnown(e) ? t("ageNotStated", lang) : null,
                   ].filter(Boolean).join(" · ")}
                 </Text>
@@ -937,7 +987,7 @@ export default function Explore() {
                 accessibilityState={{ selected: canton === c }}
                 testID={`explore-canton-${c ?? "all"}`}
               >
-                <Text style={[styles.spotRowTitle, { flex: 1 }]}>{c ?? t("allCantons", lang)}</Text>
+                <Text style={[styles.spotRowTitle, { flex: 1 }]}>{c ? townIn(lang, c) : t("allCantons", lang)}</Text>
                 <Text style={styles.cantonCount}>{count(c ? perCanton.filter((e) => e.canton === c) : perCanton)}</Text>
                 <Ionicons
                   name={canton === c ? "checkmark-circle" : "ellipse-outline"}
@@ -1117,8 +1167,10 @@ export default function Explore() {
  * hold a name and a position, not a page.
  */
 function PlaceResults({
-  rows, tooFar, failed, onRetry, cut, mode, kindLabel, nameOf, onPick, onCloser,
+  rows, tooFar, failed, onRetry, cut, mode, kindLabel, nameOf, farOf, onPick, onCloser,
 }: {
+  /** What tells this "Spillplaz, Wiltz" from the next: how far, or how long. */
+  farOf: (p: ApiPlace) => string;
   rows: ApiPlace[] | null;
   tooFar: boolean;
   failed: boolean;
@@ -1175,7 +1227,9 @@ function PlaceResults({
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.resultTitle} numberOfLines={1}>{nameOf(p) || kind || t("places", lang)}</Text>
-              {p.name && kind && !nameOf(p).startsWith(kind) ? <Text style={styles.resultSub} numberOfLines={1}>{kind}</Text> : null}
+              {[p.name && kind && !nameOf(p).startsWith(kind) ? kind : "", farOf(p)].some(Boolean) ? (
+                <Text style={styles.resultSub} numberOfLines={1}>{[p.name && kind && !nameOf(p).startsWith(kind) ? kind : "", farOf(p)].filter(Boolean).join(" · ")}</Text>
+              ) : null}
             </View>
             <Ionicons name="locate-outline" size={18} color={palette.textMuted} />
           </TouchableOpacity>

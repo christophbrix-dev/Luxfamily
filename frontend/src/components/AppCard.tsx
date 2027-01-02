@@ -8,7 +8,10 @@ import { optionLabel } from "@/src/i18n/optionLabels";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
 import { soldOut } from "@/src/utils/eventLists";
-import { languageName } from "@/src/i18n/languageNames";
+import { townIn } from "@/src/data/lbTowns";
+import { kmFromTown } from "@/src/i18n/fromTown";
+import { fromHome } from "@/src/utils/cantons";
+import { languageLine } from "@/src/i18n/languageLine";
 import { t } from "@/src/i18n/strings";
 import type { Place } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -26,7 +29,9 @@ type Props = {
 export function AppCard({ item, large = false, onPress, testID }: Props) {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
-  const { lang, saved, toggleSave } = useApp();
+  const { lang, saved, toggleSave, userProfile } = useApp();
+  // A point that is only the middle of a canton says nothing about how far.
+  const far = item.precision === "canton" ? null : fromHome(item, userProfile.preferredCantons);
   // A live record is addressed by its real id; the demo entries only have
   // their numeric one.
   const savedId = item.sourceId ?? String(item.id);
@@ -35,7 +40,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   const short = pickLang(item.short, lang);
   // On the card already: whoever reads no German should not have to open it to
   // find out. Where the text does not let us tell, nothing is said.
-  const written = item.textLang;
+  const languages = languageLine({ text: item.textLang, texts: item.textLangs, spoken: item.spoken }, lang);
   const price = priceOnCard(cardPrice(item.priceFree, item.priceAdult, item.priceChild, item.priceSource), lang);
   // Every live card said "Event", which is what all of them are. When it is on
   // is what a parent looks for first.
@@ -100,16 +105,16 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
           {pickLang(item.title, lang)}
         </Text>
         {short ? <Text style={styles.short} numberOfLines={2}>{short}</Text> : null}
-        {written && written !== lang ? (
-          <Text style={styles.metaText} testID={`card-language-${item.id}`}>{t("textIn", lang).replace("{language}", languageName(written, lang))}</Text>
+        {languages ? (
+          <Text style={[styles.languages, languages.welcome && styles.welcome]} testID={`card-language-${item.id}`}>{languages.line}</Text>
         ) : null}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
             <Text style={styles.metaText}>
               {item.distanceKm !== undefined
-                ? `${item.distanceKm.toFixed(1)} km · ${item.town}`
-                : item.town}
+                ? `${item.distanceKm.toFixed(1)} km · ${townIn(lang, item.town)}`
+                : [townIn(lang, item.town), far ? kmFromTown(far, lang) : ""].filter(Boolean).join(" · ")}
             </Text>
           </View>
           {/* Without a word here an ice bath stood under "for children 0-3"
@@ -200,6 +205,8 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   title: { fontSize: 16, fontWeight: "700", color: palette.textPrimary },
   titleLarge: { fontSize: 19, letterSpacing: -0.2 },
   short: { marginTop: 4, fontSize: 13, color: palette.textSecondary },
+  languages: { marginTop: 4, fontSize: 12, color: palette.textSecondary },
+  welcome: { color: palette.primaryDark, fontWeight: "700" },
   metaRow: {
     marginTop: 12,
     flexDirection: "row",

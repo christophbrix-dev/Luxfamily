@@ -68,6 +68,10 @@ export type Place = {
   /** What the description is written in, where that is clear. */
   priceFree?: boolean;
   priceSource?: string;
+  /** How well the point is known: "address", "street", "locality", "commune", "canton". */
+  precision?: string;
+  textLangs?: ("lb" | "de" | "fr" | "en")[];
+  spoken?: ("lb" | "de" | "fr" | "en" | "pt")[];
   textLang?: "lb" | "de" | "fr" | "en" | null;
   ageMin: number;
   ageMax: number;

@@ -14,6 +14,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Lang } from "@/src/data/places";
+import { townIn } from "@/src/data/lbTowns";
+import { languageLine } from "@/src/i18n/languageLine";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
 import { ageLabel } from "@/src/utils/toPlace";
@@ -61,7 +63,7 @@ function shortDate(iso: string, lang: Lang): string {
   const d = new Date(iso);
   const month = MONTHS[lang]?.[d.getMonth()]?.slice(0, 3)
                 ?? d.toLocaleDateString(undefined, { month: "short" });
-  return `${d.getDate()}. ${month}`;
+  return lang === "fr" ? `${d.getDate()} ${month.toLowerCase()}` : lang === "en" || lang === "pt" ? `${d.getDate()} ${month}` : `${d.getDate()}. ${month}`;
 }
 
 function groupEvents(
@@ -373,6 +375,7 @@ function EventRow({
   const styles = useMemo(() => makeStyles(palette, shadow, effective), [palette, shadow, effective]);
   const venue = isVenue(event);
   const price = priceOnCard(cardPrice(event.price_free, event.price_adult, event.price_child, event.price_source), lang);
+  const languages = languageLine({ text: event.text_lang, texts: event.text_langs, spoken: event.spoken }, lang);
   const ageStated = ageLabel(event.age_min, event.age_max, event.age_source === "event");
   const today = todayIso();
   // The box answers "when can I go", so a running event shows today rather
@@ -431,7 +434,7 @@ function EventRow({
           <View style={styles.metaRow}>
             <Ionicons name="location-outline" size={11} color={palette.textSecondary} />
             <Text style={styles.metaTxt} numberOfLines={1}>
-              {event.town}{event.canton !== event.town ? ` · ${event.canton}` : ""}
+              {townIn(lang, event.town)}{event.canton !== event.town ? ` · ${townIn(lang, event.canton)}` : ""}
             </Text>
           </View>
           <View style={styles.metaRow}>
@@ -440,6 +443,12 @@ function EventRow({
               {venue ? t("alwaysOpen", lang) : (event.time || t("timeNotStated", lang))}
             </Text>
           </View>
+          {languages ? (
+            <View style={styles.metaRow} testID={`event-language-${event.id}`}>
+              <Ionicons name="chatbubble-outline" size={11} color={languages.welcome ? palette.primaryDark : palette.textSecondary} />
+              <Text style={[styles.metaTxt, languages.welcome && { color: palette.primaryDark, fontWeight: "700" }]} numberOfLines={1}>{languages.line}</Text>
+            </View>
+          ) : null}
           {price || ageStated ? (
             <View style={styles.metaRow} testID={`event-facts-${event.id}`}>
               <Ionicons name={ageStated ? "people-outline" : "pricetag-outline"} size={11} color={palette.textSecondary} />

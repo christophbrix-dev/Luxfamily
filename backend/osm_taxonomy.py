@@ -371,14 +371,14 @@ CATEGORIES = {
     # ---------- Sport & Schwimmen ----------
     "ice_rink": {
         "label_de": "Eislaufbahn", "label_fr": "Patinoire",
-        "label_lb": "Aisstadion",  "label_en": "Ice rink",
+        "label_lb": "Äisstadion",  "label_en": "Ice rink",
         "label_pt": "Pista de gelo",
         "group": "sport", "base_score": 75,
         "filters": ['["leisure"="ice_rink"]'],
     },
     "climbing": {
         "label_de": "Klettern (Halle / Fels)", "label_fr": "Escalade",
-        "label_lb": "Klammeren",                "label_en": "Climbing",
+        "label_lb": "Klammen",                "label_en": "Climbing",
         "label_pt": "Escalada",
         "group": "sport", "base_score": 70,
         "filters": [
