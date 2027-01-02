@@ -27,7 +27,8 @@ logger = logging.getLogger("lux-backend.villages")
 URL = "https://api.geoportail.lu/geocode/reverse"
 PAUSE_SECONDS = 0.4
 # A point that is itself only the middle of a commune has no village to name.
-EXACT = ("address", "street", "place", "exact")
+# The middle of a village has: "Centre Culturel Eschweiler" stood there as Wiltz.
+EXACT = ("address", "street", "place", "exact", "locality")
 # Three quarters of these have no name, and a list of them no use without one.
 KINDS = ("playground", "water_playground", "skatepark", "minigolf", "swimming", "farm", "picnic", "bbq", "park")
 PER_RUN = 150
@@ -57,7 +58,7 @@ def _point(doc: Dict[str, Any]) -> str:
 def _waiting(db, limit: int):
     events = db.events.find({"published": True, "geocode_precision": {"$in": list(EXACT)},
                              "start_date": {"$gte": time.strftime("%Y-%m-%d")}},
-                            {"lat": 1, "lng": 1, "town": 1, "village_of": 1}).sort("start_date", 1)
+                            {"lat": 1, "lng": 1, "town": 1, "village_of": 1, "geocode_precision": 1}).sort("start_date", 1)
     # "Kirchberg" is a quarter and as near as it gets.
     yield from ((db.events, doc, doc["town"]) for doc in events
                 # Asked once for each point, and again when the event moves.
@@ -83,6 +84,8 @@ def name_villages(db, limit: int = PER_RUN, write: bool = True) -> Tuple[int, in
             if found is None:
                 break
             asked += 1
+            if found and doc.get("geocode_precision") == "locality":
+                found["near_street"] = ""  # the street beside the middle of the village is not where it is
             named += bool(found)
             if write:
                 collection.update_one({"_id": doc["_id"]}, {"$set": {**(found or {"village": "", "near_street": ""}), "village_of": _point(doc)}})

@@ -91,7 +91,7 @@ SIGNALS: Dict[str, str] = {
         r"spillfest|kannerspillplaz"
     ),
     "Sports": (
-        r"\bsports?\b|sportiv|kampfsport|tournoi|turnier|badminton|\bbbc\b|zumba|\bdarts\b|"
+        r"\bsports?\b|sportiv|\b\w*cup\b(?! ?cake)|kampfsport|tournoi|turnier|badminton|\bbbc\b|zumba|\bdarts\b|"
         r"(?<!freien )\b(?!(?:kreis|ver|ab)lauf\b)\w*lauf\b|\b(?!kreesl)\w{4,}laf\b|(?<!hall de )(?<!salle de )gymnasti|pilates|stretching|aerobic|cornhole|"
         r"marathon|yoga|qigong|\bivv\b|marche populaire|"
         r"marche internationale|futtball|foussball|fußball|\bfootball|handball|v[ée]lo\b"

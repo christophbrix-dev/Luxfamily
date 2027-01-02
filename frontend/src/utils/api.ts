@@ -414,6 +414,8 @@ export const api = {
     ids?: readonly string[];
     /** In the name, the street or the village. */
     q?: string;
+    /** What the map calls the village somebody named in Lëtzebuergesch. */
+    towns?: readonly string[];
     group?: string;
     /** One category, such as "fitness_trail". */
     kind?: string;
@@ -434,6 +436,7 @@ export const api = {
       q.set("near_lng", String(opts.near.lng));
       q.set("radius_km", String(opts.radiusKm ?? 10));
     }
+    for (const town of opts.towns ?? []) q.append("town", town);
     for (const id of opts.ids ?? []) q.append("ids", id);
     if (opts.geometry) q.set("geometry", "true");
     q.set("limit", String(opts.limit ?? 60));

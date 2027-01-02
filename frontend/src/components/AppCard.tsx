@@ -7,14 +7,17 @@ import { pickLang } from "@/src/i18n/pickLang";
 import { optionLabel } from "@/src/i18n/optionLabels";
 import { priceOnCard } from "@/src/i18n/priceText";
 import { cardPrice } from "@/src/utils/eventFacts";
-import { soldOut } from "@/src/utils/eventLists";
+import { soldOut, withoutSoldOut } from "@/src/utils/eventLists";
 import { whereIn } from "@/src/i18n/where";
-import { agesInWords } from "@/src/i18n/childAge";
-import { notFor, onlyFor } from "@/src/utils/homePicks";
+import { titleMeans } from "@/src/i18n/glossary";
+import { agesInWords, ageYears } from "@/src/i18n/childAge";
+import { ageSpan, notFor, onlyFor } from "@/src/utils/homePicks";
+import { duringSchool } from "@/src/utils/schoolDays";
 import { writtenFor } from "@/src/utils/textLang";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { fromHome } from "@/src/utils/cantons";
 import { languageLine } from "@/src/i18n/languageLine";
+import { colon } from "@/src/i18n/colon";
 import { t } from "@/src/i18n/strings";
 import type { Place } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
@@ -41,11 +44,13 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   const isSaved = saved.includes(savedId);
   const photo = hasOwnPhoto(item.image);
   const short = pickLang(item.short, lang);
+  const title = withoutSoldOut(pickLang(item.title, lang) ?? "");
+  const means = titleMeans(title, lang);
   // On the card already: whoever reads no German should not have to open it to
   // find out. Where the text does not let us tell, nothing is said.
   const languages = languageLine({ text: writtenFor({ text_lang: item.textLang, field_langs: item.fieldLangs }, lang), texts: item.textLangs, spoken: item.spoken }, lang);
   const price = priceOnCard(cardPrice(item.priceFree, item.priceAdult, item.priceChild, item.priceSource), lang)
-    || (large && item.startDate && !item.priceAdult ? t("priceNotStated", lang) : "");
+    || (item.startDate && !item.priceAdult ? t("priceNotStated", lang) : "");
   // Two children, and it is for one of them: that has to be on the card.
   const family = userProfile.persona === "family" ? userProfile.childAgeGroups : [];
   const one = onlyFor(item, family);
@@ -95,14 +100,16 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
       {/* Below the picture, never on it: most pictures here are posters, and a
           title printed over a poster can read neither. */}
       <View style={styles.cardBody}>
-        <Text style={[styles.title, large && styles.titleLarge]} numberOfLines={2}>
-          {pickLang(item.title, lang)}
+        <Text style={[styles.title, large && styles.titleLarge]} numberOfLines={3}>
+          {title}
         </Text>
+        {means ? <Text style={styles.short}>{means}</Text> : null}
         {short ? <Text style={styles.short} numberOfLines={2}>{short}</Text> : null}
         {languages ? (
           <Text style={[styles.languages, languages.welcome && styles.welcome]} testID={`card-language-${item.id}`}>{languages.line}</Text>
         ) : null}
         {one.length ? <Text style={styles.onlyFor} testID={`card-only-${item.id}`}>{t("fitsOnly", lang).replace("{ages}", agesInWords(one, lang)).replace("{others}", agesInWords(notFor(item, family), lang))}</Text> : null}
+        {duringSchool(item, family.map(ageSpan)) ? <Text style={styles.onlyFor} testID={`card-school-${item.id}`}>{t("schoolTime", lang)}</Text> : null}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
             <Ionicons name="location-outline" size={12} color={palette.textSecondary} />
@@ -117,7 +124,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
           {item.ageStated !== false && !item.age ? null : (
             <View style={styles.metaItem}>
               <Ionicons name="people-outline" size={12} color={palette.textSecondary} />
-              <Text style={styles.metaText}>{item.ageStated === false ? t("ageNotStated", lang) : item.age}</Text>
+              <Text style={styles.metaText}>{item.ageStated === false ? t("ageNotStated", lang) : ageYears(item.age, lang)}</Text>
             </View>
           )}
           {price ? (
@@ -143,7 +150,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
     </TouchableOpacity>
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel={`${t(isSaved ? "unsave" : "save", lang)}: ${pickLang(item.title, lang)}`}
+      accessibilityLabel={`${t(isSaved ? "unsave" : "save", lang)}${colon(lang)}${title}`}
       onPress={() => toggleSave(savedId)}
       style={styles.saveBtn}
       hitSlop={8}
@@ -177,7 +184,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   imageWrap: { position: "relative" },
   imageLarge: { height: 190 },
   // Without a picture there is nothing to give the room to.
-  imageNone: { height: 92 },
+  imageNone: { height: 60 },
   imageSmall: { height: 140 },
   image: { width: "100%", height: "100%" },
   noPhoto: {
@@ -194,7 +201,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,0.92)",
   },
-  badgeText: { fontSize: 11, fontWeight: "700", color: ON_WHITE },
+  badgeText: { fontSize: 12, fontWeight: "700", color: ON_WHITE },
   // White on this red is 6.5 : 1. The theme's red is for icons and is too light.
   statusBadge: {
     position: "absolute",
@@ -208,11 +215,11 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
   statusText: { fontSize: 12, fontWeight: "800", color: "#fff" },
   saveBtn: {
     position: "absolute",
-    top: 12,
-    right: 12,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    top: 8,
+    right: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "rgba(255,255,255,0.92)",
     justifyContent: "center",
     alignItems: "center",
@@ -233,5 +240,5 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>) =>
     rowGap: 4,
   },
   metaItem: { flexDirection: "row", gap: 4, alignItems: "center", flexShrink: 1 },
-  metaText: { flexShrink: 1, fontSize: 11, color: palette.textSecondary, fontWeight: "500" },
+  metaText: { flexShrink: 1, fontSize: 13, color: palette.textSecondary, fontWeight: "500" },
 });

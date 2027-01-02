@@ -112,7 +112,7 @@ export const HOME_CHIPS: readonly HomeChip[] = ["All", "Today", "Tomorrow", "Thi
 // A tournament of the under-elevens is for those who play in it.
 const NEVER_KIDS = /d[iî]ner[- ]?spectacle|championnat|championship|meisterschaft|turn[ée]ier|turnier|tournoi|tournament/i;
 const KIDS =
-  /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|minnie|mickey|spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter|\byouth\b|krabbel|teenager|\bados?\b|b[ée]b[ée]|journée des jeunes/i;
+  /kanner|kinder|enfant|children|\bkids?\b|famil|jugend|jeunesse|mudamini|minnie|mickey|(?<!heem|bei)spill|bricol|puppe|marionnet|zirk|cirque|märchen|\bcontes?\b|bicherbus|jeune public|\belter|\byouth\b|krabbel|teenager|\bados?\b|b[ée]b[ée]|journée des jeunes/i;
 // In running text only the plain words count: a cast list says "matspillen",
 // and a play about growing up says "enfance".
 // And a family that is invited, not one that a play is about: "La famille est
@@ -254,6 +254,10 @@ function score(
 /** Nine before nineteen, and what states no time after those that do. */
 const clock = (p: Pickable) => (/^\d{1,2}:\d{2}/.exec(p.time ?? "")?.[0] ?? "99:99").padStart(5, "0");
 
+/** Filed there, or a day for families that has crafts in it: the winter farm was a "festival" only. */
+const ofKind = (p: Pickable, chip: HomeChip): boolean =>
+  p.category.includes(chip) || (chip === "Workshops" && /atelier|bastel|bricol|kreativ|créati/i.test(words(p)) && isForKids(p));
+
 /** The best few for this chip, soonest first. `late`: too late for it today. */
 export function homePicks<T extends Pickable>(
   all: readonly T[], chip: HomeChip, today: string, photo: (url?: string) => boolean, count = 4,
@@ -271,6 +275,11 @@ export function homePicks<T extends Pickable>(
     : chip === "All" ? [today, plus(today, 7)]
     : [today, plus(today, 45)];
 
+  // A belt for 75 € stood first under "workshops, for children of 3 and 6". What is
+  // meant for children comes alone, and only without any of it the rest.
+  const byKind = chip === "Nature" || chip === "Workshops";
+  const meant = !byKind || all.some((p) => !p.status && within(p, span[0], span[1]) && ofKind(p, chip) && forReader(p, ages) && !tooDear(p, most));
+
   // The library bus stops in ten villages, and a museum announces one workshop
   // in three languages at the same hour. One suggestion of either is enough.
   const seen = new Set<string>();
@@ -287,12 +296,12 @@ export function homePicks<T extends Pickable>(
     // exhibition on social housing, because nothing else was on that day.
     // Whoever asks for nature or crafts gets what there is of it, only nothing for
     // grown-ups and no hike of twelve kilometres.
-    .filter((p) => !withChildren(ages) || (chip === "Nature" || chip === "Workshops"
-      ? !forGrownUps(p) && !FOR_SCHOOLS.test(words(p)) && !notForThese(p, ages) && !tooFarOnFoot(p, ages) && !(isLate(p) && !isForKids(p)) : forReader(p, ages)))
+    .filter((p) => !withChildren(ages) || (meant ? forReader(p, ages)
+      : !forGrownUps(p) && !FOR_SCHOOLS.test(words(p)) && !notForThese(p, ages) && !tooFarOnFoot(p, ages) && !(isLate(p) && !isForKids(p))))
     // "Spillowend" from seven to half past ten is a games night for grown-ups.
     .filter((p) => !(chip === "Kids" && !p.ageStated && EVENING.test(p.time ?? "")))
     .filter((p) => notRuledOut(p, ages) && !tooDear(p, most))
-    .filter((p) => (chip === "Kids" ? isForKids(p) : chip === "Nature" || chip === "Workshops" ? p.category.includes(chip) : true))
+    .filter((p) => (chip === "Kids" ? isForKids(p) : byKind ? ofKind(p, chip) : true))
     .map((p) => ({ p, s: score(p, today, photo, ages, nearness, most, likes) }))
     .sort((a, b) => b.s - a.s)
     .filter(({ p }) => isNew(p))

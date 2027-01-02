@@ -250,7 +250,7 @@ CATEGORIES = {
     },
     "cycle_route": {
         "label_de": "Radweg", "label_fr": "Piste cyclable",
-        "label_lb": "Vëlosweeër", "label_en": "Cycle route",
+        "label_lb": "Vëloswee", "label_en": "Cycle route",
         "label_pt": "Ciclovia",
         "group": "hike", "base_score": 60, "relations_only": True,
         "filters": ['["route"="bicycle"]["type"="route"]'],

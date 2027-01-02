@@ -18,6 +18,8 @@ export function languageLine({ text, texts = [], spoken = [] }: Languages, lang:
     text && text !== lang ? t("textIn", lang).replace("{language}", languageName(text, lang)) : "",
     // Below another one, where nobody scrolls to.
     lang !== "pt" && texts.includes(lang) && texts[0] !== lang ? t("textAlsoIn", lang) : "",
+    // A dance stood under "text in German", and a French family stayed away.
+    text && text !== lang && !spoken.length ? t("spokenUnknown", lang) : "",
   ].filter(Boolean);
   return parts.length ? { welcome: spoken.includes(lang) || (lang !== "pt" && texts.includes(lang)), line: capital(parts.join(" · ")) } : null;
 }

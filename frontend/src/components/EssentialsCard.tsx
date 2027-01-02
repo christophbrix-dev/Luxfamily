@@ -7,6 +7,7 @@ import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { languageName } from "@/src/i18n/languageNames";
 import { euro } from "@/src/i18n/priceText";
+import { colon } from "@/src/i18n/colon";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii } from "@/src/theme";
 import { type Essentials, essentials, type YoungPrice } from "@/src/utils/essentials";
@@ -38,7 +39,7 @@ export function EssentialsCard({ title, text, lang, signUpUrl = "" }: { title: s
   const open = (url: string) => void Linking.openURL(url).catch(() => {});
   return (
     <View style={styles.card} testID="event-essentials">
-      <Text style={styles.title} accessibilityRole="header">{t("essentials", lang)}</Text>
+      <Text style={styles.title} accessibilityRole="header">{t(registration || young.length || spoken.length ? "essentials" : "phoneNumber", lang)}</Text>
       {registration ? (
         <Row icon="create-outline" label={t("signUp", lang)} value={t(SIGN_UP[registration], lang)} styles={styles} palette={palette} />
       ) : null}
@@ -61,7 +62,7 @@ export function EssentialsCard({ title, text, lang, signUpUrl = "" }: { title: s
               style={styles.btn}
               onPress={() => open(`${phone.sms ? "sms" : "tel"}:${phone.dial}`)}
               accessibilityRole="link"
-              accessibilityLabel={`${t(phone.sms ? "byMessage" : "phoneNumber", lang)}: ${phone.shown}`}
+              accessibilityLabel={`${t(phone.sms ? "byMessage" : "phoneNumber", lang)}${colon(lang)}${phone.shown}`}
               testID="essentials-phone"
             >
               <Ionicons name={phone.sms ? "chatbox-outline" : "call-outline"} size={18} color={palette.primaryDark} />

@@ -16,11 +16,13 @@ import { stateInWords } from "@/src/i18n/today";
 import { dayState } from "@/src/utils/dayHours";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { shortDay } from "@/src/i18n/dates";
+import { colon } from "@/src/i18n/colon";
 import { t } from "@/src/i18n/strings";
 import { type Palette, radii, shadowFor } from "@/src/theme";
 import type { ApiPlace, PlaceLabels, PlacesMeta } from "@/src/utils/api";
 import { todayIso } from "@/src/utils/eventDates";
 import { openLabel, openState } from "@/src/utils/openingHours";
+import { outdoorPoolInWinter } from "@/src/utils/placeLists";
 import { openMaps } from "@/src/utils/openMaps";
 import { placeTitle, readableHours } from "@/src/utils/placeWords";
 
@@ -40,7 +42,7 @@ const GROUP_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   hike: "trail-sign-outline",
   animals: "paw-outline",
   culture: "school-outline",
-  sport: "water-outline",
+  sport: "basketball-outline",
 };
 
 /** "Closed. Opens again on 16.1.2027", or that nobody has said when. */
@@ -65,7 +67,7 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
   const byDay = usePickHours();
   const now = useNow();
   const day = pick ? dayState(byDay?.[pick.id]?.days, todayIso(now), now) : null;
-  const season = seasonText(p.id, lang);
+  const season = seasonText(p.id, lang) || (!p.opening_hours && outdoorPoolInWinter(p, todayIso()) ? t("outdoorWinter", lang) : "");
   const state = season || day ? null : openLabel(p.kind, p.opening_hours, lang);
   const commune = p.commune ? townIn(lang, p.commune) : "";
   const village = p.village && p.village !== p.commune ? `${townIn(lang, p.village)}${commune ? ` (${commune})` : ""}` : commune;
@@ -84,7 +86,7 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
         testID={`place-open-${p.id}`}
       >
         <View style={[styles.iconWrap, { backgroundColor: meta?.groups[p.group]?.color ?? palette.primaryLight }]}>
-          <Ionicons name={GROUP_ICONS[p.group] ?? "location-outline"} size={18} color="#fff" />
+          <Ionicons name={(p.kind === "swimming" ? "water-outline" : GROUP_ICONS[p.group]) ?? "location-outline"} size={18} color="#fff" />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.title} numberOfLines={open ? undefined : 2}>{name}</Text>
@@ -93,7 +95,7 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
             {/* Only when we are sure. Where hours are stored but do not settle it — a
                 season, a holiday, "by appointment" — the row says to check. */}
             {season ? <Text style={styles.season} testID={`place-season-${p.id}`}>{season}</Text>
-              : day ? <Text style={[styles.openState, day.kind === "open" ? styles.openNow : styles.closedNow]}>{stateInWords(day, lang)}</Text>
+              : day ? <Text style={[styles.openState, day.kind === "open" && !day.soon ? styles.openNow : styles.closedNow]}>{stateInWords(day, lang)}</Text>
               : pick?.bookAhead ? <Text style={styles.season}>{t("bookAhead", lang)}</Text>
               : state ? <Text style={[styles.openState, openState(p.kind, p.opening_hours) === "open" ? styles.openNow : styles.closedNow]}>{state}</Text>
               : p.opening_hours ? <Text style={styles.check}>{t("checkOpen", lang)}</Text> : null}
@@ -115,7 +117,7 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
                 onPress={() => openMaps(p.lat as number, p.lng as number, name)}
                 style={styles.btn}
                 accessibilityRole="link"
-                accessibilityLabel={`${t("openInMaps", lang)}: ${name}`}
+                accessibilityLabel={`${t("openInMaps", lang)}${colon(lang)}${name}`}
                 testID={`place-map-${p.id}`}
               >
                 <Ionicons name="map-outline" size={18} color={palette.primaryDark} />
@@ -127,7 +129,7 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
                 onPress={() => void Linking.openURL(p.source_ref).catch(() => {})}
                 style={styles.btn}
                 accessibilityRole="link"
-                accessibilityLabel={`${t("onOsm", lang)}: ${name}`}
+                accessibilityLabel={`${t("onOsm", lang)}${colon(lang)}${name}`}
                 testID={`place-osm-${p.id}`}
               >
                 <Ionicons name="open-outline" size={18} color={palette.primaryDark} />
@@ -141,7 +143,7 @@ export function PlaceRow({ place: p, meta, far }: { place: ApiPlace; meta: Place
               </TouchableOpacity>
             ) : null}
             {phone.length >= 6 ? (
-              <TouchableOpacity onPress={() => void Linking.openURL(`tel:${phone}`).catch(() => {})} style={styles.btn} accessibilityRole="link" accessibilityLabel={`${t("phoneNumber", lang)}: ${p.phone}`} testID={`place-tel-${p.id}`}>
+              <TouchableOpacity onPress={() => void Linking.openURL(`tel:${phone}`).catch(() => {})} style={styles.btn} accessibilityRole="link" accessibilityLabel={`${t("phoneNumber", lang)}${colon(lang)}${p.phone}`} testID={`place-tel-${p.id}`}>
                 <Ionicons name="call-outline" size={18} color={palette.primaryDark} />
                 <Text style={styles.btnTxt}>{p.phone}</Text>
               </TouchableOpacity>

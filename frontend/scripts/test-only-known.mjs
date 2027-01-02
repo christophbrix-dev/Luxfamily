@@ -87,7 +87,7 @@ for (const [min, max, stated, label] of [[6, 99, true, "6+"], [5, 9, true, "5-9"
 }
 const eventPage = code("app/event/[id].tsx");
 check("nor does the event page", /ageLabel\(ev\.age_min, ev\.age_max, ev\.age_source === "event"\)/.test(eventPage), true);
-check("and it says when nobody gave one", /age \|\| t\("ageNotStated", lang\)/.test(eventPage), true);
+check("and it says when nobody gave one", /ageYears\(age, lang\) \|\| t\("ageNotStated", lang\)/.test(eventPage), true);
 check("the title is not printed over the poster", /heroTitle|LinearGradient/.test(eventPage), false);
 
 // --- no fixed English on the screens a family sees ------------------------------------

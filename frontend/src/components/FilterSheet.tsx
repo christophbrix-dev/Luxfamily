@@ -95,6 +95,8 @@ export function FilterSheet({
             onPress={onClose}
             hitSlop={10}
             style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t("close", lang)}
             testID="filter-close-btn"
           >
             <Text style={styles.closeTxt}>✕</Text>
@@ -258,7 +260,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     justifyContent: "space-between",
     marginBottom: 22,
   },
-  closeBtn: { width: 32, height: 32, justifyContent: "center", alignItems: "center" },
+  closeBtn: { width: 44, height: 44, justifyContent: "center", alignItems: "center" },
   closeTxt: { fontSize: 16, color: palette.textSecondary },
   title: { fontSize: 19, fontWeight: "700", color: palette.textPrimary },
   resetTxt: { color: palette.primary, fontWeight: "600", fontSize: 14 },

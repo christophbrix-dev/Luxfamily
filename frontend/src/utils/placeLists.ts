@@ -24,6 +24,15 @@ export function foldPlaces<T extends Row>(rows: readonly T[]): T[] {
   });
 }
 
+/**
+ * The length to print and to sort by. The tourist office's own where we have it.
+ * None for a stump of a cycle route: of Bastogne to Wiltz eight hundred metres are drawn.
+ */
+export function shownKm(kind: string, drawn: number | null, official?: number): number | null {
+  if (official !== undefined) return official;
+  return drawn === null || drawn > 60 || (kind === "cycle_route" && drawn < 3) ? null : drawn;
+}
+
 /** How long a trail is as drawn here: a little less than on foot, and only its part in the country. */
 export function trailKm(parts: readonly (readonly (readonly number[])[])[] | undefined): number | null {
   let sum = 0;
@@ -38,3 +47,7 @@ export function trailKm(parts: readonly (readonly (readonly number[])[])[] | und
   }
   return sum >= 0.3 ? sum : null;
 }
+
+/** Called an open-air pool, and it is not the season. */
+export const outdoorPoolInWinter = (p: { kind: string; name: string | null }, today: string): boolean =>
+  p.kind === "swimming" && /freibad|fräibad|plein[- ]?air|outdoor|open[- ]air/i.test(p.name ?? "") && (today.slice(5) >= "10-01" || today.slice(5) < "05-01");

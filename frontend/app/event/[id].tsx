@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -20,13 +20,13 @@ import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { ReportCard } from "@/src/components/ReportCard";
 import { townIn } from "@/src/data/lbTowns";
 import { whereIn } from "@/src/i18n/where";
-import { kmFromTown } from "@/src/i18n/fromTown";
+import { announcedByLine, kmFromTown } from "@/src/i18n/fromTown";
 import { fromHome } from "@/src/utils/cantons";
 import { writtenFor } from "@/src/utils/textLang";
 import { eventWhen, timeText } from "@/src/utils/eventWhen";
 import { capital } from "@/src/i18n/languageLine";
 import { languageName } from "@/src/i18n/languageNames";
-import { soldOut } from "@/src/utils/eventLists";
+import { soldOut, withoutSoldOut } from "@/src/utils/eventLists";
 import { paragraphs } from "@/src/utils/paragraphs";
 import { shareText } from "@/src/utils/shareEvent";
 import { LoadFailed } from "@/src/components/LoadFailed";
@@ -36,9 +36,11 @@ import { euro } from "@/src/i18n/priceText";
 import { t } from "@/src/i18n/strings";
 import { pickLang } from "@/src/i18n/pickLang";
 import { addressForMaps, announcedBy, dateRange, originalPage, priceNote } from "@/src/utils/eventFacts";
-import { agesInWords } from "@/src/i18n/childAge";
+import { agesInWords, ageYears } from "@/src/i18n/childAge";
 import { notFor, onlyFor } from "@/src/utils/homePicks";
 import { begunAt, isOver, todayIso } from "@/src/utils/eventDates";
+import { titleMeans } from "@/src/i18n/glossary";
+import { daysInWords } from "@/src/i18n/dates";
 import { ageLabel } from "@/src/utils/toPlace";
 import { openMaps } from "@/src/utils/openMaps";
 import { isPrecise } from "@/src/utils/placePrecision";
@@ -65,6 +67,7 @@ export default function EventDetail() {
   // "gone" is an answer; "offline" is none, and can be asked again.
   const [err, setErr] = useState<"gone" | "offline" | null>(null);
   const [poster, setPoster] = useState(false);
+  const pageRef = useRef<ScrollView>(null);
   const [attempt, setAttempt] = useState(0);
   const [shared, setShared] = useState<"shared" | "copied" | "failed" | null>(null);
 
@@ -133,12 +136,13 @@ export default function EventDetail() {
   // Families who came from elsewhere asked themselves whether they were meant.
   const written = writtenFor(ev, lang);
   const foreign = written && written !== lang ? written : null;
+  const title = withoutSoldOut(pickLang(ev.title, lang) || ev.title.en);
   const share = async () => {
     const lines = [
       [ev.status ? `${optionLabel(ev.status, lang)}: ` : soldOut(ev.title) ? `${t("soldOut", lang)}: ` : "",
         pickLang(ev.title, lang) || ev.title.en].join(""),
       [dateRange(ev.start_date, ev.end_date), ev.time].filter(Boolean).join(" · "),
-      [ev.venue, whereIn(ev, lang)].filter(Boolean).join(", "), page, `— ${t("appTitle", lang)}`,
+      [ev.venue, whereIn(ev, lang)].filter(Boolean).join(", "), price.kind === "unknown" ? "" : priceText ?? "", page, `— ${t("appTitle", lang)}`,
     ];
     setShared(await shareText(lines.filter(Boolean).join("\n")));
   };
@@ -171,7 +175,7 @@ export default function EventDetail() {
 
   return (
     <View style={styles.wrap}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
+      <ScrollView ref={pageRef} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
         <View style={[styles.hero, ev.image ? null : { height: insets.top + 74 }]}>
           {ev.image ? (
             // A poster is cut off here; a tap shows all of it.
@@ -210,7 +214,8 @@ export default function EventDetail() {
         <View style={styles.body}>
           {/* Below the picture, as on the cards: most pictures are posters, and
               a title printed over a poster can read neither. */}
-          <Text style={styles.title} accessibilityRole="header">{pickLang(ev.title, lang) || ev.title.en}</Text>
+          <Text style={styles.title} accessibilityRole="header">{title}</Text>
+          {titleMeans(title, lang) ? <Text style={styles.means} testID="event-means">{titleMeans(title, lang)}</Text> : null}
           {/* When and where first. It came after the sharing and the essentials. */}
           <Text style={styles.whenWhere} testID="event-when">{[eventWhen(ev, lang), whereIn(ev, lang)].filter(Boolean).join(" · ")}</Text>
           {ev.status ? (
@@ -274,7 +279,7 @@ export default function EventDetail() {
             <Stat
               icon="calendar-outline"
               label={t("date", lang)}
-              value={dateRange(ev.start_date, ev.end_date)}
+              value={daysInWords(ev.start_date, ev.end_date, lang)}
             />
             <Stat
               icon="time-outline"
@@ -282,7 +287,7 @@ export default function EventDetail() {
               value={timeText(ev, lang)}
             />
             <Stat icon="pricetag-outline" label={t("price", lang)} value={priceText} />
-            <Stat icon="people-outline" label={t("age", lang)} value={age || t("ageNotStated", lang)} />
+            <Stat icon="people-outline" label={t("age", lang)} value={ageYears(age, lang) || t("ageNotStated", lang)} />
             {access ? (
               <Stat icon="accessibility-outline" label={t("accessibilityLabel", lang)} value={access} />
             ) : null}
@@ -292,13 +297,13 @@ export default function EventDetail() {
             <Text style={styles.cardTitle}>{t("location", lang)}</Text>
             {ev.venue ? <Text style={styles.venueTxt} testID="event-venue">{ev.venue}</Text> : null}
             {announcedBy(ev) ? (
-              <Text style={styles.addressTxt} testID="event-source">{t("announcedBy", lang)} {announcedBy(ev)}</Text>
+              <Text style={styles.addressTxt} testID="event-source">{announcedByLine(announcedBy(ev) ?? "", lang)}</Text>
             ) : null}
             {ev.venue_address ? (
               <Text style={styles.addressTxt} testID="event-address">{ev.venue_address}</Text>
             ) : null}
             <Text style={styles.locTxt}>
-              {whereIn(ev, lang)}{ev.canton !== ev.town ? `, ${townIn(lang, ev.canton)}` : ""}{townIn(lang, ev.town) === t("countryName", lang) ? "" : ` · ${t("countryName", lang)}`}
+              {[...new Set([whereIn(ev, lang), townIn(lang, ev.canton), t("countryName", lang)])].join(", ")}
             </Text>
             {far ? <Text style={styles.locTxt} testID="event-far">{kmFromTown(far, lang, "fromCanton")}</Text> : null}
             <View style={{ marginTop: 14, borderRadius: 18, overflow: "hidden" }}>
@@ -355,7 +360,7 @@ export default function EventDetail() {
             ) : null}
             {foreign ? (
               <Text style={styles.locTxt} testID="event-language">
-                {t("textIn", lang).replace("{language}", languageName(foreign, lang))}
+                {[t("textIn", lang).replace("{language}", languageName(foreign, lang)), ev.spoken?.length ? "" : t("spokenUnknown", lang)].filter(Boolean).join(" · ")}
               </Text>
             ) : null}
             {paragraphs(text).map((part, index) => <Text key={index} style={styles.about}>{part}</Text>)}
@@ -367,7 +372,7 @@ export default function EventDetail() {
               ))}
             </View>
           </View>
-          <ReportCard key={ev.id} eventId={ev.id} lang={lang} />
+          <ReportCard key={ev.id} eventId={ev.id} lang={lang} onOpen={() => setTimeout(() => pageRef.current?.scrollToEnd({ animated: true }), 80)} />
         </View>
       </ScrollView>
 
@@ -449,6 +454,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof shadowFor>, mode
     justifyContent: "center",
     alignItems: "center",
   },
+  means: { marginTop: -10, fontSize: 15, color: palette.textSecondary },
   title: { color: palette.textPrimary, fontSize: 24, fontWeight: "800", letterSpacing: -0.5, lineHeight: 30 },
   body: { padding: 20, gap: 16 },
   calledOff: {

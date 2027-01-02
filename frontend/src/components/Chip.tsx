@@ -51,9 +51,9 @@ const makeStyles = (palette: Palette, effective: EffectiveTheme) =>
   StyleSheet.create({
     chip: {
       flexShrink: 0,
-      height: 36,
+      minHeight: 44,
       paddingHorizontal: 16,
-      borderRadius: 18,
+      borderRadius: 22,
       borderWidth: 1,
       justifyContent: "center",
       alignItems: "center",
@@ -68,7 +68,7 @@ const makeStyles = (palette: Palette, effective: EffectiveTheme) =>
       backgroundColor: activeFill(palette, effective).backgroundColor,
       borderColor: activeFill(palette, effective).borderColor,
     },
-    label: { fontSize: 13, fontWeight: "600" },
+    label: { fontSize: 14, fontWeight: "600" },
     labelIdle: { color: palette.textSecondary },
     labelActive: { color: activeFill(palette, effective).color },
   });

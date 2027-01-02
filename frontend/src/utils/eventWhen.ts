@@ -16,7 +16,9 @@ export function eventWhen(entry: DatedEntry & { time?: string }, lang: Lang): st
     until: t("runsUntil", lang),
     weekdays: WEEKDAYS[lang],
     day: lang === "de" || lang === "lb" ? undefined : (iso) => dayAndMonth(iso, lang),
-  });
+    running: t("stillOn", lang),
+    since: t("sinceTime", lang),
+  }, new Date());
 }
 
 /** The hour, and whose it is where the thing lasts several days. */

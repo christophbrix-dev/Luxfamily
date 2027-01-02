@@ -88,16 +88,20 @@ _OPEN_END = re.compile(r"\s+(?:oder|und|ou|et|or|and)\s*$", re.IGNORECASE)
 
 def _mended(text: str, source: str) -> str:
     text = _OPEN_END.sub("", _NO_ADDRESS.sub(r"\1", _OR_NO_ADDRESS.sub("", re.sub(r"\s*\[(?:…|\.\.\.)\](?:\s|\\n)*$", " …", text))))
-    if len(text) > 100 and _CUT_SHORT.match(source) and re.search(r"[^\W\d_]$", text):
+    if len(text) > 80 and _CUT_SHORT.match(source) and re.search(r"[^\W\d_]$", text):
         # The last word stays: it may be whole, "Eintritt frei". A single letter is not.
         text = re.sub(r"\s+[^\W\d_]$", "", text) + " …"
     return text
 
 
+# What a house says about itself on every page that has no text of its own.
+_ABOUT_THE_HOUSE = re.compile(r"^through its collection, exhibitions, programmes and partnerships, mudam", re.IGNORECASE)
+
+
 def tidy_text(text: str, title: str) -> str:
     """The description, or "" when it only says the title again."""
     text = re.sub(r"\s{2,}", " ", _SHORTCODE.sub(" ", html.unescape(text or ""))).strip()
-    if _same(text, title) or (len(text) < 200 and _SEE_LEAFLET.match(text)):
+    if _same(text, title) or (len(text) < 200 and _SEE_LEAFLET.match(text)) or _ABOUT_THE_HOUSE.match(text):
         return ""
     return text
 

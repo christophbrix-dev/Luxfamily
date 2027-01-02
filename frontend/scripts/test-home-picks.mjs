@@ -205,12 +205,21 @@ check("twelve kilometres that only the long text names", homePicks([event("Wante
   "Nature", TODAY, photo, 4, kidsAges("family", ["3", "6"])).map((p) => p.title.de), ["Naturspaziergang"]);
 check("and who it is not for", [notFor({ ageStated: true, ageMin: 6, ageMax: 12 }, ["3", "6"]), notFor({ ageStated: true, ageMin: 0, ageMax: 12 }, ["3", "6"])], [["3"], []]);
 
+const belt = event("Vom Leder zum Gürtel", TODAY, { category: ["Workshops"], image: "x" });
+const farm = event("Wanterzauber", TODAY, { category: ["Festivals"], short: same("Weihnachts-Ateliers für die ganze Familie") });
+const crafts = (all) => homePicks(all, "Workshops", TODAY, photo, 4, kidsAges("family", ["3", "6"])).map((p) => p.title.de);
+check("no belt for 75 € beside the crafts for children", [crafts([belt, farm]), crafts([belt])], [["Wanterzauber"], ["Vom Leder zum Gürtel"]]);
+check("a series of concerts is no game", ["Heemspill Featured", "Zum Beispill", "Spillnomëtteg", "Puppespill"].map((name) => isForKids(event(name, TODAY))), [false, false, true, true]);
+
 // --- when --------------------------------------------------------------------
 const words = { today: "Haut", tomorrow: "Muer", until: "Leeft bis", weekdays: ["So", "Mé", "Dë", "Më", "Do", "Fr", "Sa"] };
 const when = (start_date, time, end_date) => whenLabel({ start_date, end_date }, time, TODAY, words);
 check("today", when(TODAY, "19:30 - 21:00"), "Haut · 19:30");
 check("tomorrow, no time", when("2026-12-23", ""), "Muer");
 check("later", when("2026-12-26", "14:00"), "Sa 26.12. · 14:00");
+const live = (time, clock, end) => whenLabel({ start_date: TODAY, end_date: end }, time, TODAY, { ...words, running: "Leeft nach, bis {time}", since: "zanter {time}" }, new Date(`${TODAY}T${clock}:00`));
+check("begun, and until when", [live("16:30 - 22:00", "18:30"), live("16:30", "18:30"), live("16:30 - 22:00", "15:00"), live("11:00", "12:00", "2026-12-23")],
+  ["Leeft nach, bis 22:00", "Haut · zanter 16:30", "Haut · 16:30", "Haut – 23.12."]);
 check("already running", when("2026-11-01", "", "2027-01-31"), "Leeft bis 31.1.");
 check("began, end unknown", when("2026-12-20", ""), "20.12.");
 

@@ -45,7 +45,7 @@ def test_what_the_page_says():
 
 
 @pytest.mark.parametrize("over, ages", [
-    ({"audience": ["pregnancy-1", "1-4", "4-12"]}, (0, 12)), ({"audience": []}, None), ({"audience": ["12-18"]}, (12, 18)),
+    ({"audience": ["pregnancy-1", "1-4", "4-12"]}, (0, 1)), ({"audience": ["1-4", "4-12"], "subtitle": "Spielen"}, (1, 12)), ({"audience": []}, None), ({"audience": ["12-18"]}, (12, 18)),
 ])
 def test_ages(over, ages):
     assert ef.meetings(activity(**over))[0].ages == ages

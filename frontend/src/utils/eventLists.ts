@@ -61,6 +61,10 @@ export function soldOut(title: Text): boolean {
   return Object.values(title).some((s) => SOLD_OUT.some((sign) => sign.test(s ?? "")) && !/\b(nicht|net|pas|not)\s/i.test(s ?? ""));
 }
 
+/** The same without the word, where a red badge says it already. */
+export const withoutSoldOut = (title: string): string =>
+  title.replace(new RegExp(`\\s*\\((?:[^)]*\\s)?${FULL}(?:\\s[^)]*)?\\)|\\s*[-–|:·]\\s*${FULL}\\s*!*$`, "gi"), "").trim() || title;
+
 const span = (group: string): [number, number] => {
   const [from, to] = group.split("-");
   // "3" is a child of three, "15+" everybody from there on.

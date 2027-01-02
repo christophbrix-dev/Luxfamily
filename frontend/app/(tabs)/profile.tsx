@@ -4,7 +4,9 @@ import React, { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { PERSONAS } from "@/src/data/onboarding";
+import { townIn } from "@/src/data/lbTowns";
+import { BUDGET_OPTIONS, PERSONAS } from "@/src/data/onboarding";
+import { agesInWords } from "@/src/i18n/childAge";
 import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { ConfirmDialog } from "@/src/components/ConfirmDialog";
@@ -81,6 +83,12 @@ export default function Profile() {
     return pickLang(p?.labels, lang) ?? t("notSet", lang);
   })();
 
+  const answers = !userProfile.persona || userProfile.persona === "skipped" ? [] : [
+    ...(userProfile.persona === "family" ? [{ edit: "ages", icon: "happy-outline" as const, label: t("age", lang), value: agesInWords(userProfile.childAgeGroups, lang) }] : []),
+    { edit: "cantons", icon: "location-outline" as const, label: t("cantonKind", lang), value: userProfile.preferredCantons.map((c) => townIn(lang, c)).join(", ") || t("allCantons", lang) },
+    { edit: "budget", icon: "wallet-outline" as const, label: t("budgetWord", lang), value: pickLang(BUDGET_OPTIONS.find((b) => b.id === userProfile.budget)?.labels, lang) ?? "" },
+  ];
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -140,11 +148,27 @@ export default function Profile() {
             </View>
             <Text style={styles.settingsTxt}>{t("personalization", lang)}</Text>
             <View style={{ flex: 1 }} />
-            <Text style={{ fontSize: 11, color: palette.textMuted, marginRight: 8 }}>
-              {personaLabel}
-            </Text>
+            <Text style={styles.answer} numberOfLines={1}>{personaLabel}</Text>
             <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
           </TouchableOpacity>
+          {/* Each answer by itself: another canton took seven taps through all the questions. */}
+          {answers.map((row) => (
+            <TouchableOpacity
+              key={row.edit}
+              style={styles.settingsRow}
+              onPress={() => router.push({ pathname: "/onboarding", params: { edit: row.edit } })}
+              accessibilityRole="link"
+              testID={`profile-answer-${row.edit}`}
+            >
+              <View style={styles.settingsIcon}>
+                <Ionicons name={row.icon} size={18} color={palette.primary} />
+              </View>
+              <Text style={styles.settingsTxt}>{row.label}</Text>
+              <View style={{ flex: 1 }} />
+              <Text style={styles.answer} numberOfLines={1}>{row.value}</Text>
+              <Ionicons name="chevron-forward" size={18} color={palette.textMuted} />
+            </TouchableOpacity>
+          ))}
           {[
             { icon: "color-palette-outline" as const, label: t("colour", lang), to: "/preferences" as const },
             { icon: "business-outline" as const, label: t("forBusinesses", lang), to: "/business" as const },
@@ -262,6 +286,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof import("@/src/th
   safe: { flex: 1, backgroundColor: palette.background },
   scroll: { padding: 20, paddingBottom: 36 },
   h1: { fontSize: 30, fontWeight: "800", color: palette.textPrimary, letterSpacing: -0.5 },
+  answer: { flexShrink: 1, maxWidth: 150, textAlign: "right", fontSize: 13, color: palette.textSecondary, marginRight: 8 },
   userCard: {
     marginTop: 18,
     backgroundColor: palette.surface,
@@ -295,7 +320,7 @@ const makeStyles = (palette: Palette, shadow: ReturnType<typeof import("@/src/th
   },
   stat: { alignItems: "center", flex: 1 },
   statVal: { fontSize: 22, fontWeight: "800", color: palette.textPrimary },
-  statLabel: { fontSize: 11, color: palette.textSecondary, marginTop: 2 },
+  statLabel: { fontSize: 13, color: palette.textSecondary, marginTop: 2 },
   sectionLabel: {
     fontSize: 13,
     fontWeight: "700",

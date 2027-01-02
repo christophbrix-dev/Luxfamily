@@ -14,3 +14,6 @@ export function agesInWords(answers: readonly string[], lang: Lang): string {
 }
 
 export const asked = (answers: readonly string[]): boolean => answers.length > 0 && answers.every(isSingleAge);
+
+/** "0-4 Joer", "6+ Joer": a number alone may be anything. */
+export const ageYears = (label: string | undefined, lang: Lang): string => (label ? `${label} ${t(label === "1" ? "oneYear" : "years", lang)}` : "");

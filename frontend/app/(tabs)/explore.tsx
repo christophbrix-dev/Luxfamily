@@ -29,7 +29,9 @@ import { LoadFailed } from "@/src/components/LoadFailed";
 import { LocationNote } from "@/src/components/LocationNote";
 import { ageSpan, asPickable, forReader, kidsAges, notWithSmall } from "@/src/utils/homePicks";
 import { PICKS } from "@/src/data/picks";
-import { ageKnown, asked, found, placeGroupFor, plain, soldOut, suitsAges } from "@/src/utils/eventLists";
+import { ageKnown, asked, found, placeGroupFor, plain, soldOut, suitsAges, withoutSoldOut } from "@/src/utils/eventLists";
+import { usePlaceState } from "@/src/hooks/usePlaceState";
+import { titleMeans } from "@/src/i18n/glossary";
 import { placeTitle } from "@/src/utils/placeWords";
 import { useApp } from "@/src/contexts/AppContext";
 import { storage } from "@/src/utils/storage";
@@ -38,7 +40,7 @@ import { COMMUNE_POINTS } from "@/src/data/communePoints";
 import { townIn } from "@/src/data/lbTowns";
 import { whereIn } from "@/src/i18n/where";
 import { kmFromTown } from "@/src/i18n/fromTown";
-import { foldPlaces, trailKm } from "@/src/utils/placeLists";
+import { foldPlaces, shownKm, trailKm } from "@/src/utils/placeLists";
 import { communeAsked, isAbroad, otherNames } from "@/src/data/townNames";
 import { fromHome, homeCantons, homePoints } from "@/src/utils/cantons";
 import {
@@ -62,6 +64,9 @@ import {
 } from "@/src/utils/viewport";
 
 const NO_AGES: string[] = [];
+
+/** The length the tourist office gives for the trail on our own list, where it is one of those. */
+const knownKm = (p: ApiPlace) => PICKS.find((one) => one.walk && plain(one.name) === plain(p.name))?.walk?.km;
 
 /** How many rows a list grows by. */
 const PAGE = 30;
@@ -190,7 +195,9 @@ export default function Explore() {
     // Those that say who they are for come first; the others may suit as well.
     const today = todayIso(now);
     rows.sort((a, b) => byWhen(a, b, today));
-    return filters.age.length ? [...rows.filter(ageKnown), ...rows.filter((e) => !ageKnown(e))] : rows;
+    const known = filters.age.length ? [...rows.filter(ageKnown), ...rows.filter((e) => !ageKnown(e))] : rows;
+    // And what is full at the very end.
+    return [...known.filter((e) => !soldOut(e.title)), ...known.filter((e) => soldOut(e.title))];
   }, [select, filters.age, now]);
   const [shown, setShown] = useState(PAGE);
   // A new question starts at the top again.
@@ -275,6 +282,8 @@ export default function Explore() {
   // it. "going" until it has arrived: the views reported on the way there are
   // still country views and do not mean that they zoomed out again.
   const homeRef = useRef<"no" | "going" | "there">("no");
+  /** A filter was just set: its answer is brought into the picture, wherever the map was. */
+  const askedAnew = useRef(false);
 
   useEffect(() => {
     if (!mapReady) return;
@@ -310,7 +319,7 @@ export default function Explore() {
     // put it — which is the whole point of letting the list follow it.
     const fitKey = JSON.stringify([events?.length ?? 0, canton, groups, query, filters, mode]);
     const shouldFit = shouldFrame({
-      changed: fitKey !== fitKeyRef.current, narrowed, centred: homeRef.current !== "no", view: viewRef.current,
+      changed: fitKey !== fitKeyRef.current, narrowed: narrowed || askedAnew.current, centred: homeRef.current !== "no", view: viewRef.current,
     });
     fitKeyRef.current = fitKey;
     // With nothing chosen the answer is the country, not the box around
@@ -377,6 +386,7 @@ export default function Explore() {
 
   const onViewChanged = useCallback(async (view: MapView) => {
     viewRef.current = view;
+    if (!view.framed) askedAnew.current = false;
     setView(view);
     if (homeRef.current !== "no") {
       if (followsView(view)) homeRef.current = "there";
@@ -416,7 +426,7 @@ export default function Explore() {
         .filter((p: ApiPlace) => (p.lat !== null && p.lng !== null) || p.path_parts?.length);
       // The shortest trail first: the nearest one was always the E3.
       const shown = mode === "routes"
-        ? found.map((p) => ({ p, far: trailKm(p.path_parts) ?? Infinity })).sort((a, b) => a.far - b.far).map(({ p }) => p)
+        ? found.map((p) => ({ p, far: shownKm(p.kind, trailKm(p.path_parts), knownKm(p)) ?? Infinity })).sort((a, b) => a.far - b.far).map(({ p }) => p)
         : foldPlaces(found);
       setPlaceRows(shown);
       // Nearest first, so the answer is complete as far out as its last row.
@@ -588,20 +598,19 @@ export default function Explore() {
     if (!(wentTo.current && distanceKm(wentTo.current, coords) < 2)) leaveFor(coords);
   }, [answers, coords, leaveFor]);
 
+  const openOf = usePlaceState();
   const farFrom = (e: ApiEventSummary): string => {
     const far = e.geocode_precision === "canton" ? null : fromHome(e, userProfile.preferredCantons);
     return far ? kmFromTown(far, lang) : "";
   };
 
-  /** The length the tourist office gives for the trail on our own list, where it is one of those. */
-  const knownKm = (p: ApiPlace) => PICKS.find((one) => one.walk && plain(one.name) === plain(p.name))?.walk?.km;
   const farOf = (p: ApiPlace): string => {
     if (mode === "routes") {
-      const km = knownKm(p) ?? trailKm(p.path_parts);
+      const km = shownKm(p.kind, trailKm(p.path_parts), knownKm(p));
       // Whole kilometres of what is drawn; of the long ones only a part is ours.
       // "≈ 1 km" under a place is how far it is, and under a trail it was how long.
       const long = km === null ? "" : km < 10 ? km.toFixed(1).replace(".", lang === "en" ? "." : ",") : km.toFixed(0);
-      return km === null || km > 60 ? "" : t("trailLength", lang).replace("{km}", long);
+      return km === null ? "" : t("trailLength", lang).replace("{km}", long);
     }
     if (coords && nearLuxembourg(coords) && p.lat !== null && p.lng !== null) return `${distanceKm(coords, { lat: p.lat, lng: p.lng }).toFixed(1)} km`;
     const far = fromHome(p, userProfile.preferredCantons, 0);
@@ -651,7 +660,14 @@ export default function Explore() {
 
   const onFilters = useCallback((next: Filters) => {
     setFilters(next);
-    if (next !== DEFAULT_FILTERS) return;
+    if (next !== DEFAULT_FILTERS) {
+      // "Next weekend, anywhere" answered "0", because the map stood on Wiltz.
+      // The whole country answers, until somebody moves the map again.
+      askedAnew.current = true;
+      homeRef.current = "no";
+      setView(null);
+      return;
+    }
     // The number on the filter button counts these two as well, so resetting
     // there has to clear them.
     setCanton(null);
@@ -706,9 +722,12 @@ export default function Explore() {
   // "767 results" stood there for some seconds while the map was on its way to Wiltz.
   const [waited, setWaited] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), 5000);
+    const timer = setTimeout(() => setWaited(true), 15_000);
     return () => clearTimeout(timer);
   }, []);
+  useEffect(() => { if (followsView(view)) setWaited(true); }, [view]);
+  /** On the way to their canton: the whole country is no answer yet, neither its number nor its rows. */
+  const arriving = Boolean(homeCanton) && !narrowed && activeFilterCount === 0 && !followsView(view) && !waited;
   const scrollRef = useRef<ScrollView | null>(null);
   const tooFar = view !== null && view.zoom < PLACES_FROM_ZOOM;
   // The request reaches a little past the edge of the map; the list does not.
@@ -956,7 +975,7 @@ export default function Explore() {
         {mode !== "events" ? (
           <PlaceResults
             rows={visiblePlaces}
-            tooFar={tooFar}
+            tooFar={tooFar && !(homeCanton && !waited)}
             failed={placesError}
             onRetry={() => (view ? onViewChanged(view) : undefined)}
             cut={placesCut}
@@ -964,6 +983,7 @@ export default function Explore() {
             kindLabel={kindLabel}
             nameOf={nameOf}
             farOf={farOf}
+            openOf={openOf}
             onPick={(id) => {
               mapRef.current?.showPlace(id);
               scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -977,7 +997,7 @@ export default function Explore() {
         {/* Result list underneath */}
         {mode === "events" ? <>
         {loadError ? <LoadFailed onRetry={load} /> : <Text style={styles.sectionTitle}>
-          {loading || (homeCanton && !narrowed && !followsView(view) && !waited)
+          {loading || arriving
               ? t("loading", lang)
               : `${filtered.length} ${filtered.length === 1 ? t("result", lang) : t("results", lang)}${
                   // A count that drops from 781 to 40 without a word reads as
@@ -988,7 +1008,7 @@ export default function Explore() {
         </Text>}
 
         {/* A failed question has no answer; the previous one's rows are not it. */}
-        {loadError ? null : events === null ? (
+        {loadError ? null : events === null || arriving ? (
           <View style={styles.empty} testID="explore-loading">
             <ActivityIndicator color={palette.primary} />
           </View>
@@ -1008,8 +1028,9 @@ export default function Explore() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.resultTitle} numberOfLines={2}>
-                  {pickLang(e.title, lang) ?? e.title.en}
+                  {withoutSoldOut(pickLang(e.title, lang) ?? e.title.en)}
                 </Text>
+                {titleMeans(pickLang(e.title, lang) ?? "", lang) ? <Text style={styles.resultSub}>{titleMeans(pickLang(e.title, lang) ?? "", lang)}</Text> : null}
                 <Text style={styles.resultSub} numberOfLines={2}>
                   {[
                     soldOut(e.title) ? t("soldOut", lang) : null, eventWhen(e, lang), whereIn({ ...e, town: e.town || e.canton }, lang), farFrom(e),
@@ -1021,7 +1042,7 @@ export default function Explore() {
             </TouchableOpacity>
           ))
         )}
-        {!loadError && filtered.length > shown ? (
+        {!loadError && !arriving && filtered.length > shown ? (
           <TouchableOpacity
             onPress={() => setShown((n) => n + PAGE)}
             style={styles.emptyBtn}
@@ -1253,8 +1274,10 @@ export default function Explore() {
  * hold a name and a position, not a page.
  */
 function PlaceResults({
-  rows, tooFar, failed, onRetry, cut, mode, kindLabel, nameOf, farOf, onPick, onCloser,
+  rows, tooFar, failed, onRetry, cut, mode, kindLabel, nameOf, farOf, openOf, onPick, onCloser,
 }: {
+  /** "Open now, until 20:00", or that it is shut for the winter. */
+  openOf: (p: ApiPlace) => string;
   /** What tells this "Spillplaz, Wiltz" from the next: how far, or how long. */
   farOf: (p: ApiPlace) => string;
   rows: ApiPlace[] | null;
@@ -1316,6 +1339,7 @@ function PlaceResults({
               {[p.name && kind && !nameOf(p).startsWith(kind) ? kind : "", farOf(p)].some(Boolean) ? (
                 <Text style={styles.resultSub} numberOfLines={1}>{[p.name && kind && !nameOf(p).startsWith(kind) ? kind : "", farOf(p)].filter(Boolean).join(" · ")}</Text>
               ) : null}
+              {openOf(p) ? <Text style={styles.resultSub}>{openOf(p)}</Text> : null}
             </View>
             <Ionicons name="locate-outline" size={18} color={palette.textMuted} />
           </TouchableOpacity>
