@@ -27,6 +27,14 @@ export function foldPlaces<T extends Row>(rows: readonly T[]): T[] {
 /** How long a trail is as drawn here: a little less than on foot, and only its part in the country. */
 export function trailKm(parts: readonly (readonly (readonly number[])[])[] | undefined): number | null {
   let sum = 0;
-  for (const part of parts ?? []) for (let i = 1; i < part.length; i += 1) sum += km(part[i - 1], part[i]);
+  const walked = new Set<string>();
+  for (const part of parts ?? []) {
+    for (let i = 1; i < part.length; i += 1) {
+      // There and back on one line is one way, and a variant is drawn twice.
+      const key = [part[i - 1], part[i]].map((at) => at.join()).sort().join("|");
+      if (!walked.has(key)) sum += km(part[i - 1], part[i]);
+      walked.add(key);
+    }
+  }
   return sum >= 0.3 ? sum : null;
 }

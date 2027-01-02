@@ -18,6 +18,7 @@ import { EssentialsCard } from "@/src/components/EssentialsCard";
 import { ReportCard } from "@/src/components/ReportCard";
 import { townIn } from "@/src/data/lbTowns";
 import { eventWhen } from "@/src/utils/eventWhen";
+import { capital } from "@/src/i18n/languageLine";
 import { languageName } from "@/src/i18n/languageNames";
 import { soldOut } from "@/src/utils/eventLists";
 import { shareText } from "@/src/utils/shareEvent";
@@ -122,7 +123,7 @@ export default function EventDetail() {
       [ev.status ? `${optionLabel(ev.status, lang)}: ` : soldOut(ev.title) ? `${t("soldOut", lang)}: ` : "",
         pickLang(ev.title, lang) || ev.title.en].join(""),
       [dateRange(ev.start_date, ev.end_date), ev.time].filter(Boolean).join(" · "),
-      [ev.venue, ev.town].filter(Boolean).join(", "), page,
+      [ev.venue, townIn(lang, ev.town)].filter(Boolean).join(", "), page,
     ];
     setShared(await shareText(lines.filter(Boolean).join("\n")));
   };
@@ -324,7 +325,7 @@ export default function EventDetail() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{t("about", lang)}</Text>
             {!foreign && lang !== "pt" && ev.text_langs?.includes(lang) && ev.text_langs[0] !== lang ? (
-              <Text style={styles.locTxt} testID="event-also-in">{t("textAlsoIn", lang)}</Text>
+              <Text style={styles.locTxt} testID="event-also-in">{capital(t("textAlsoIn", lang))}</Text>
             ) : null}
             {foreign ? (
               <Text style={styles.locTxt} testID="event-language">

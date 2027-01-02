@@ -33,7 +33,7 @@ import { useApp } from "@/src/contexts/AppContext";
 import type { Lang } from "@/src/data/places";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { placeName, readableHours } from "@/src/utils/placeWords";
-import { fromHome, homePoints } from "@/src/utils/cantons";
+import { homePoints } from "@/src/utils/cantons";
 import { useUserLocation } from "@/src/hooks/useUserLocation";
 import { t } from "@/src/i18n/strings";
 import { openMaps } from "@/src/utils/openMaps";
@@ -155,8 +155,10 @@ export default function Places() {
    */
   const sorted = useMemo(() => foldPlaces(places ?? []), [places]);
   const far = (p: ApiPlace) => {
-    const home = fromHome(p, userProfile.preferredCantons, 0);
-    return home ? kmFromTown(home, lang, "kmFrom", true) : null;
+    // From the canton the list is sorted by, with the server's own number.
+    const canton = cantons[around];
+    if (canton && centre && p.distance_km !== undefined) return kmFromTown({ km: p.distance_km, canton }, lang, "kmFrom", true);
+    return null;
   };
   /** Not twice: "Spillplaz, Winseler" says what it is. */
   const kindOf = (p: ApiPlace) => {

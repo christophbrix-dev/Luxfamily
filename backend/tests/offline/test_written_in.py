@@ -22,6 +22,8 @@ def test_language(text, lang):
     ("Wanterfeeling", "Promenade guidée. LU DE FR EN. 1,50 €", ["lb", "de", "fr", "en"]),
     ("Visite guidée en français", "", ["fr"]), ("Führung (DE)", "x", ["de"]),
     ("Film", "Untertitel: FR/DE", []), ("Concert", "Musik DE LA Rue", []), ("", "", []), (None, None, []),
+    ("x", "Broschüre erhältlich DE/FR", []), ("x", "Anmeldeformular: DE/FR", []), ("x", "Website LU/FR", []),
+    ("Film sous-titré en français", "", []), ("Livres en français", "", []), ("Curatorial Tour – War (EN)", "", ["en"]),
 ])
 def test_what_is_spoken(title, text, spoken):
     assert spoken_there(title, text) == spoken
@@ -38,3 +40,8 @@ def test_the_list_says_both(app_module, client, run):
         "start_date": "2999-01-01", "published": True, "town": "Clervaux", "canton": "Clervaux", "category": ["Culture"], "type": "Event", "lat": 50.0, "lng": 6.0}))
     row = run(client.get("/api/events")).json()[0]
     assert (row["text_lang"], row["text_langs"], row["spoken"]) == ("de", [], ["lb", "fr", "de", "en"])
+
+
+def test_an_address_is_no_second_text():
+    long = (DE + " ") * 2 + "Ort: Centre culturel, 12 rue de la Gare, L-9501 Wiltz, à côté de la maison communale de Wiltz."
+    assert languages_in(long) == ["de"] and written_in(long) == "de"

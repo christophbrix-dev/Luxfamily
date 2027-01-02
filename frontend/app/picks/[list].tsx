@@ -12,6 +12,7 @@ import { homeCantons } from "@/src/utils/cantons";
 import { BABY, isPickList, PICK_SIGNS, type PickList, type PickRow, picksFor, huntingTime, shutSoon, WHAT } from "@/src/data/picks";
 import { useAppPalette } from "@/src/hooks/useAppPalette";
 import { distanceKm, useUserLocation } from "@/src/hooks/useUserLocation";
+import { townIn } from "@/src/data/lbTowns";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { weekdayName } from "@/src/i18n/dates";
 import { t } from "@/src/i18n/strings";
@@ -106,7 +107,7 @@ function PickCard({ pick, hours, showAccess, showBaby }: { pick: PickRow; hours?
             <Text key={fact} style={styles.fact} testID={`pick-baby-${pick.id}-${fact}`}>✓ {BABY[fact][lang]}</Text>
           )) : null}
           <Text style={styles.meta}>
-            {[pick.town, pick.distanceKm !== undefined ? `${pick.village ? "≈ " : ""}${pick.distanceKm.toFixed(0)} km` : null]
+            {[townIn(lang, pick.town), pick.distanceKm !== undefined ? `${pick.village ? "≈ " : ""}${pick.distanceKm.toFixed(0)} km` : null]
               .filter(Boolean).join(" · ")}
           </Text>
           {pick.fromHome && pick.fromHome.km >= 1.5 ? (

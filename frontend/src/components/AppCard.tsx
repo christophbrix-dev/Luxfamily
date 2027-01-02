@@ -30,7 +30,8 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   const { palette, shadow } = useAppPalette();
   const styles = useMemo(() => makeStyles(palette, shadow), [palette, shadow]);
   const { lang, saved, toggleSave, userProfile } = useApp();
-  const far = fromHome(item, userProfile.preferredCantons);
+  // A point that is only the middle of a canton says nothing about how far.
+  const far = item.precision === "canton" ? null : fromHome(item, userProfile.preferredCantons);
   // A live record is addressed by its real id; the demo entries only have
   // their numeric one.
   const savedId = item.sourceId ?? String(item.id);

@@ -95,5 +95,5 @@ const LB: Record<string, string> = {
 
 /** "Klierf" for Clervaux, to whoever reads Lëtzebuergesch. Quarters and everything unknown stay as they are. */
 export function townIn(lang: string, town: string): string {
-  return lang === "lb" ? LB[town] ?? town : town;
+  return lang === "lb" ? LB[town.normalize("NFC")] ?? town : town;
 }

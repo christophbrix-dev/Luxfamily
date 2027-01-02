@@ -39,6 +39,10 @@ _TELLS = {
 _PRICE_LINE = re.compile(r"\bTarif: .*$", re.S)
 
 
+# So many different small words make a text of its own.
+_OWN_TEXT = 6
+
+
 def _best_guess(words: List[str]) -> Optional[str]:
     share = sorted(((sum(w in tells for w in words) / len(words), lang) for lang, tells in _TELLS.items()), reverse=True)
     (best, lang), (second, _) = share[:2]
@@ -56,11 +60,17 @@ def languages_in(text: Optional[str]) -> List[str]:
     if len(words) >= 40:
         size = -(-len(words) // 3)
         parts = [words[i:i + size] for i in range(0, len(words), size)]
-    found = list(dict.fromkeys(guess for part in parts if (guess := _best_guess(part))))
+    guesses = list(dict.fromkeys(guess for part in parts if (guess := _best_guess(part))))
+    # "12 rue de la Gare" under a German text is an address and no French text.
+    found = [lang for lang in guesses if any(
+        _best_guess(part) == lang and len(_TELLS[lang].intersection(part)) >= _OWN_TEXT for part in parts)]
     if len(found) > 1:
         return found
     whole = _best_guess(words)
-    return [whole] if whole else []
+    if len(guesses) < 2:
+        return [whole] if whole else []
+    # A second one that is not sure: only where the first is the whole's as well.
+    return found if found and found[0] == whole else []
 
 
 def written_in(text: Optional[str]) -> Optional[str]:
@@ -72,7 +82,10 @@ def written_in(text: Optional[str]) -> Optional[str]:
 _CODES = {"LU": "lb", "LB": "lb", "DE": "de", "FR": "fr", "EN": "en", "PT": "pt"}
 # The same rules as in the app, see essentials.ts: "LU/FR/DE/EN", or "LU DE FR".
 _ROW = re.compile(r"\b(?:LU|LB|DE|FR|EN|PT)(?:\s?/\s?(?:LU|LB|DE|FR|EN|PT)\b)+|\bLU(?:\s(?:DE|FR|EN|PT)\b)+")
-_WRITTEN = re.compile(r"sous-titr|subtit|untertit|ënnertit|\b(?:st|vo|ov)\b|text|flyer|broch|dokument", re.IGNORECASE)
+# With slashes it is also how leaflets, forms and boards are labelled: only
+# where the line is about languages. As a row of its own it is the nature parks'.
+_ABOUT = re.compile(r"sprach|sproch|langue|language|lingua|l[ií]ngua|gesproch|geschwat|\bparl", re.IGNORECASE)
+_PRINTED = re.compile(r"sous-titr|subtit|untertit|ënnertit|\b(?:st|vo|ov|film|kino|livres?|books?)\b|cin[ée]|text|buch|bücher|bicher|flyer|dokument|formul", re.IGNORECASE)
 _TITLE = (
     ("en", re.compile(r"\(EN\)|\bin english\b|\ben anglais\b", re.IGNORECASE)),
     ("de", re.compile(r"\(DE\)|\bauf deutsch\b|\bin deutscher sprache\b|\ben allemand\b", re.IGNORECASE)),
@@ -84,8 +97,10 @@ _TITLE = (
 def spoken_there(title: Optional[str], text: Optional[str]) -> List[str]:
     """The languages the organiser says are spoken; empty where nobody says."""
     text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or ""))
-    row = _ROW.search(text)
-    if row and not _WRITTEN.search(text[max(0, row.start() - 25):row.start()]):
-        return list(dict.fromkeys(_CODES[code] for code in re.findall(r"[A-Z]{2}", row.group())))
     title = unicodedata.normalize("NFC", title or "")
-    return [lang for lang, sign in _TITLE if sign.search(title)]
+    row = _ROW.search(text)
+    if row:
+        before = text[max(0, row.start() - 60):row.start()]
+        if not _PRINTED.search(before[-25:]) and ("/" not in row.group() or _ABOUT.search(before)):
+            return list(dict.fromkeys(_CODES[code] for code in re.findall(r"[A-Z]{2}", row.group())))
+    return [] if _PRINTED.search(title) else [lang for lang, sign in _TITLE if sign.search(title)]

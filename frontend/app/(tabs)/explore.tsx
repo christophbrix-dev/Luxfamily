@@ -34,7 +34,7 @@ import { COMMUNE_POINTS } from "@/src/data/communePoints";
 import { townIn } from "@/src/data/lbTowns";
 import { kmFromTown } from "@/src/i18n/fromTown";
 import { foldPlaces, trailKm } from "@/src/utils/placeLists";
-import { communeAsked, otherNames } from "@/src/data/townNames";
+import { communeAsked, isAbroad, otherNames } from "@/src/data/townNames";
 import { fromHome, homePoints } from "@/src/utils/cantons";
 import {
   EVENT_GROUPS, type EventGroup, PLACE_GROUPS, TRAILS, inGroups, lookOf, lookOfPlace, trailOf,
@@ -242,8 +242,8 @@ export default function Explore() {
         lat: e.lat,
         lng: e.lng,
         title: pickLang(e.title, lang) ?? e.title.en ?? "",
-        town: e.town,
-        canton: e.canton,
+        town: townIn(lang, e.town),
+        canton: townIn(lang, e.canton),
         ...lookOf(e.category, groups),
         featured: e.featured,
         btnLabel: t("openDetails", lang),
@@ -544,7 +544,8 @@ export default function Explore() {
   const farOf = (p: ApiPlace): string => {
     if (mode === "routes") {
       const km = trailKm(p.path_parts);
-      return km === null ? "" : `≈ ${km < 10 && lang !== "en" ? km.toFixed(1).replace(".", ",") : km.toFixed(km < 10 ? 1 : 0)} km`;
+      // Whole kilometres of what is drawn; of the long ones only a part is ours.
+      return km === null || km > 60 ? "" : `≈ ${Math.max(1, Math.round(km))} km`;
     }
     if (coords && nearLuxembourg(coords) && p.lat !== null && p.lng !== null) return `${distanceKm(coords, { lat: p.lat, lng: p.lng }).toFixed(1)} km`;
     const far = fromHome(p, userProfile.preferredCantons, 0);
@@ -556,13 +557,18 @@ export default function Explore() {
   const around = (next: Mode) => {
     if (!village) return;
     const [lat, lng] = COMMUNE_POINTS[village];
+    goingHome.current = true;
+    homeRef.current = "going";
+    // Out of whatever was chosen: a filter left on would answer "0" once more.
+    onFilters(DEFAULT_FILTERS);
     setCanton(null);
     setQuery("");
     setPlaceGroup(null);
     chooseMode(next);
-    goingHome.current = true;
-    homeRef.current = "going";
-    mapRef.current?.focus(lat, lng, PLACES_FROM_ZOOM);
+    // As far out as it takes to have something on the map, as around home.
+    const seen = viewRef.current;
+    const reach = seen ? seen.reachKm * 2 ** (seen.zoom - TOWN_ZOOM) : 4;
+    mapRef.current?.focus(lat, lng, next === "events" ? homeZoom({ lat, lng }, events ?? [], reach) : PLACES_FROM_ZOOM);
   };
 
   /** No event answers "piscine": the pools, and those around home first. */
@@ -871,7 +877,7 @@ export default function Explore() {
           <View style={styles.empty} testID="explore-empty">
             <Ionicons name="leaf-outline" size={40} color={palette.textMuted} />
             <Text style={styles.emptyTxt}>
-              {village && activeFilterCount === 0 ? t("nothingIn", lang).replace("{town}", townIn(lang, village))
+              {village && activeFilterCount === 0 ? t("nothingIn", lang).replace("{town}", query.trim())
                 : t(activeFilterCount > 0 ? "noMatch" : "noResults", lang)}
             </Text>
             {village ? (
@@ -883,7 +889,7 @@ export default function Explore() {
                   <Text style={styles.emptyBtnTxt}>{t("placesAround", lang)}</Text>
                 </TouchableOpacity>
               </>
-            ) : query && activeFilterCount === 0 ? <Text style={styles.emptyTxt} testID="explore-only-lu">{t("onlyLuxembourg", lang)}</Text> : null}
+            ) : isAbroad(query) ? <Text style={styles.emptyTxt} testID="explore-only-lu">{t("onlyLuxembourg", lang)}</Text> : null}
             {placeGroupFor(query) ? (
               <TouchableOpacity
                 onPress={() => toPlaces(placeGroupFor(query) as string)}

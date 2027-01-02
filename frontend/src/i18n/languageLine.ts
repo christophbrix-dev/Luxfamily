@@ -2,6 +2,8 @@ import type { Lang } from "@/src/data/places";
 import { languageName } from "@/src/i18n/languageNames";
 import { t } from "@/src/i18n/strings";
 
+export const capital = (line: string): string => line.charAt(0).toUpperCase() + line.slice(1);
+
 type Written = "lb" | "de" | "fr" | "en";
 type Languages = { text?: Written | null; texts?: readonly Written[]; spoken?: readonly (Written | "pt")[] };
 
@@ -17,5 +19,5 @@ export function languageLine({ text, texts = [], spoken = [] }: Languages, lang:
     // Below another one, where nobody scrolls to.
     lang !== "pt" && texts.includes(lang) && texts[0] !== lang ? t("textAlsoIn", lang) : "",
   ].filter(Boolean);
-  return parts.length ? { welcome: spoken.includes(lang) || (lang !== "pt" && texts.includes(lang)), line: parts.join(" · ") } : null;
+  return parts.length ? { welcome: spoken.includes(lang) || (lang !== "pt" && texts.includes(lang)), line: capital(parts.join(" · ")) } : null;
 }

@@ -6,7 +6,7 @@ import { COMMUNE_POINTS } from "../src/data/communePoints.ts";
 import { townIn } from "../src/data/lbTowns.ts";
 import { readFileSync } from "node:fs";
 
-import { communeAsked, otherNames } from "../src/data/townNames.ts";
+import { communeAsked, isAbroad, otherNames } from "../src/data/townNames.ts";
 import { ageKnown, asked, foldSeries, found, meanings, placeGroupFor, plain, soldOut, suitsAges } from "../src/utils/eventLists.ts";
 
 let failures = 0;
@@ -78,6 +78,8 @@ check("a pool is a place", ["piscine", "Schwimmbad", "musée", "Spillplaz", "fer
 check("every commune by its own name", communes.filter((c) => townIn("lb", c.name) !== c.name_lb).map((c) => c.name), []);
 check("every commune has its middle", communes.filter((c) => Math.hypot(COMMUNE_POINTS[c.name][0] - c.lat, COMMUNE_POINTS[c.name][1] - c.lng) > 0.001).length, 0);
 check("a village by any name, and nothing else", ["Wanseler", "winseler", "Klierf", "Clerf", "trampoline", "Bastogne", "wi", "Winsel"].map((q) => communeAsked(q, Object.keys(COMMUNE_POINTS))), ["Winseler", "Winseler", "Clervaux", "Clervaux", null, null, null, null]);
+check("parts of a commune, and cantons", ["Esch", "Réiden", "Bascharage", "Noertrange", "Hosingen", "Capellen"].map((q) => communeAsked(q, Object.keys(COMMUNE_POINTS))).filter((c) => !COMMUNE_POINTS[c]), []);
+check("across the border", ["Bastogne", "Arlon", "St. Vith", "Prüm", "Wiltz", "Trierer Str"].map(isAbroad), [true, true, true, true, false, false]);
 check("only in Lëtzebuergesch, and only what is known", [townIn("fr", "Clervaux"), townIn("lb", "Redange"), townIn("lb", "Kirchberg")], ["Clervaux", "Réiden", "Kirchberg"]);
 
 if (failures) process.exit(1);
