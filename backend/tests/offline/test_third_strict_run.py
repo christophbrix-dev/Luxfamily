@@ -20,6 +20,7 @@ def test_open_every_day_by_their_own_page():
     page = "<p>The indoor playground is open daily from 10:00 AM - 8:00 PM.</p>"
     days = pick_hours.read_days("fuussekaul", page, date(2027, 4, 29))
     assert days["2027-04-29"] == "10:00-20:00" and "2027-05-01" not in days
+    assert all(day not in pick_hours.daily(page, date.fromisoformat(day)) for day in ("2027-03-28", "2027-05-16", "2027-12-24", "2027-12-29"))
     assert pick_hours.read_days("fuussekaul", page + "<p>open daily from 11:00 AM - 6:00 PM</p>", date(2027, 4, 29)) is None
     assert pick_hours.read_days("fuussekaul", "<p>closed for works</p>", date(2027, 4, 29)) is None
 
@@ -85,7 +86,24 @@ def test_the_importer_asks_for_the_french_page_once(app_module, run, monkeypatch
     assert asked.count(FR) == 1
 
 
+@pytest.mark.parametrize("text, french", [
+    ("Réveil musculaire • Étirements des chaînes musculaires • Relaxation (10 min.)", True),
+    ("Les 35 mouvements avancés - Les enchaînements Umeldung / Anmeldung / Inscription Club Haus op der Heed", True),
+    ("Un spectacle plein d'imagination et d'humour pour les enfants à partir de 6 ans. En allemand, avec des chansons pour toute la famille. "
+     + "Tina und Theo sind zwei Geschwister, die immer alles besser wissen, und sie ziehen mit ihrer Familie in ein altes Haus. " * 4, True),
+    ("Live DJ Battle a Gromperekichelcher vun der Jeunesse", False), ("Wintercup", False), (PROSE, True)])
+def test_what_counts_as_french(text, french):
+    assert importers._in_french(text) is french
+
+
+def test_wiltz_writes_date_et_horaire():
+    from agenda_pages import AgendaLink, read_agenda_page
+    page = _page("Repair Café", PROSE).replace("Date et heure", "Date et horaire")
+    assert read_agenda_page(page, AgendaLink(FR, "2099-01-09", "")).title == "Repair Café"
+
+
 def test_a_cup_is_sport():
+    assert categorise("Paint your own cup", "", default=["Culture"]) != ["Sports"]
     assert categorise("Wintercup", "Wintercup", default=["Culture"]) == ["Sports"]
 
 

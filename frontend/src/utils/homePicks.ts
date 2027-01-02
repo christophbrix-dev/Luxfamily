@@ -278,7 +278,9 @@ export function homePicks<T extends Pickable>(
   // A belt for 75 € stood first under "workshops, for children of 3 and 6". What is
   // meant for children comes alone, and only without any of it the rest.
   const byKind = chip === "Nature" || chip === "Workshops";
-  const meant = !byKind || all.some((p) => !p.status && within(p, span[0], span[1]) && ofKind(p, chip) && forReader(p, ages) && !tooDear(p, most));
+  // Closed for today, an exhibition is still a suggestion for tomorrow.
+  const from = (p: T) => (late(p) && span[0] === today ? plus(today, 1) : span[0]);
+  const meant = !byKind || all.some((p) => !p.status && within(p, from(p), span[1]) && ofKind(p, chip) && forReader(p, ages) && !tooDear(p, most));
 
   // The library bus stops in ten villages, and a museum announces one workshop
   // in three languages at the same hour. One suggestion of either is enough.
@@ -290,8 +292,7 @@ export function homePicks<T extends Pickable>(
     return !known;
   };
   return all
-    // Closed for today, an exhibition is still a suggestion for tomorrow.
-    .filter((p) => !p.status && within(p, late(p) && span[0] === today ? plus(today, 1) : span[0], span[1]))
+    .filter((p) => !p.status && within(p, from(p), span[1]))
     // Two good ideas rather than four odd ones: under "for children 0-8" stood an
     // exhibition on social housing, because nothing else was on that day.
     // Whoever asks for nature or crafts gets what there is of it, only nothing for

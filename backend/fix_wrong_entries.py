@@ -77,9 +77,9 @@ def place_change(doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         # "Sentosa Spa Privatif" is a sauna for couples, "Piscine scolaire" a school's.
         if tags.get("leisure") == "sauna":
             return {"hidden": True, "hidden_reason": "a sauna, not a pool"}
-        # "Private wellness", says oa6.lu, with massages and no pool to go to.
+        # "Private wellness", says oa6.lu: its pool is hired with the house, by booking.
         if "oa6.lu" in str(tags.get("website") or ""):
-            return {"hidden": True, "hidden_reason": "a wellness house, not a pool"}
+            return {"hidden": True, "hidden_reason": "a wellness house to hire, not a public pool"}
         if re.search(r"piscine scolaire|schoulschw[äa]mm", str(doc.get("name") or ""), re.I):
             return {"hidden": True, "hidden_reason": "a school's own pool"}
     if doc.get("id") in HOURS_FROM_THEIR_OWN_PAGE:

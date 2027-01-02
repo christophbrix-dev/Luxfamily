@@ -660,6 +660,18 @@ export default function Explore() {
 
   const onFilters = useCallback((next: Filters) => {
     setFilters(next);
+    const any = next.age.length > 0 || next.category.length > 0 || next.date !== DEFAULT_FILTERS.date || next.distance !== DEFAULT_FILTERS.distance;
+    // Back to their own corner when the last one goes, not to the whole country.
+    const backHome = () => {
+      askedAnew.current = false;
+      const here = coords && nearLuxembourg(coords) ? coords : homeCanton;
+      if (here) goHome(here, CANTON_ZOOM);
+      else showCountry();
+    };
+    if (!any && next !== DEFAULT_FILTERS) {
+      if (!narrowed && homeRef.current === "no") backHome();
+      return;
+    }
     if (next !== DEFAULT_FILTERS) {
       // "Next weekend, anywhere" answered "0", because the map stood on Wiltz.
       // The whole country answers, until somebody moves the map again.
@@ -672,8 +684,8 @@ export default function Explore() {
     // there has to clear them.
     setCanton(null);
     setGroups([]);
-    if (homeRef.current === "no") showCountry();
-  }, [showCountry]);
+    if (homeRef.current === "no") backHome();
+  }, [showCountry, goHome, homeCanton, coords, narrowed]);
 
   const resetAll = useCallback(() => {
     onFilters(DEFAULT_FILTERS);

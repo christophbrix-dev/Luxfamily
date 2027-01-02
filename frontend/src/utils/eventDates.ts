@@ -105,7 +105,8 @@ export function whenLabel(
   if (now && ahead === 0 && span === label) {
     const timed = { ...entry, time }, from = begunAt(timed, now), hours = RANGE.exec((time ?? "").trim());
     if (from && hours && words.running) return words.running.replace("{time}", `${hours[3]}:${hours[4]}`);
-    if (from && !hours && words.since) return `${label} · ${words.since.replace("{time}", from)}`;
+    // Two hours after it began nobody knows whether it still is.
+    if (from && !hours && words.since && !tooLateToday(timed, now)) return `${label} · ${words.since.replace("{time}", from)}`;
   }
   const begins = time?.match(/^\d{1,2}:\d{2}/)?.[0];
   // The hour of the first day says nothing about the second: a tournament began

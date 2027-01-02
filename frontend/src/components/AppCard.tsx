@@ -57,7 +57,7 @@ export function AppCard({ item, large = false, onPress, testID }: Props) {
   // Every live card said "Event", which is what all of them are. When it is on
   // is what a parent looks for first.
   const badge = item.startDate
-    ? eventWhen({ start_date: item.startDate, end_date: item.endDate, time: item.time }, lang)
+    ? eventWhen({ start_date: item.startDate, end_date: item.endDate, time: item.time, status: item.status }, lang)
     : optionLabel(item.type, lang);
 
   // The heart lies beside the card and not in it: a screen reader takes what is

@@ -25,7 +25,7 @@ _DETAIL = re.compile(r"/agenda/[a-z-]+/(20\d{2}-\d{2}-\d{2})/([^/?#]+)")
 _SLUG_DATE = re.compile(r"-20\d{2}-\d{2}-\d{2}(?:-\d{2}-\d{2})?$")
 
 _LABELS = {
-    "when": r"datum und uhrzeit|date (?:et|&) heure|date and time|datum",
+    "when": r"datum und uhrzeit|date (?:et|&) (?:heure|horaire)|date and time|datum",
     "where": r"ort|lieu|localisation|location",
     "host": r"veranstalter|organisateur|organizer",
     "price": r"tarif|preis|prix",

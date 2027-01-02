@@ -24,10 +24,10 @@ export function dayState(days: Readonly<Record<string, string>> | undefined, tod
   const at = now.getHours() * 60 + now.getMinutes();
   // At half past twelve at night it is the evening before that is still open.
   const before = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  const late = spans(days?.[before] ?? "").find((s) => s.ends > 1440 && at < s.ends - 1440);
-  const open = (until: string, left: number): DayState => (left < SOON ? { kind: "open", until, soon: true } : { kind: "open", until });
-  if (late) return open(late.to, late.ends - 1440 - at);
   const hours = days?.[today];
+  const late = spans(days?.[before] ?? "").find((s) => s.ends > 1440 && at < s.ends - 1440);
+  const open = (until: string, left: number): DayState => (left < SOON && hours !== "00:00-00:00" ? { kind: "open", until, soon: true } : { kind: "open", until });
+  if (late) return open(late.to, late.ends - 1440 - at);
   if (hours === undefined) return null;
   const all = spans(hours);
   if (!all.length) return { kind: "shut" };

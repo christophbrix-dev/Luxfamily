@@ -46,7 +46,7 @@ from event_times import declared_times, one_time, time_in_title, uses_mec, visib
 from known_facts import is_whole_life
 from price_hints import read_tariff
 from town_names import COMMUNES, canonical_town, canton_of, is_commune, is_house
-from written_in import written_in
+from written_in import languages_in
 from crawler_utils import RobotsBlocked, describe_exception, polite_get
 from page_kind import stated_kind
 from page_facts import Stated, city_text, facts_to_store, stated_facts
@@ -1547,6 +1547,18 @@ async def _import_agenda(source: Dict[str, Any], db) -> Tuple[int, int, int]:
 FRENCH_PER_RUN = 25
 
 
+def _in_french(text: str) -> bool:
+    """The page says it is the French one. Below ten words, or in key words, no
+    language is clear: then it counts unless something in it is of another one."""
+    # A few sentences in French before the play's German text say what it is.
+    if "fr" in languages_in(text) or languages_in(text[:160]) == ["fr"]:
+        return True
+    if languages_in(text):
+        return False
+    text = re.split(r"\b(?:Umeldung|Anmeldung|Inscription)\b", text)[0]  # the line of addresses below
+    return bool(re.search(r"\b(?:des|les|du|le|la|et|pour|avec)\b", text, re.I)) and not re.search(r"ë|\b(?:fir|vun|vum|und|der|mat|mit)\b", text, re.I)
+
+
 async def french_words(doc: Dict[str, Any]) -> Optional[Dict[str, str]]:
     """{"title.fr": …, "description.fr": …} from the house's own French page. {}
     where there is none, or it says nothing in French; None when it could not be read."""
@@ -1570,7 +1582,7 @@ async def french_words(doc: Dict[str, Any]) -> Optional[Dict[str, str]]:
     # Only what still is the copy of the German one: a word somebody corrected stays.
     if title and title != titles.get("de") and titles.get("fr") == titles.get("de"):
         new["title.fr"] = title
-    if text and text != texts.get("de") and texts.get("fr") == texts.get("de") and written_in(text) == "fr":
+    if text and text != texts.get("de") and texts.get("fr") == texts.get("de") and _in_french(text):
         new.update({"description.fr": text, "short.fr": text[:120]})
     return new
 

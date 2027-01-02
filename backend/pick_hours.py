@@ -122,7 +122,10 @@ def daily(html: str, today: date) -> Optional[Dict[str, str]]:
     a, b, am, c, d, pm = said.pop()
     hours = f"{int(a) % 12 + (12 if am.upper() == 'PM' else 0):02d}:{b}-{int(c) % 12 + (12 if pm.upper() == 'PM' else 0):02d}:{d}"
     week = [today + timedelta(days=n) for n in range(7)]
-    return {day.isoformat(): hours for day in week if not is_public_holiday(day)}
+    # Nor on the days families go out and houses keep other hours: the same as in
+    # isHoliday, frontend/src/utils/openingHours.ts.
+    return {day.isoformat(): hours for day in week if not (
+        is_public_holiday(day) or (day.month == 12 and day.day >= 24) or (day - easter(day.year)).days in (0, 49))}
 
 
 def is_public_holiday(day: date) -> bool:
